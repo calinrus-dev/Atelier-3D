@@ -1,0 +1,66 @@
+import type {
+  AssetCredit,
+  Project,
+  SceneNode,
+} from "../../../packages/document";
+import {
+  importNodes,
+  loadGLB,
+  disposeSource,
+} from "../../../packages/scene-core";
+import { readAsset, storeAsset } from "./backend";
+export interface CatalogItem {
+  id: string;
+  name: string;
+  category: string;
+  mount: "floor" | "wall" | "ceiling";
+  dimensions: [number, number, number];
+  scaleBasis: "source" | "reference";
+  style: string;
+  file: string;
+  thumbnail: string;
+  credits: AssetCredit[];
+  sha256?: string;
+  bytes?: number;
+}
+let catalogPromise: Promise<CatalogItem[]> | undefined;
+export function catalog() {
+  return (catalogPromise ??= fetch("./catalog/manifest.json")
+    .then(async (r) => {
+      if (!r.ok) throw Error("No se pudo cargar el catálogo incluido");
+      return (await r.json()).items as CatalogItem[];
+    })
+    .catch((e) => {
+      catalogPromise = undefined;
+      throw e;
+    }));
+}
+export async function catalogNodes(item: CatalogItem): Promise<{
+  nodes: SceneNode[];
+  resources: Project["resources"];
+  rootId: string;
+}> {
+  const r = await fetch("./catalog/" + item.file);
+  if (!r.ok) throw Error("No se encuentra el modelo incluido");
+  const bytes = await r.arrayBuffer(),
+    hash = await storeAsset(bytes);
+  if (item.sha256 && item.sha256 !== hash)
+    throw Error("El modelo incluido no coincide con su hash");
+  const loaded = await loadGLB(await readAsset(hash));
+  loaded.root.name = item.name;
+  const nodes = importNodes(loaded.root, hash);
+  disposeSource(loaded.root);
+  nodes[0].catalogId = item.id;
+  nodes[0].name = item.name;
+  return {
+    nodes,
+    rootId: nodes[0].id,
+    resources: {
+      [hash]: {
+        name: item.name + ".glb",
+        bytes: bytes.byteLength,
+        credits: item.credits,
+      },
+    },
+  };
+}

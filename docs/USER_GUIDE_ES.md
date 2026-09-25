@@ -1,0 +1,111 @@
+# Guía de uso · Atelier 3D 0.4.1
+
+## Primer recorrido
+
+1. Abre `release/Atelier 3D.exe`. Inicio separa **Proyectos** y **Plantillas**. Usa **+ Nuevo proyecto** para crear/importar; en Plantillas elige una estancia amueblada o el salón demo.
+2. Pulsa **Importar GLB**. El selector nativo también acepta `.gltf` con sus dependencias relativas. Elige escena, biblioteca o ambas y revisa la estructura antes de confirmar.
+3. Selecciona una pieza en el árbol o en la escena. **Mover, Girar, Tamaño** cambian la herramienta visual; el inspector permite valores exactos. Acepta `2,20 m`, `220 cm` y `2200 mm`.
+4. En una malla, elige el slot de material y ajusta color, rugosidad o metal. Las instancias mantienen materiales independientes. Las dimensiones conservan proporciones por defecto.
+5. Selecciona un grupo que represente una pieza y pulsa **Guardar recurso**. Dale un nombre y un alcance: todos los proyectos, varios elegidos o solo este. Biblioteca muestra los recursos disponibles; **Recursos de esta escena** accede directamente a los grupos importados.
+6. Crea una **Opción para el cliente**. Una malla puede ofrecer colores y acabados; un grupo puede ofrecer visibilidad o alternar con otro modelo de la escena. La alternativa debe estar cargada; no se descarga un modelo externo.
+7. Guarda y vuelve a Inicio. Abre el proyecto reciente: se conservan transformaciones, materiales, opciones y ajustes de ambiente.
+8. Pulsa **Presentar** para explorar las opciones sin herramientas de edición. **Guardar propuesta** captura un estado A/B; alternar propuestas conserva la cámara.
+9. En **Exportar**, genera un configurador web, una imagen, un GLB o un recorrido.
+
+## Vista e interacción
+
+La barra superior contiene **Configuración**, **Biblioteca**, **Ayuda**, guardar, presentar y exportar. Debajo, **Edición / Estancia / Vistas / Vídeo** agrupan las herramientas. **Ambiente** y **Propuestas** están a la derecha de esas pestañas. Solo un menú permanece abierto; Esc o clic fuera lo cierra. La marca vuelve a tus proyectos y guarda los cambios pendientes.
+
+- **Configuración**: claro, oscuro o seguir sistema; escala de interfaz automática o 90–175%; acento de una paleta o color personalizado. Automática usa 100% en ventanas pequeñas y 110% desde 1440×900 CSS. La preferencia se conserva. El acento se ajusta para mantener contraste y la ventana nativa sigue el tema. También incluye cuadrícula, límites, concentración y distribución de paneles.
+- **Ambiente**: contraste automático o cuatro fondos de estudio; iluminación suave, equilibrada o luminosa. Se guardan y acompañan a PNG, vídeo y publicación. El automático estima la claridad de los colores de material visibles. Cambiar el tema de interfaz no altera el render.
+- Clic izquierdo selecciona. Rueda pulsada o Alt+arrastre izquierdo orbitan; Mayús+rueda pulsada o Espacio+arrastre desplazan. La rueda acerca al cursor; +/− acercan al centro. El selector de acción del ratón ofrece equivalentes visibles.
+- En Configuración → Navegación, el perfil **Touchpad** usa dos dedos para desplazar y pinch para zoom. Ajusta sensibilidad y dirección. En pantallas táctiles, un dedo gira y dos dedos desplazan/acercan; en Mover, arrastrar una pieza seleccionada conserva su función de edición.
+- **Al seleccionar en el gestor**: Centrar por defecto; Conservar mantiene el encuadre; Aislar muestra la estancia o pieza elegida. Ctrl/Mayús amplían selección sin reencuadrar. El inspector sigue la selección.
+- **Q** selecciona; **M** permite arrastrar el cuerpo del mueble sobre su apoyo y usar el eje vertical; **R** muestra el aro horizontal; **E** cambia tamaño. Configuración ofrece ejes XYZ avanzados, pasos de 1/5/10 cm y giro de 15° con Ajustar. Mayús da precisión y Esc cancela. Las medidas aparecen al inicio del inspector.
+- Cada panel tiene scroll propio. La biblioteca empieza recogida; el inspector aparece al seleccionar una pieza y se cierra con su × o clic en vacío. Arrastra los separadores de ambos laterales para ajustar su ancho; se recuerda la distribución. El árbol permite plegar los grupos.
+- Clic derecho sobre una pieza o sobre su nombre abre centrar, aislar, seleccionar grupo padre, duplicar, ocultar, guardar recurso o quitar. El botón derecho se reserva para el menú; un arrastre no lo abre.
+- En biblioteca, dos dedos horizontales o la rueda vertical desplazan las tarjetas. Elegir un recurso inicia su previsualización de colocación; clic confirma, R gira y Esc cancela.
+- **Textura y relieve**, dentro de Apariencia de una malla, aplica madera, lino, yeso o piedra procedural. **Original del modelo** recupera sus mapas originales. Se guardan por instancia y se incluyen como imágenes y normal maps al exportar GLB o web. No se inventan detalles de una textura importada ni se descargan materiales remotos.
+- Las superficies flotantes tienen desenfoque discreto. Animaciones e inercia de cámara respetan «reducir movimiento» del sistema.
+
+Atajos: **Q** seleccionar, **M** mover, **R** girar, **E** tamaño, **F** centrar selección, **+ / −** zoom de cámara, **0 / Inicio** encuadrar todo, **7** planta, **1** frontal, **3** perspectiva, **flechas** desplazar cámara, **Mayús+flechas** girar cámara, **B** biblioteca, **Mayús+F** concentración, **Ctrl+S** guardar, **Ctrl+D** duplicar selección, **Supr/Retroceso** quitar selección, **Ctrl+Z** deshacer, **Ctrl+Y** o **Ctrl+Mayús+Z** rehacer y **F1** ayuda. **Esc** cancela una transformación activa. Los atajos de herramientas no interceptan campos de texto. Los controles de cámara solo actúan con el visor enfocado: haz clic en él. Mantener las flechas produce movimiento continuo; soltarlas, cambiar el foco o pulsar Esc lo detiene. En Planta, Mayús+flechas también desplaza sin inclinar la vista. Las flechas sobre pestañas, listas o campos conservan su función de interfaz.
+
+Mantén **Ctrl o Mayús al hacer clic** para añadir o quitar piezas de la selección, en el árbol o en la escena. El gizmo usa ejes del mundo y un centro compartido; el inspector muestra ese centro cuando hay varias piezas. **Mantener proporciones** también actúa sobre la herramienta visual de tamaño. Cada gesto se deshace completo con Ctrl+Z. Duplicar, quitar, aislar y guardar recurso actúan sobre el conjunto seleccionado. Seleccionar un padre y su hijo no transforma al hijo dos veces.
+
+Estos son los controles actuales. El [plan de navegación](NAVIGATION_PLAN_ES.md) propone cambiar su reparto después de probarlo; no está aplicado en esta versión. El touchpad aún requiere una comprobación física y ajustes de interacción.
+
+## Proyectos y formularios
+
+En **Proyectos**, busca por nombre y ordena por modificación o nombre. Los tres puntos de cada tarjeta, o clic derecho, permiten abrir, renombrar, duplicar y eliminar. Eliminar requiere confirmar y retira el proyecto de Inicio; conserva una copia de sus archivos en `deleted-projects` dentro del almacén nativo. Los recursos compartidos y las exportaciones permanecen. No hay todavía una pantalla para restaurar esa copia.
+
+**Plantillas** contiene los puntos de partida; elegir uno crea un proyecto editable separado. No aparecen intercaladas entre los proyectos recientes.
+
+Crear estancia, importar, guardar recurso y crear opción mantienen **Cancelar** y su acción principal en el pie del diálogo. En ventanas pequeñas o con escala alta, desplaza el contenido central; no necesitas llegar al final para confirmar. La cabecera y el cierre permanecen accesibles.
+
+## Importación
+
+La ruta soportada es GLB/glTF 2.0. Exporta desde tu herramienta 3D a este formato con materiales y texturas. No hay conversor nativo de SKP, DWG, RVT, MAX o BLEND.
+
+Se conservan matrices y jerarquía identificable; nombres repetidos son válidos. Una malla fusionada sigue siendo una malla: la aplicación no adivina muebles. Para reutilizarlos por separado, expórtalos con grupos en el archivo de origen.
+
+glTF externo admite rutas relativas y Unicode dentro de su carpeta; rechaza recursos remotos, dependencias ausentes y rutas que salen de ella. Meshopt está probado. Draco, KTX2, esqueletos y animaciones no se anuncian como soportados por esta entrega; las extensiones requeridas no soportadas se rechazan.
+
+Escalar cambia dimensiones del objeto completo; no rediseña su construcción. Las matrices con cizalladura se conservan al importar/exportar, pero no se ofrecen herramientas TRS que las degraden.
+
+## Archivos, copias y bibliotecas
+
+Los datos viven en `%APPDATA%\local.atelier3d.desktop`: proyectos JSON, miniaturas, assets por SHA-256, manifiestos de biblioteca, índice SQLite y exportaciones. Guardar escribe de forma atómica y conserva la versión anterior en `.json.bak`; la miniatura tiene su propio `.png.bak`. También hay autoguardado cada 45 segundos, incluida la cámara. Las escrituras se ordenan para evitar que un guardado antiguo termine después del nuevo. Cerrar la ventana intenta guardar antes de salir. No existe todavía una interfaz de recuperación de copias.
+
+Si se pierde el contexto gráfico, **Reconstruir vista 3D** vuelve a crear el visor conservando el documento y las ediciones que siguen en memoria. Puedes guardar desde la barra superior. La recuperación se ha probado con una pérdida inducida del contexto en Windows; un cierre del proceso o un reinicio físico del driver son situaciones distintas, todavía sin validar.
+
+**Proyecto portable** crea un `.atelierproj` con el documento y sus dependencias. Para llevarlo a otro equipo usa ese archivo, no solo el JSON. Una revisión de biblioteca no cambia al editar una instancia en la escena. El gestor completo de categorías, «Usado en», archivado y bibliotecas portables sigue pendiente.
+
+## Exportar y presentar
+
+- **Configurador web** genera una carpeta estática con GLB depurado, manifiesto y runtime. La aplicación abre esa carpeta a través de un servidor local para probar el resultado real. Para compartirlo por Internet debes alojarlo en un servicio propio. No se sube automáticamente.
+- El wrapper **Framer** se entrega como archivo de código en la publicación; introduce la URL HTTPS de la carpeta ya alojada. Generación y aislamiento de iframe están probados; integración en una cuenta Framer todavía no.
+- **PNG** renderiza a la resolución elegida, con opción de transparencia.
+- **GLB** exporta selección o escena. Los objetos privados no se arrastran ocultos dentro del original completo al publicar.
+- **MP4** genera cada fotograma con una cámara evaluada a tiempo fijo y usa FFmpeg H.264. No es una grabación de pantalla. El perfil base comprobado es 1280×720, 5 s, 30 FPS. También se han completado 1920×1080, 720×1280 y 1080×1080.
+- Elige un arco de **90°** para interiores abiertos y **360°** para productos. Mantén la ventana abierta mientras exporta. El progreso muestra fotogramas reales. Cancelar limpia el trabajo y no entrega un MP4 parcial como terminado.
+- Si falta FFmpeg, usa **Elegir FFmpeg** para señalar una instalación con libx264 y `ffprobe.exe` junto a ella, o exporta **Secuencia PNG**. Los PNG no necesitan FFmpeg. FFmpeg se obtiene y licencia por separado; no viene incluido aquí.
+
+## Límites de esta entrega
+
+La edición de estancias incluye medidas, cuatro paredes y techo. Faltan huecos de puertas/ventanas, alineación/distribución avanzada, keyframes libres y audio en el secuenciador, adaptadores WordPress/Shopify e instalador firmado. No se han validado reinicios físicos del driver GPU, proyectos muy pesados o equipos limpios. El detalle comprobado figura en `QA_REPORT.md`.
+
+## Estancias y catálogo · 0.3
+
+La izquierda organiza estancias y modelos. «+» junto a una estancia abre el catálogo para añadir un mueble dentro. El «+» de la cabecera crea otra estancia. Doble clic o F2 renombra; clic derecho ofrece duplicar, quitar, centrar y guardar recurso. Ctrl+Z recupera cambios.
+
+Al seleccionar una estancia o pulsar «Estancias», el inspector derecho muestra sus medidas, suelo, paredes y techo. «Medidas y cerramientos» despliega ancho, fondo, altura libre, espesor y caras presentes. Las medidas son interiores. No escales el grupo de la habitación para cambiar su tamaño: usa estos campos. La aplicación conserva las dimensiones de los muebles al hacerlo.
+
+Cada superficie abre su inspector de material: roble, parquet, terrazo, cerámica, mármol, microcemento, moqueta, piedra, pintura, estuco, ladrillo y lino. Ajusta color, escala y giro de textura. «+» junto a las superficies dibuja una pared con dos clics; Mayús alinea los puntos. Para crear un paso entre estancias puedes desactivar una pared; todavía no hay huecos paramétricos de puerta o ventana.
+
+Al elegir un mueble, mueve su previsualización y pulsa para colocarlo. R gira 90° y Esc cancela. El selector permite suelo, superficie de apoyo, pared o techo. Las medidas se muestran en metros; se admiten entradas como «85 cm». Las dimensiones del catálogo son de referencia o del GLB original, según su ficha. Contrasta una medida real del fabricante antes de usarlo para comprobar un encaje. La casilla de contraste es una anotación manual, no una validación automática.
+
+«Escena», «Mueble», «Planta» y «Recorrer» cambian de tarea. En Recorrer, pulsa dentro de la vista y usa WASD/flechas; arrastra para mirar y Mayús para acelerar. Altura modifica los ojos, no el modelo. V o Esc vuelve a la edición. La colisión es aproximada y puede fallar con geometrías pequeñas o complejas. Planta usa una cámara ortográfica real, conserva su escala al guardar y permite PNG ortográfico. No incluye cotas técnicas. Al salir de Recorrer se recupera la cámara de edición y la altura de ojos se conserva entre sesiones.
+
+«Gafas VR» comprueba WebXR. Si el dispositivo o navegador no lo admite, informa del motivo. En un navegador compatible la publicación puede solicitar una sesión inmersiva; requiere contexto seguro (HTTPS o localhost) y hardware. Se han implementado desplazamiento con palanca izquierda y giros discretos de 45° con la derecha para mandos xr-standard. El modo de gafas y sus mandos no están probados con hardware físico.
+
+Configuración conserva tema claro/oscuro/sistema, acento, escala de interfaz y visibilidad de paneles. Los sonidos son opcionales. La exportación web incorpora los créditos de los modelos; conserva CREDITOS.md y las atribuciones al compartirla.
+
+## Colocación y catálogos
+
+Desde fuera, los clics atraviesan paredes/techo para seleccionar el mueble. Desde dentro puedes seleccionar acabados; también están siempre en el inspector de estancia. El árbol acompaña la selección del visor.
+
+Activa «Límites» para mantener las piezas dentro de estancias paramétricas y evitar aumentar solapamientos. Se usan cajas orientadas por malla: admiten, por ejemplo, huecos bajo tableros separados de las patas, pero un GLB fusionado sigue siendo una aproximación. El contorno y el aviso muestran el obstáculo; la previsualización de inserción se tiñe si la posición no es válida. Desactiva Límites para encastres que necesiten libertad. Alt+flechas mueve 10 cm según la orientación de la cámara sobre el suelo y Alt+Mayús+flechas, 1 cm. Alt+RePág/AvPág mueve verticalmente. [ y ] giran 15°; con Mayús, 90°. Ctrl+D busca un hueco para la copia. Supr elimina y Ctrl+Z deshace.
+
+Clic derecho → «Sustituir desde catálogo» abre los muebles incluidos, catálogos y recursos guardados. Mantiene posición/giro, adopta las dimensiones de la nueva pieza y retira las opciones ligadas al modelo anterior. Se puede deshacer.
+
+En Inicio → «Mis catálogos» crea colecciones personales reutilizables. Dentro de un proyecto, Catálogo → «Catálogos personales, de proyecto y recursos» permite elegir piezas o seleccionarlas todas y «Copiar al proyecto». Esto crea una colección local al documento; «Usar esta pieza» inicia su colocación. Los recursos guardados en biblioteca mantienen sus alcances todos/varios/uno. Los recursos de biblioteca importados se centran y apoyan en el suelo antes de la previsualización.
+
+## Vídeo e historial
+
+Vídeo → «Secuencia de vídeo…» abre el secuenciador. Ocho recetas generan planos por estancia: elige cuáles incluir y ordénalas antes de aplicarlas. Después cambia destinos, duración, movimiento, altura, ángulo, distancia y entrada de cada plano. Desmarca planos para excluirlos o usa las flechas para reordenar. Puedes capturar la cámara actual. Los fundidos se realizan al inicio del plano entrante; la duración total es la suma de planos activos.
+
+Hay 14 cámaras automáticas, cámara guardada, corte, fundido cruzado y fundido a oscuro. Reproduce o arrastra la barra de tiempo para revisar el resultado. El límite de salida es 60 planos y 180 s, sujeto al espacio temporal disponible. No hay audio de película ni rutas automáticas que eviten muebles. En Exportar puedes elegir órbita rápida o secuencia, resolución, FPS y calidad de codificación. Los sonidos de interfaz no se incorporan al MP4.
+
+Exportar → «Historial de exportaciones» guarda las nuevas salidas por proyecto, estancia y formato. Reproduce vídeos, mira PNG, cambia el nombre visible y elimina archivos generados. «Guardar copia» abre el diálogo de Windows para preparar un archivo que puedas enviar; para publicaciones o PNG secuenciales genera ZIP. No envía mensajes ni sube a Internet. Las salidas antiguas siguen accesibles con «Abrir carpeta». En Inicio → Configuración puedes ver el historial conjunto.
+
+Vistas → Comparar modelos abre dos vistas con cámaras independientes y sus dimensiones ocupadas en escena. En presentación orbital, clicar una pieza con opciones publicadas muestra también sus variantes en una tarjeta flotante. En Recorrer, un clic breve también selecciona y permite variantes; arrastrar cambia la mirada.

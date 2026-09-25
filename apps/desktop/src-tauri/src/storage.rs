@@ -1,0 +1,482 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
+use rusqlite::{params, Connection};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    fs,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+};
+pub type Result<T> = std::result::Result<T, String>;
+pub fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+pub fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+pub fn valid_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() < 180
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+pub fn valid_hash(s: &str) -> bool {
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+}
+pub fn decode(data: &str, max: usize) -> Result<Vec<u8>> {
+    if data.len() > max * 4 / 3 + 8 {
+        return Err("Archivo demasiado grande".into());
+    }
+    let bytes = STANDARD.decode(data).map_err(err)?;
+    if bytes.len() > max {
+        return Err("Archivo demasiado grande".into());
+    }
+    Ok(bytes)
+}
+pub fn init(root: &Path) -> Result<()> {
+    for dir in ["assets", "projects", "exports", "jobs", "library"] {
+        fs::create_dir_all(root.join(dir)).map_err(err)?;
+    }
+    let db = db(root)?;
+    db.execute_batch("CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,name TEXT NOT NULL,modified TEXT NOT NULL);").map_err(err)?;
+    // The sidecar manifests are authoritative if a crash interrupted the SQLite update.
+    for item in fs::read_dir(root.join("library")).map_err(err)? {
+        let path = item.map_err(err)?.path();
+        if path.extension().is_some_and(|e| e == "json") {
+            let bytes = fs::read(&path).map_err(err)?;
+            let value: Value = serde_json::from_slice(&bytes).map_err(err)?;
+            if let Some(id) = value["id"].as_str().filter(|id| valid_id(id)) {
+                db.execute(
+                    "INSERT OR REPLACE INTO library VALUES (?1,?2)",
+                    params![id, String::from_utf8(bytes).map_err(err)?],
+                )
+                .map_err(err)?;
+            }
+        }
+    }
+    Ok(())
+}
+pub fn db(root: &Path) -> Result<Connection> {
+    Connection::open(root.join("catalog.sqlite")).map_err(err)
+}
+pub fn atomic(path: &Path, data: &[u8]) -> Result<()> {
+    let tmp = path.with_extension(format!("{}.partial", uuid::Uuid::new_v4()));
+    let mut file = fs::File::create(&tmp).map_err(err)?;
+    file.write_all(data).map_err(err)?;
+    file.sync_all().map_err(err)?;
+    drop(file);
+    if path.exists() {
+        // Preserve the extension: project.json and project.png must not share a backup.
+        let backup = path.with_file_name(format!(
+            "{}.bak",
+            path.file_name().ok_or("Ruta sin nombre")?.to_string_lossy()
+        ));
+        fs::copy(path, backup).map_err(err)?;
+    }
+    fs::rename(&tmp, path).map_err(err)?;
+    Ok(())
+}
+pub fn put_asset(root: &Path, bytes: &[u8]) -> Result<String> {
+    if bytes.len() > 200 * 1024 * 1024 || bytes.len() < 20 || &bytes[0..4] != b"glTF" {
+        return Err("Se requiere un GLB de hasta 200 MB".into());
+    }
+    let h = hash(bytes);
+    let dest = root.join("assets").join(format!("{h}.glb"));
+    if !dest.exists() {
+        atomic(&dest, bytes)?;
+    }
+    Ok(h)
+}
+pub fn asset_path(root: &Path, h: &str) -> Result<PathBuf> {
+    if !valid_hash(h) {
+        return Err("Hash inválido".into());
+    }
+    Ok(root.join("assets").join(format!("{h}.glb")))
+}
+pub fn validate(doc: &Value) -> Result<()> {
+    if doc["format"] != "atelier-project"
+        || doc["version"] != 1
+        || !valid_id(doc["id"].as_str().unwrap_or(""))
+    {
+        return Err("Proyecto o versión no compatible".into());
+    }
+    let nodes = doc["nodes"].as_array().ok_or("Faltan nodos")?;
+    if nodes.len() > 10000 {
+        return Err("Demasiados nodos".into());
+    }
+    let mut ids = std::collections::HashSet::new();
+    for n in nodes {
+        let id = n["id"].as_str().ok_or("Nodo sin ID")?;
+        if !valid_id(id) || !ids.insert(id) {
+            return Err("ID inválido o duplicado".into());
+        }
+        let m = n["matrix"].as_array().ok_or("Matriz ausente")?;
+        if m.len() != 16 || m.iter().any(|x| x.as_f64().is_none_or(|v| !v.is_finite())) {
+            return Err("Matriz inválida".into());
+        }
+        let v: Vec<f64> = m.iter().map(|v| v.as_f64().unwrap()).collect();
+        let det = v[0] * (v[5] * v[10] - v[6] * v[9]) - v[4] * (v[1] * v[10] - v[2] * v[9])
+            + v[8] * (v[1] * v[6] - v[2] * v[5]);
+        if det.abs() < 1e-12
+            || v[3].abs() > 1e-10
+            || v[7].abs() > 1e-10
+            || v[11].abs() > 1e-10
+            || (v[15] - 1.0).abs() > 1e-10
+        {
+            return Err("Matriz singular o no afín".into());
+        }
+        let hash = n["asset"].as_str().ok_or("Recurso ausente")?;
+        if !valid_hash(hash) || doc["resources"].get(hash).is_none() {
+            return Err("Referencia de recurso inválida".into());
+        }
+    }
+    for n in nodes {
+        let mut cursor = n;
+        let mut seen = std::collections::HashSet::new();
+        while let Some(p) = cursor["parentId"].as_str() {
+            if !seen.insert(p) || seen.len() > 100 {
+                return Err("Ciclo de jerarquía".into());
+            }
+            cursor = nodes
+                .iter()
+                .find(|n| n["id"] == p)
+                .ok_or("Padre inexistente")?;
+        }
+    }
+    if let Some(options) = doc["options"].as_array() {
+        if options.len() > 1000 {
+            return Err("Demasiadas opciones".into());
+        }
+        let mut option_ids = std::collections::HashSet::new();
+        for o in options {
+            let oid = o["id"].as_str().ok_or("Opción sin ID")?;
+            if !valid_id(oid)
+                || !option_ids.insert(oid)
+                || !ids.contains(o["nodeId"].as_str().unwrap_or(""))
+                || !["color", "material", "visibility", "model"]
+                    .contains(&o["kind"].as_str().unwrap_or(""))
+            {
+                return Err("Opción inválida".into());
+            }
+            let values = o["values"].as_array().ok_or("Faltan valores de opción")?;
+            if values.len() < 2
+                || values.len() > 30
+                || !values.iter().any(|v| v["id"] == o["initial"])
+            {
+                return Err("Valores de opción inválidos".into());
+            }
+            for value in values {
+                for key in ["showNodes", "hideNodes"] {
+                    if let Some(targets) = value[key].as_array() {
+                        if targets
+                            .iter()
+                            .any(|t| !ids.contains(t.as_str().unwrap_or("")))
+                        {
+                            return Err("Variante con referencia ausente".into());
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+pub fn save(root: &Path, doc: &Value) -> Result<()> {
+    validate(doc)?;
+    for (h, _) in doc["resources"].as_object().ok_or("Faltan recursos")? {
+        if !asset_path(root, h)?.exists() {
+            return Err(format!("Recurso faltante: {h}"));
+        }
+    }
+    let id = doc["id"].as_str().unwrap();
+    let bytes = serde_json::to_vec_pretty(doc).map_err(err)?;
+    if bytes.len() > 20 * 1024 * 1024 {
+        return Err("Documento demasiado grande".into());
+    }
+    atomic(&root.join("projects").join(format!("{id}.json")), &bytes)?;
+    db(root)?
+        .execute(
+            "INSERT OR REPLACE INTO projects VALUES (?1,?2,?3)",
+            params![
+                id,
+                doc["name"].as_str().unwrap_or("Proyecto"),
+                doc["modified"].as_str().unwrap_or("")
+            ],
+        )
+        .map_err(err)?;
+    Ok(())
+}
+pub fn recent(root: &Path) -> Result<Vec<Value>> {
+    let mut items = vec![];
+    for entry in fs::read_dir(root.join("projects")).map_err(err)? {
+        let p = entry.map_err(err)?.path();
+        if p.extension().is_some_and(|x| x == "json") {
+            if let Ok(doc) = fs::read(&p)
+                .map_err(err)
+                .and_then(|b| serde_json::from_slice::<Value>(&b).map_err(err))
+            {
+                if validate(&doc).is_ok() {
+                    let thumb = root
+                        .join("projects")
+                        .join(format!("{}.png", doc["id"].as_str().unwrap()));
+                    let thumbnail = fs::read(thumb)
+                        .map(|b| format!("data:image/png;base64,{}", STANDARD.encode(b)))
+                        .unwrap_or_default();
+                    items.push(json!({"id":doc["id"],"name":doc["name"],"modified":doc["modified"],"thumbnail":thumbnail}));
+                }
+            }
+        }
+    }
+    items.sort_by(|a, b| b["modified"].as_str().cmp(&a["modified"].as_str()));
+    Ok(items)
+}
+pub fn remove_project(root: &Path, id: &str) -> Result<()> {
+    if !valid_id(id) {
+        return Err("ID inválido".into());
+    }
+    let projects = root.join("projects");
+    if !projects.join(format!("{id}.json")).is_file() {
+        return Err("Proyecto inexistente".into());
+    }
+    let archive = root
+        .join("deleted-projects")
+        .join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&archive).map_err(err)?;
+    let mut moved = Vec::new();
+    let result = (|| -> Result<()> {
+        for extension in ["json", "png", "json.bak", "png.bak"] {
+            let name = format!("{id}.{extension}");
+            let from = projects.join(&name);
+            if from.exists() {
+                let to = archive.join(name);
+                fs::rename(&from, &to).map_err(err)?;
+                moved.push((from, to));
+            }
+        }
+        db(root)?
+            .execute("DELETE FROM projects WHERE id = ?1", [id])
+            .map_err(err)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        for (from, to) in moved.into_iter().rev() {
+            fs::rename(to, from).map_err(err)?;
+        }
+    }
+    result
+}
+pub fn write_portable(root: &Path, doc: &Value, dest: &Path) -> Result<()> {
+    validate(doc)?;
+    let temp = dest.with_extension("partial");
+    let file = fs::File::create(&temp).map_err(err)?;
+    let mut zip = zip::ZipWriter::new(file);
+    let opt = zip::write::SimpleFileOptions::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file("project.json", opt).map_err(err)?;
+    zip.write_all(&serde_json::to_vec_pretty(doc).map_err(err)?)
+        .map_err(err)?;
+    for h in doc["resources"]
+        .as_object()
+        .ok_or("Faltan recursos")?
+        .keys()
+    {
+        zip.start_file(format!("assets/{h}.glb"), opt)
+            .map_err(err)?;
+        zip.write_all(&fs::read(asset_path(root, h)?).map_err(err)?)
+            .map_err(err)?;
+    }
+    zip.finish().map_err(err)?.sync_all().map_err(err)?;
+    fs::rename(temp, dest).map_err(err)?;
+    Ok(())
+}
+pub fn read_portable(root: &Path, path: &Path) -> Result<Value> {
+    let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(err)?).map_err(err)?;
+    if zip.len() > 1000 {
+        return Err("Demasiados archivos".into());
+    }
+    let mut total = 0u64;
+    let mut files = std::collections::HashMap::new();
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).map_err(err)?;
+        total = total.checked_add(f.size()).ok_or("Tamaño inválido")?;
+        let name = f.name().to_string();
+        if total > 500 * 1024 * 1024
+            || name.contains("..")
+            || name.contains('\\')
+            || name.starts_with('/')
+            || f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000)
+        {
+            return Err("Ruta o tamaño de paquete no permitido".into());
+        }
+        if name != "project.json"
+            && !(name.starts_with("assets/")
+                && name.ends_with(".glb")
+                && valid_hash(&name[7..name.len() - 4]))
+        {
+            return Err("Archivo no permitido en el paquete".into());
+        }
+        let mut bytes = vec![];
+        f.by_ref()
+            .take(201 * 1024 * 1024)
+            .read_to_end(&mut bytes)
+            .map_err(err)?;
+        if bytes.len() > 200 * 1024 * 1024 || files.insert(name, bytes).is_some() {
+            return Err("Archivo duplicado o excesivo".into());
+        }
+    }
+    let doc: Value = serde_json::from_slice(files.get("project.json").ok_or("Falta project.json")?)
+        .map_err(err)?;
+    validate(&doc)?;
+    for h in doc["resources"]
+        .as_object()
+        .ok_or("Faltan recursos")?
+        .keys()
+    {
+        let b = files
+            .get(&format!("assets/{h}.glb"))
+            .ok_or("Recurso ausente")?;
+        if hash(b) != *h {
+            return Err("Hash incorrecto".into());
+        }
+    }
+    for h in doc["resources"].as_object().unwrap().keys() {
+        put_asset(root, &files[&format!("assets/{h}.glb")])?;
+    }
+    Ok(doc)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn deleting_project_preserves_shared_resources_and_other_projects() {
+        let root = tempfile::tempdir().unwrap();
+        init(root.path()).unwrap();
+        let projects = root.path().join("projects");
+        for name in ["chosen.json", "chosen.json.bak", "chosen.png", "other.json"] {
+            fs::write(projects.join(name), name).unwrap();
+        }
+        let asset = hash(b"shared model");
+        fs::write(asset_path(root.path(), &asset).unwrap(), b"shared model").unwrap();
+        assert!(remove_project(root.path(), "../outside").is_err());
+        remove_project(root.path(), "chosen").unwrap();
+        assert!(!projects.join("chosen.json").exists());
+        assert!(projects.join("other.json").exists());
+        assert!(asset_path(root.path(), &asset).unwrap().exists());
+        let archive = fs::read_dir(root.path().join("deleted-projects"))
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path();
+        assert_eq!(
+            fs::read(archive.join("chosen.json")).unwrap(),
+            b"chosen.json"
+        );
+        assert!(archive.join("chosen.json.bak").exists());
+        assert!(remove_project(root.path(), "chosen").is_err());
+    }
+    #[test]
+    #[ignore = "requires node scripts/package-release.mjs"]
+    fn release_portables_open_in_empty_storage() {
+        let release = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../release");
+        for name in ["estudio.atelierproj", "secuencia-estancias.atelierproj"] {
+            let root = tempfile::tempdir().unwrap();
+            init(root.path()).unwrap();
+            let doc = read_portable(root.path(), &release.join(name)).unwrap();
+            assert!(!doc["nodes"].as_array().unwrap().is_empty());
+            assert!(!doc["resources"].as_object().unwrap().is_empty());
+            if name == "secuencia-estancias.atelierproj" {
+                assert_eq!(doc["film"]["shots"].as_array().unwrap().len(), 3);
+            }
+            save(root.path(), &doc).unwrap();
+            let copy = root.path().join("roundtrip.atelierproj");
+            write_portable(root.path(), &doc, &copy).unwrap();
+            let second = tempfile::tempdir().unwrap();
+            init(second.path()).unwrap();
+            assert_eq!(read_portable(second.path(), &copy).unwrap(), doc);
+            for h in doc["resources"].as_object().unwrap().keys() {
+                let bytes = fs::read(asset_path(second.path(), h).unwrap()).unwrap();
+                assert_eq!(hash(&bytes), *h);
+            }
+        }
+    }
+    #[test]
+    fn portable_roundtrip_and_hashes() {
+        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
+        let fixture = examples.join("demo-project.json");
+        if !fixture.exists() {
+            return;
+        }
+        let doc: Value = serde_json::from_slice(&fs::read(fixture).unwrap()).unwrap();
+        let a = tempfile::tempdir().unwrap();
+        init(a.path()).unwrap();
+        let bytes = fs::read(examples.join("salon.glb")).unwrap();
+        let h = put_asset(a.path(), &bytes).unwrap();
+        assert!(doc["resources"].get(&h).is_some());
+        save(a.path(), &doc).unwrap();
+        let portable = examples.join("salon-serena.atelierproj");
+        write_portable(a.path(), &doc, &portable).unwrap();
+        let b = tempfile::tempdir().unwrap();
+        init(b.path()).unwrap();
+        let reopened = read_portable(b.path(), &portable).unwrap();
+        assert_eq!(doc, reopened);
+        assert_eq!(fs::read(asset_path(b.path(), &h).unwrap()).unwrap(), bytes);
+    }
+    #[test]
+    fn zip_traversal_rejected() {
+        let d = tempfile::tempdir().unwrap();
+        init(d.path()).unwrap();
+        let p = d.path().join("attack.zip");
+        let mut z = zip::ZipWriter::new(fs::File::create(&p).unwrap());
+        z.start_file("../escape.json", zip::write::SimpleFileOptions::default())
+            .unwrap();
+        z.write_all(b"{}").unwrap();
+        z.finish().unwrap();
+        assert!(read_portable(d.path(), &p).is_err());
+        assert!(!d.path().parent().unwrap().join("escape.json").exists());
+    }
+    #[test]
+    fn malicious_names() {
+        assert!(!valid_id("../foo"));
+        assert!(!valid_hash("../../etc/passwd"));
+    }
+    #[test]
+    fn atomic_roundtrip() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("x.json");
+        atomic(&p, b"one").unwrap();
+        atomic(&p, b"two").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"two");
+        assert_eq!(
+            fs::read(p.with_file_name(format!("{}.bak", p.file_name().unwrap().to_string_lossy())))
+                .unwrap(),
+            b"one"
+        );
+    }
+    #[test]
+    fn document_and_thumbnail_backups_are_independent() {
+        let dir = tempfile::tempdir().unwrap();
+        let document = dir.path().join("scene.json");
+        let thumbnail = dir.path().join("scene.png");
+        atomic(&document, b"old document").unwrap();
+        atomic(&thumbnail, b"old image").unwrap();
+        atomic(&document, b"new document").unwrap();
+        atomic(&thumbnail, b"new image").unwrap();
+        assert_eq!(
+            fs::read(dir.path().join("scene.json.bak")).unwrap(),
+            b"old document"
+        );
+        assert_eq!(
+            fs::read(dir.path().join("scene.png.bak")).unwrap(),
+            b"old image"
+        );
+        assert_eq!(fs::read(document).unwrap(), b"new document");
+    }
+    #[test]
+    fn rejects_cycle() {
+        let doc = json!({"format":"atelier-project","version":1,"id":"ok","nodes":[{"id":"a","parentId":"a","matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"asset":"a".repeat(64)}],"resources":{"a".repeat(64):{}}});
+        assert!(validate(&doc).is_err());
+    }
+}

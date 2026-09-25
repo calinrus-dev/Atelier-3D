@@ -1,0 +1,1517 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "kenney-loungeSofa",
+      "name": "Sofá de dos plazas",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.9,
+        0.82,
+        0.86
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-loungeSofa.glb",
+      "thumbnail": "previews/kenney-loungeSofa.png",
+      "credits": [
+        {
+          "name": "Sofá de dos plazas",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "81731596341047a9606c9abef0015ab1ee7b151ffaff7907e2a70f1d0bf5249a",
+      "bytes": 10144,
+      "baked": true
+    },
+    {
+      "id": "kenney-loungeChairRelax",
+      "name": "Butaca",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        0.8,
+        0.85,
+        0.85
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-loungeChairRelax.glb",
+      "thumbnail": "previews/kenney-loungeChairRelax.png",
+      "credits": [
+        {
+          "name": "Butaca",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "0d545c54e25f6bd33527d9108883bd4201db19790b0ec64847300a8ceb18a6bd",
+      "bytes": 14404,
+      "baked": true
+    },
+    {
+      "id": "kenney-tableCoffee",
+      "name": "Mesa de centro",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.1,
+        0.42,
+        0.55
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-tableCoffee.glb",
+      "thumbnail": "previews/kenney-tableCoffee.png",
+      "credits": [
+        {
+          "name": "Mesa de centro",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "8de177a68cdabe7cb2fcf5274d1b059a2dc83578a6d9d538ded04e6eb92bee9e",
+      "bytes": 8752,
+      "baked": true
+    },
+    {
+      "id": "kenney-cabinetTelevisionDoors",
+      "name": "Mueble de televisión",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.6,
+        0.5,
+        0.42
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-cabinetTelevisionDoors.glb",
+      "thumbnail": "previews/kenney-cabinetTelevisionDoors.png",
+      "credits": [
+        {
+          "name": "Mueble de televisión",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "cac7e68ede57790d630929c9879b5467fcedfeab4b48971222452f209f2ada53",
+      "bytes": 17756,
+      "baked": true
+    },
+    {
+      "id": "kenney-bookcaseOpen",
+      "name": "Estantería",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        0.8,
+        1.8,
+        0.32
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bookcaseOpen.glb",
+      "thumbnail": "previews/kenney-bookcaseOpen.png",
+      "credits": [
+        {
+          "name": "Estantería",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "293fe993e548a4b34e0cd1b6208ad6033c13e693b2288653e8c06ced81b5e46b",
+      "bytes": 18368,
+      "baked": true
+    },
+    {
+      "id": "kenney-rugRectangle",
+      "name": "Alfombra",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        2.4,
+        0.012,
+        1.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-rugRectangle.glb",
+      "thumbnail": "previews/kenney-rugRectangle.png",
+      "credits": [
+        {
+          "name": "Alfombra",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "dadff7051dcddd8a12fa2862d71bd49ea339c911156fe07dedaec33412442a6d",
+      "bytes": 3640,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenCabinet",
+      "name": "Módulo bajo",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.9,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinet.glb",
+      "thumbnail": "previews/kenney-kitchenCabinet.png",
+      "credits": [
+        {
+          "name": "Módulo bajo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "8de0736e3d4a5acc78ba49cc7adadca6c1e817e32cd3c9421edddd7ab080b2ef",
+      "bytes": 11164,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenCabinetDrawer",
+      "name": "Cajonera de cocina",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.9,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinetDrawer.glb",
+      "thumbnail": "previews/kenney-kitchenCabinetDrawer.png",
+      "credits": [
+        {
+          "name": "Cajonera de cocina",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "86eb3a1032008bdfc8054c39cd240e75b0ede99d9d63e0aadcb2b11875c7b6a1",
+      "bytes": 16472,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenCabinetCornerInner",
+      "name": "Módulo de esquina",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.9,
+        0.9,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinetCornerInner.glb",
+      "thumbnail": "previews/kenney-kitchenCabinetCornerInner.png",
+      "credits": [
+        {
+          "name": "Módulo de esquina",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "714ca8ffb87a3a18791f029c4762e45a1856dae8bb0f37f1d31f284e1d81130a",
+      "bytes": 5688,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenSink",
+      "name": "Fregadero",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.9,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenSink.glb",
+      "thumbnail": "previews/kenney-kitchenSink.png",
+      "credits": [
+        {
+          "name": "Fregadero",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "4d96b33fdadb394ebdbad8e8bc359e823788e57d129cc75f6bb914feffcdcf4e",
+      "bytes": 24228,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenStoveElectric",
+      "name": "Horno y placa",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.9,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenStoveElectric.glb",
+      "thumbnail": "previews/kenney-kitchenStoveElectric.png",
+      "credits": [
+        {
+          "name": "Horno y placa",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "b5471c877348ddae75f45100e4a76aa12e5f6797eab7f402f2a43a16777e14f4",
+      "bytes": 19216,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenFridge",
+      "name": "Frigorífico",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.65,
+        1.85,
+        0.65
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenFridge.glb",
+      "thumbnail": "previews/kenney-kitchenFridge.png",
+      "credits": [
+        {
+          "name": "Frigorífico",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "adfdf2ac008ca88f077be1ad1ef7ade6327ab6b1268fb56aeffea1051354c57d",
+      "bytes": 21132,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenCabinetUpper",
+      "name": "Armario alto",
+      "category": "Cocina",
+      "mount": "wall",
+      "dimensions": [
+        0.6,
+        0.7,
+        0.35
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinetUpper.glb",
+      "thumbnail": "previews/kenney-kitchenCabinetUpper.png",
+      "credits": [
+        {
+          "name": "Armario alto",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "34907b46b8478a2d0acd47097963ac7765f832009d23b1dbd4c051ea69907a04",
+      "bytes": 8788,
+      "baked": true
+    },
+    {
+      "id": "kenney-hoodModern",
+      "name": "Campana",
+      "category": "Cocina",
+      "mount": "wall",
+      "dimensions": [
+        0.6,
+        0.45,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-hoodModern.glb",
+      "thumbnail": "previews/kenney-hoodModern.png",
+      "credits": [
+        {
+          "name": "Campana",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "3e83eaf5c2079a37d49bf020626603e1be3f1a7c1397d69e05a011a73afba176",
+      "bytes": 4484,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenBar",
+      "name": "Isla de cocina",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        1.2,
+        0.92,
+        0.65
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenBar.glb",
+      "thumbnail": "previews/kenney-kitchenBar.png",
+      "credits": [
+        {
+          "name": "Isla de cocina",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "e914416af2f7efe9f5e2f0d589e3923a4837bec3a64097b626843ef3afd3d45d",
+      "bytes": 6504,
+      "baked": true
+    },
+    {
+      "id": "kenney-stoolBar",
+      "name": "Taburete alto",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.4,
+        0.75,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-stoolBar.glb",
+      "thumbnail": "previews/kenney-stoolBar.png",
+      "credits": [
+        {
+          "name": "Taburete alto",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "41384ec910cba07ae002aa43f0c121bda8d387344a0fe6a42266f7aaddc16060",
+      "bytes": 12284,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenCoffeeMachine",
+      "name": "Cafetera",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.26,
+        0.34,
+        0.35
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCoffeeMachine.glb",
+      "thumbnail": "previews/kenney-kitchenCoffeeMachine.png",
+      "credits": [
+        {
+          "name": "Cafetera",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "01e2e5fd01fcf5daa44664e5eba5aaaa845b80910b7e7b0401cd3d6cf7032f33",
+      "bytes": 13960,
+      "baked": true
+    },
+    {
+      "id": "kenney-kitchenMicrowave",
+      "name": "Microondas",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.48,
+        0.28,
+        0.36
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenMicrowave.glb",
+      "thumbnail": "previews/kenney-kitchenMicrowave.png",
+      "credits": [
+        {
+          "name": "Microondas",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "c84f7e1e8c77241c42dfea221335971a21f393f387a2168880851793e51fc6bc",
+      "bytes": 12056,
+      "baked": true
+    },
+    {
+      "id": "kenney-bathtub",
+      "name": "Bañera",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.75,
+        0.58,
+        1.7
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bathtub.glb",
+      "thumbnail": "previews/kenney-bathtub.png",
+      "credits": [
+        {
+          "name": "Bañera",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "6aa68d250aa5043dd26bd5693059e945e23d77bdb0e0536e1a6db025d3e0a302",
+      "bytes": 36044,
+      "baked": true
+    },
+    {
+      "id": "kenney-bathroomSinkSquare",
+      "name": "Lavabo",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.65,
+        0.85,
+        0.48
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bathroomSinkSquare.glb",
+      "thumbnail": "previews/kenney-bathroomSinkSquare.png",
+      "credits": [
+        {
+          "name": "Lavabo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "2d8acfcbd20b2c21767f5acc6facd0c7b2ed10437eb65704c853f1a1c5a19773",
+      "bytes": 15684,
+      "baked": true
+    },
+    {
+      "id": "kenney-bathroomCabinetDrawer",
+      "name": "Mueble de baño",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.65,
+        0.75,
+        0.45
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bathroomCabinetDrawer.glb",
+      "thumbnail": "previews/kenney-bathroomCabinetDrawer.png",
+      "credits": [
+        {
+          "name": "Mueble de baño",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "d23e7071dcb1d41c0a616f024e5445763e540458c6649167cf4f79ecf87926fe",
+      "bytes": 27212,
+      "baked": true
+    },
+    {
+      "id": "kenney-bathroomMirror",
+      "name": "Espejo",
+      "category": "Baño",
+      "mount": "wall",
+      "dimensions": [
+        0.6,
+        0.8,
+        0.04
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bathroomMirror.glb",
+      "thumbnail": "previews/kenney-bathroomMirror.png",
+      "credits": [
+        {
+          "name": "Espejo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "23a2cc34cc3d526a4cb8336eca109969b6c04b5e495685b23efae8b5335952d6",
+      "bytes": 7372,
+      "baked": true
+    },
+    {
+      "id": "kenney-toiletSquare",
+      "name": "Inodoro",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.38,
+        0.8,
+        0.65
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-toiletSquare.glb",
+      "thumbnail": "previews/kenney-toiletSquare.png",
+      "credits": [
+        {
+          "name": "Inodoro",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "84a08b9df10a2eb6902a853c7655023c2faa170b31f920cd501a3ecf1399a9cf",
+      "bytes": 18248,
+      "baked": true
+    },
+    {
+      "id": "kenney-shower",
+      "name": "Ducha",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.9,
+        2.1,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-shower.glb",
+      "thumbnail": "previews/kenney-shower.png",
+      "credits": [
+        {
+          "name": "Ducha",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "fed5518043a40ad3c04d35eb8ce468d2dbf5e63dd63d009470c36e278cf8ac8a",
+      "bytes": 52948,
+      "baked": true
+    },
+    {
+      "id": "kenney-washer",
+      "name": "Lavadora",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.85,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-washer.glb",
+      "thumbnail": "previews/kenney-washer.png",
+      "credits": [
+        {
+          "name": "Lavadora",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "7ddc526610921afd2c018495cd4d6a29a5824ee97070e504e43c7a0613c3ea5f",
+      "bytes": 48804,
+      "baked": true
+    },
+    {
+      "id": "kenney-bedDouble",
+      "name": "Cama doble",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        1.6,
+        0.95,
+        2.1
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bedDouble.glb",
+      "thumbnail": "previews/kenney-bedDouble.png",
+      "credits": [
+        {
+          "name": "Cama doble",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "8b05b25f09d786feab90384fd9db14c79cda781d668bcbdf364ed0f7c196f4d4",
+      "bytes": 20008,
+      "baked": true
+    },
+    {
+      "id": "kenney-bedSingle",
+      "name": "Cama individual",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        0.95,
+        0.9,
+        2.05
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bedSingle.glb",
+      "thumbnail": "previews/kenney-bedSingle.png",
+      "credits": [
+        {
+          "name": "Cama individual",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "ac69562bd53aed525c3376f3811e5bef076733c3e98f021e522bc6ecddfbff91",
+      "bytes": 19652,
+      "baked": true
+    },
+    {
+      "id": "kenney-bedBunk",
+      "name": "Litera",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        1,
+        1.65,
+        2.05
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bedBunk.glb",
+      "thumbnail": "previews/kenney-bedBunk.png",
+      "credits": [
+        {
+          "name": "Litera",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "0d7f66f5870ee850a8df0fd42e2462835e79a143aac5ada3361368aaf58c95df",
+      "bytes": 32528,
+      "baked": true
+    },
+    {
+      "id": "kenney-cabinetBedDrawer",
+      "name": "Mesita de noche",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        0.45,
+        0.5,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-cabinetBedDrawer.glb",
+      "thumbnail": "previews/kenney-cabinetBedDrawer.png",
+      "credits": [
+        {
+          "name": "Mesita de noche",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "2a038b752993187fa8fa0a6d56af19e60d583519a2a82779675307e35a113db4",
+      "bytes": 17060,
+      "baked": true
+    },
+    {
+      "id": "kenney-bookcaseClosedDoors",
+      "name": "Armario",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        1.2,
+        2.1,
+        0.58
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bookcaseClosedDoors.glb",
+      "thumbnail": "previews/kenney-bookcaseClosedDoors.png",
+      "credits": [
+        {
+          "name": "Armario",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "d6d732322cc7311625f40319588193ceb0dca85c8579eb5795b40d416f790e06",
+      "bytes": 23460,
+      "baked": true
+    },
+    {
+      "id": "kenney-pillow",
+      "name": "Cojín",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        0.5,
+        0.16,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-pillow.glb",
+      "thumbnail": "previews/kenney-pillow.png",
+      "credits": [
+        {
+          "name": "Cojín",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "9859de7f057c82295bc61e2d812223a4853e4c5c44495a0f4b4e107eeeda89a6",
+      "bytes": 5520,
+      "baked": true
+    },
+    {
+      "id": "kenney-table",
+      "name": "Mesa de comedor",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        1.6,
+        0.75,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-table.glb",
+      "thumbnail": "previews/kenney-table.png",
+      "credits": [
+        {
+          "name": "Mesa de comedor",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "259bdc2ff94034e1f6e19520afa5cee4abda227e75f374ccdbe5f293a4eaf7f9",
+      "bytes": 8592,
+      "baked": true
+    },
+    {
+      "id": "kenney-tableRound",
+      "name": "Mesa redonda",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        1.1,
+        0.75,
+        1.1
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-tableRound.glb",
+      "thumbnail": "previews/kenney-tableRound.png",
+      "credits": [
+        {
+          "name": "Mesa redonda",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "70648ca38435f7009fd24f1bfa9465ff4886a8da5a10e18b48a4d6193e9880b9",
+      "bytes": 6860,
+      "baked": true
+    },
+    {
+      "id": "kenney-chairCushion",
+      "name": "Silla tapizada",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        0.48,
+        0.85,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-chairCushion.glb",
+      "thumbnail": "previews/kenney-chairCushion.png",
+      "credits": [
+        {
+          "name": "Silla tapizada",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "17dcf7c6dcf5414fa700505ba68cf225aa6a84838e9fb100f993fe1fea9e0b4c",
+      "bytes": 13052,
+      "baked": true
+    },
+    {
+      "id": "kenney-chairRounded",
+      "name": "Silla de madera",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        0.46,
+        0.82,
+        0.48
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-chairRounded.glb",
+      "thumbnail": "previews/kenney-chairRounded.png",
+      "credits": [
+        {
+          "name": "Silla de madera",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "bfad8edf0ab90f645778ffe3b8da83cf1f0f5ab594d7842b179cbfbbab47f5b6",
+      "bytes": 17560,
+      "baked": true
+    },
+    {
+      "id": "kenney-sideTableDrawers",
+      "name": "Aparador",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        1.4,
+        0.8,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-sideTableDrawers.glb",
+      "thumbnail": "previews/kenney-sideTableDrawers.png",
+      "credits": [
+        {
+          "name": "Aparador",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "68e2954bd84cbf3f31c785f17ed6e94b9254c8044b9001a26bbe3eaefc981a1d",
+      "bytes": 16040,
+      "baked": true
+    },
+    {
+      "id": "kenney-benchCushion",
+      "name": "Banco",
+      "category": "Vestíbulo",
+      "mount": "floor",
+      "dimensions": [
+        1.1,
+        0.46,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-benchCushion.glb",
+      "thumbnail": "previews/kenney-benchCushion.png",
+      "credits": [
+        {
+          "name": "Banco",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "2128410408bc0aa319aa5e1c88356a5b8c6988504ecba7dfe19006846761979c",
+      "bytes": 12928,
+      "baked": true
+    },
+    {
+      "id": "kenney-coatRackStanding",
+      "name": "Perchero",
+      "category": "Vestíbulo",
+      "mount": "floor",
+      "dimensions": [
+        0.5,
+        1.75,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-coatRackStanding.glb",
+      "thumbnail": "previews/kenney-coatRackStanding.png",
+      "credits": [
+        {
+          "name": "Perchero",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "caea9526e184304be27a3700c451f42623ced39ac8c7dd5be7583777060a9555",
+      "bytes": 13740,
+      "baked": true
+    },
+    {
+      "id": "kenney-coatRack",
+      "name": "Perchero de pared",
+      "category": "Vestíbulo",
+      "mount": "wall",
+      "dimensions": [
+        0.6,
+        0.18,
+        0.1
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-coatRack.glb",
+      "thumbnail": "previews/kenney-coatRack.png",
+      "credits": [
+        {
+          "name": "Perchero de pared",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "dee77de5a9ed09235851d6bee229b4063547778ad105ade11db3bfd721eb9d09",
+      "bytes": 10448,
+      "baked": true
+    },
+    {
+      "id": "kenney-rugDoormat",
+      "name": "Felpudo",
+      "category": "Vestíbulo",
+      "mount": "floor",
+      "dimensions": [
+        0.8,
+        0.012,
+        0.45
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-rugDoormat.glb",
+      "thumbnail": "previews/kenney-rugDoormat.png",
+      "credits": [
+        {
+          "name": "Felpudo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "c35ce5c5f71182bcecdd915fe101784e7e90de8f3252069b7ffd47e712b651b2",
+      "bytes": 14180,
+      "baked": true
+    },
+    {
+      "id": "kenney-sideTable",
+      "name": "Consola",
+      "category": "Vestíbulo",
+      "mount": "floor",
+      "dimensions": [
+        1,
+        0.8,
+        0.3
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-sideTable.glb",
+      "thumbnail": "previews/kenney-sideTable.png",
+      "credits": [
+        {
+          "name": "Consola",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "e755f431731c053c6c1dbe44ee26757dbc7136e51f8ad6e619984867d1ec21ec",
+      "bytes": 9316,
+      "baked": true
+    },
+    {
+      "id": "kenney-desk",
+      "name": "Escritorio",
+      "category": "Despacho",
+      "mount": "floor",
+      "dimensions": [
+        1.2,
+        0.74,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-desk.glb",
+      "thumbnail": "previews/kenney-desk.png",
+      "credits": [
+        {
+          "name": "Escritorio",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "a2687e88239d7e5e36547bbee489f0d4c043a569aa452fa2402705a6c0c6f332",
+      "bytes": 15708,
+      "baked": true
+    },
+    {
+      "id": "kenney-chairDesk",
+      "name": "Silla de escritorio",
+      "category": "Despacho",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        1,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-chairDesk.glb",
+      "thumbnail": "previews/kenney-chairDesk.png",
+      "credits": [
+        {
+          "name": "Silla de escritorio",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "18f9bcd1c6b62aec767d9e66faba8f88ef3367ef4d59fbb4692eb54408b1ad82",
+      "bytes": 39684,
+      "baked": true
+    },
+    {
+      "id": "kenney-computerScreen",
+      "name": "Monitor",
+      "category": "Despacho",
+      "mount": "floor",
+      "dimensions": [
+        0.55,
+        0.42,
+        0.18
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-computerScreen.glb",
+      "thumbnail": "previews/kenney-computerScreen.png",
+      "credits": [
+        {
+          "name": "Monitor",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "d09dd522d2c191bcb9a381adfb04195bda186849ace22a2475084abe40d04af1",
+      "bytes": 6960,
+      "baked": true
+    },
+    {
+      "id": "kenney-laptop",
+      "name": "Portátil",
+      "category": "Despacho",
+      "mount": "floor",
+      "dimensions": [
+        0.34,
+        0.25,
+        0.24
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-laptop.glb",
+      "thumbnail": "previews/kenney-laptop.png",
+      "credits": [
+        {
+          "name": "Portátil",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "b7b74733aed416ea5114f1bb50e1a57fa7349ee62cc7ca8cfb56ad32a251e811",
+      "bytes": 6096,
+      "baked": true
+    },
+    {
+      "id": "kenney-lampRoundFloor",
+      "name": "Lámpara de pie",
+      "category": "Iluminación",
+      "mount": "floor",
+      "dimensions": [
+        0.4,
+        1.65,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-lampRoundFloor.glb",
+      "thumbnail": "previews/kenney-lampRoundFloor.png",
+      "credits": [
+        {
+          "name": "Lámpara de pie",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "af98d6cf5c3c3bd1e6a7495652afd12f999f64fca2afc8213b0a6027db0ac2ab",
+      "bytes": 7188,
+      "baked": true
+    },
+    {
+      "id": "kenney-lampRoundTable",
+      "name": "Lámpara de mesa",
+      "category": "Iluminación",
+      "mount": "floor",
+      "dimensions": [
+        0.28,
+        0.45,
+        0.28
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-lampRoundTable.glb",
+      "thumbnail": "previews/kenney-lampRoundTable.png",
+      "credits": [
+        {
+          "name": "Lámpara de mesa",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "5ed437b6057dd8374bd4cc1312e774e25521eee35c6c99597032c47c692b4e17",
+      "bytes": 7192,
+      "baked": true
+    },
+    {
+      "id": "kenney-lampSquareCeiling",
+      "name": "Lámpara de techo",
+      "category": "Iluminación",
+      "mount": "ceiling",
+      "dimensions": [
+        0.5,
+        0.28,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-lampSquareCeiling.glb",
+      "thumbnail": "previews/kenney-lampSquareCeiling.png",
+      "credits": [
+        {
+          "name": "Lámpara de techo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "a5d6022715f04f6736cbf0f4713c8ad0037a71693b7abd5d86a7909e1a488229",
+      "bytes": 6120,
+      "baked": true
+    },
+    {
+      "id": "kenney-lampWall",
+      "name": "Aplique",
+      "category": "Iluminación",
+      "mount": "wall",
+      "dimensions": [
+        0.22,
+        0.32,
+        0.25
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-lampWall.glb",
+      "thumbnail": "previews/kenney-lampWall.png",
+      "credits": [
+        {
+          "name": "Aplique",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "f4e910e6b456dbd97069332c6b1ac1195b0c5fcf65334c6972696fd7cba8054c",
+      "bytes": 5368,
+      "baked": true
+    },
+    {
+      "id": "kenney-ceilingFan",
+      "name": "Ventilador de techo",
+      "category": "Iluminación",
+      "mount": "ceiling",
+      "dimensions": [
+        1.2,
+        0.38,
+        1.2
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-ceilingFan.glb",
+      "thumbnail": "previews/kenney-ceilingFan.png",
+      "credits": [
+        {
+          "name": "Ventilador de techo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "77a0e1b81ad28aa07ceeba8a419f4a5cd8f9233cb57620aba9309c23404bbaa6",
+      "bytes": 15844,
+      "baked": true
+    },
+    {
+      "id": "kenney-pottedPlant",
+      "name": "Planta grande",
+      "category": "Decoración",
+      "mount": "floor",
+      "dimensions": [
+        0.55,
+        1.2,
+        0.55
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-pottedPlant.glb",
+      "thumbnail": "previews/kenney-pottedPlant.png",
+      "credits": [
+        {
+          "name": "Planta grande",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "b0a3f582e49f0f2f96b9e07a05aea913785db92b80c2e97d286841f1e4bd73a1",
+      "bytes": 8316,
+      "baked": true
+    },
+    {
+      "id": "kenney-plantSmall1",
+      "name": "Planta pequeña",
+      "category": "Decoración",
+      "mount": "floor",
+      "dimensions": [
+        0.2,
+        0.3,
+        0.2
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-plantSmall1.glb",
+      "thumbnail": "previews/kenney-plantSmall1.png",
+      "credits": [
+        {
+          "name": "Planta pequeña",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "f9df858533cd761c05a25d6e3520d3ec9a764cd82e41925da4e126807f9f47af",
+      "bytes": 8892,
+      "baked": true
+    },
+    {
+      "id": "kenney-books",
+      "name": "Libros",
+      "category": "Decoración",
+      "mount": "floor",
+      "dimensions": [
+        0.3,
+        0.24,
+        0.2
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-books.glb",
+      "thumbnail": "previews/kenney-books.png",
+      "credits": [
+        {
+          "name": "Libros",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "8dca5ef5dd6d3793504f577b545a287ded864c1e1df5f03c3bd7b1b2954ae597",
+      "bytes": 7352,
+      "baked": true
+    },
+    {
+      "id": "kenney-televisionModern",
+      "name": "Televisor",
+      "category": "Decoración",
+      "mount": "floor",
+      "dimensions": [
+        1.1,
+        0.7,
+        0.18
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-televisionModern.glb",
+      "thumbnail": "previews/kenney-televisionModern.png",
+      "credits": [
+        {
+          "name": "Televisor",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "sha256": "e6cd4ab0906cb31e3dbba3b1f3f7e6244dea5a0a1cfc5682e9045dfb375260cd",
+      "bytes": 6888,
+      "baked": true
+    },
+    {
+      "id": "sheenchair",
+      "name": "Butaca de terciopelo",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        0.8266,
+        0.6862,
+        0.5703
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/sheenchair.glb",
+      "thumbnail": "previews/sheenchair.png",
+      "credits": [
+        {
+          "name": "Butaca de terciopelo",
+          "author": "Eric Chadwick · Wayfair (2020)",
+          "license": "CC0-1.0",
+          "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
+          "notes": "Escala del archivo de origen, centrado y apoyado en suelo. No se certifican cotas de fabricante."
+        }
+      ],
+      "sha256": "de5a49153d0946e85c5dacbe83334d838b0b4eea7d98640c2fb12bfb98405cc2",
+      "bytes": 5625596,
+      "baked": true
+    },
+    {
+      "id": "sheenwoodleathersofa",
+      "name": "Sofá de madera y cuero",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        2.7258,
+        1.1173,
+        0.9232
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/sheenwoodleathersofa.glb",
+      "thumbnail": "previews/sheenwoodleathersofa.png",
+      "credits": [
+        {
+          "name": "Sofá de madera y cuero",
+          "author": "Fran Calvente (2021); mejoras de Eric Chadwick · Darmstadt Graphics Group (2024)",
+          "license": "CC-BY-4.0",
+          "url": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenWoodLeatherSofa",
+          "notes": "Escala del archivo de origen, centrado y apoyado en suelo. No se certifican cotas de fabricante."
+        }
+      ],
+      "sha256": "29c7897ac78df83e3ea8dbac9b34bac2fb32d0b7c0380d8c053a668c7ab7bf2b",
+      "bytes": 7516576,
+      "baked": true
+    }
+  ]
+}

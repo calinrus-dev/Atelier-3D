@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Atelier 3D",
+  "version": "0.4.1",
+  "identifier": "local.atelier3d.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../../../dist/desktop"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Atelier 3D",
+        "width": 1440,
+        "height": 940,
+        "minWidth": 1000,
+        "minHeight": 680,
+        "zoomHotkeysEnabled": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://127.0.0.1:*; connect-src ipc: http://ipc.localhost 'self' blob:; media-src 'self' blob: http://127.0.0.1:*; font-src 'self'; worker-src 'self' blob:; frame-src http://127.0.0.1:*; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "targets": "all",
+    "icon": []
+  }
+}

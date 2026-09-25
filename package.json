@@ -1,0 +1,48 @@
+{
+  "name": "atelier-3d",
+  "version": "0.4.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config vite.desktop.config.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint packages apps scripts tests --ignore-pattern apps/desktop/src-tauri",
+    "test": "vitest run",
+    "test:web": "playwright test",
+    "build": "npm run typecheck && vite build --config vite.viewer.config.ts && node scripts/embed-viewer.mjs && vite build --config vite.desktop.config.ts",
+    "desktop": "tauri dev --config apps/desktop/src-tauri/tauri.conf.json",
+    "desktop:build": "tauri build --config apps/desktop/src-tauri/tauri.conf.json --no-bundle",
+    "demo": "tsx scripts/create-demo.ts"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.0",
+    "@gltf-transform/extensions": "4.5.0",
+    "@radix-ui/react-dialog": "1.1.23",
+    "@react-three/drei": "10.7.8",
+    "@react-three/fiber": "9.8.1",
+    "@tauri-apps/api": "2.11.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "three": "0.186.1",
+    "three-stdlib": "2.36.1",
+    "zod": "4.6.5",
+    "zustand": "5.0.15"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@tauri-apps/cli": "2.11.5",
+    "@types/node": "26.6.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/three": "0.186.0",
+    "@vitejs/plugin-react": "6.1.1",
+    "eslint": "10.11.0",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "prettier": "3.9.9",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.70.1",
+    "vite": "8.3.1",
+    "vitest": "5.0.2"
+  }
+}

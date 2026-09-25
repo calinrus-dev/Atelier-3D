@@ -1,0 +1,722 @@
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import {
+  Canvas,
+  useThree,
+  useFrame,
+  type ThreeEvent,
+} from "@react-three/fiber";
+import { Grid } from "@react-three/drei";
+import { ACESFilmicToneMapping, BoxHelper, Vector3 } from "three";
+import {
+  defaultLighting,
+  descendants,
+  type Project,
+  type CameraState,
+} from "../document";
+import { studioLighting, contrastBackdrop, backdropTexture } from "./lighting";
+import {
+  AssetCache,
+  buildScene,
+  sceneBuildKey,
+  syncSceneState,
+  isolateScene,
+} from "../scene-core";
+import { WalkControls } from "./WalkControls";
+import { Immersive, type XRAction } from "./Immersive";
+import { Placement, WallDrawing, type PlacementRequest } from "./Placement";
+import { SelectionControls } from "./SelectionControls";
+import { GraphicsBoundary } from "./GraphicsBoundary";
+import { CameraControls } from "./CameraControls";
+import {
+  GestureSession,
+  defaultNavigation,
+  inputOwnsKeyboard,
+  type NavigationSettings,
+} from "./interaction";
+import { pickSceneNode } from "./picking";
+import { furnitureSelection } from "../document/organization";
+import { navigationKey, type CameraNavigation } from "./navigation";
+export type BuiltScene = Awaited<ReturnType<typeof buildScene>>;
+export type ViewMode = "scene" | "product" | "plan" | "walk";
+export interface ViewportProps {
+  document: Project;
+  cache: AssetCache;
+  selected?: string | null;
+  selection?: readonly string[];
+  mode?: "select" | "translate" | "rotate" | "scale";
+  onSelect?: (id: string | null, additive?: boolean) => void;
+  onContext?: (id: string, x: number, y: number) => void;
+  onTransforms?: (matrices: Record<string, number[]>) => void;
+  onValidateTransforms?: (matrices: Record<string, number[]>) => void;
+  onTransformError?: (message: string) => void;
+  onInteractionChange?: (active: boolean) => void;
+  proportions?: boolean;
+  canSelect?: () => boolean;
+  gesture?: GestureSession;
+  navigationSettings?: NavigationSettings;
+  onHint?: (message: string) => void;
+  inputDisabled?: boolean;
+  onReady?: (scene: BuiltScene) => void;
+  onCamera?: (c: CameraState) => void;
+  camera?: CameraState;
+  guides?: boolean;
+  isolated?: readonly string[] | null;
+  snap?: boolean;
+  navigationMode?: "select" | "orbit" | "pan";
+  onNavigationReady?: (navigation: CameraNavigation | null) => void;
+  children?: React.ReactNode;
+  viewMode?: ViewMode;
+  onViewMode?: (mode: ViewMode) => void;
+  cutaway?: boolean;
+  onCutaway?: (value: boolean) => void;
+  eyeHeight?: number;
+  roomId?: string;
+  onEyeHeight?: (height: number) => void;
+  placement?: PlacementRequest | null;
+  wallDrawing?: {
+    height: number;
+    thickness: number;
+    onComplete: (a: Vector3, b: Vector3) => void;
+  } | null;
+  onXRReady?: (api: XRAction | null) => void;
+  xrActive?: boolean;
+  onXRActive?: (active: boolean) => void;
+}
+function Contents(props: ViewportProps) {
+  const { document: doc, cache, onSelect, onReady } = props;
+  const [built, setBuilt] = useState<BuiltScene | null>(null);
+  const [error, setError] = useState("");
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const { invalidate, camera, gl, scene } = useThree();
+  const desiredCamera = props.camera ?? doc.camera;
+  const buildKey = sceneBuildKey(doc);
+  const current = useRef({ doc, onReady });
+  current.current = { doc, onReady };
+  const ownedScene = useRef<BuiltScene | null>(null);
+  const sceneBuilds = useRef(0);
+  useEffect(() => {
+    if (!built || !hoverId || props.selection?.includes(hoverId)) return;
+    const object = built.map.get(hoverId);
+    if (!object) return;
+    const helper = new BoxHelper(object, "#a1ada6");
+    helper.material.transparent = true;
+    helper.material.opacity = 0.65;
+    scene.add(helper);
+    invalidate();
+    return () => {
+      scene.remove(helper);
+      helper.geometry.dispose();
+      helper.material.dispose();
+      invalidate();
+    };
+  }, [built, hoverId, props.selection, scene, invalidate]);
+  const visibleScope = useMemo(() => {
+    const ids =
+      props.viewMode === "product"
+        ? (props.selection ?? (props.selected ? [props.selected] : []))
+        : props.isolated;
+    return ids?.length
+      ? new Set(ids.flatMap((id) => [...descendants(doc.nodes, id)]))
+      : null;
+  }, [
+    doc.nodes,
+    props.viewMode,
+    props.selection,
+    props.selected,
+    props.isolated,
+  ]);
+  useFrame(() => {
+    if (!built) return;
+    for (const n of doc.nodes.filter(
+      (n) =>
+        n.surfaceRole &&
+        ["ceiling", "north", "south", "east", "west"].includes(n.surfaceRole),
+    )) {
+      const o = built.map.get(n.id);
+      if (!o) continue;
+      if (visibleScope && !visibleScope.has(n.id)) {
+        o.visible = false;
+        continue;
+      }
+      const cutaway =
+        props.cutaway !== false && props.viewMode !== "walk" && !props.xrActive;
+      let hidden = false;
+      if (cutaway) {
+        const p =
+          o.parent?.worldToLocal(camera.position.clone()) ?? camera.position;
+        const room = doc.nodes.find((r) => r.id === n.parentId)?.roomConfig;
+        hidden = n.surfaceRole === "ceiling" || props.viewMode === "plan";
+        if (room)
+          hidden ||=
+            n.surfaceRole === "north"
+              ? p.z < -room.depth / 2
+              : n.surfaceRole === "south"
+                ? p.z > room.depth / 2
+                : n.surfaceRole === "east"
+                  ? p.x > room.width / 2
+                  : n.surfaceRole === "west"
+                    ? p.x < -room.width / 2
+                    : false;
+      }
+      o.visible = n.visible && !hidden;
+    }
+  });
+  useEffect(() => {
+    const dispose = studioLighting(scene, gl);
+    invalidate();
+    return dispose;
+  }, [scene, gl, invalidate]);
+  useEffect(() => {
+    gl.toneMappingExposure = (doc.lighting ?? defaultLighting).exposure;
+    invalidate();
+  }, [doc.lighting, gl, invalidate]);
+  useEffect(() => {
+    if (!built) return;
+    const texture = backdropTexture(
+      contrastBackdrop(
+        built.group,
+        (doc.lighting ?? defaultLighting).background,
+      ),
+    );
+    scene.background = texture;
+    invalidate();
+    return () => {
+      scene.background = null;
+      texture.dispose();
+    };
+  }, [built, doc.lighting, scene, invalidate]);
+  useEffect(() => {
+    let stale = false;
+    buildScene(current.current.doc, cache)
+      .then((b) => {
+        if (stale) {
+          b.dispose();
+          return;
+        }
+        ownedScene.current?.dispose();
+        ownedScene.current = b;
+        gl.domElement.dataset.sceneBuilds = String(++sceneBuilds.current);
+        syncSceneState(current.current.doc, b);
+        setBuilt(b);
+        setError("");
+        current.current.onReady?.(b);
+        invalidate();
+      })
+      .catch((e) => setError(String(e)));
+    return () => {
+      stale = true;
+    };
+  }, [buildKey, cache, invalidate]);
+  useEffect(
+    () => () => {
+      ownedScene.current?.dispose();
+      ownedScene.current = null;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (built) {
+      syncSceneState(doc, built);
+      invalidate();
+    }
+  }, [built, doc, invalidate]);
+  useEffect(() => {
+    const lost = (e: Event) => {
+      e.preventDefault();
+      setError(
+        "Se perdió el contexto gráfico. Guarda el proyecto y reconstruye la vista.",
+      );
+    };
+    gl.domElement.addEventListener("webglcontextlost", lost);
+    return () => gl.domElement.removeEventListener("webglcontextlost", lost);
+  }, [gl]);
+  useEffect(() => {
+    const isolated =
+      props.viewMode === "product"
+        ? (props.selection ?? (props.selected ? [props.selected] : []))
+        : props.isolated;
+    if (!built || !isolated?.length) return;
+    const selected = isolated.flatMap((id) => {
+      const object = built.map.get(id);
+      return object ? [object] : [];
+    });
+    if (!selected.length) return;
+    const restore = isolateScene(built.group, selected);
+    invalidate();
+    return () => {
+      restore();
+      invalidate();
+    };
+  }, [
+    built,
+    doc,
+    props.isolated,
+    invalidate,
+    props.viewMode,
+    props.selection,
+    props.selected,
+  ]);
+  const select = useCallback(
+    (e: ThreeEvent<MouseEvent>) => {
+      e.stopPropagation();
+      if (
+        e.button !== 0 ||
+        e.delta > 4 ||
+        props.placement ||
+        props.wallDrawing ||
+        props.canSelect?.() === false
+      )
+        return;
+      const id = built
+        ? pickSceneNode(e.intersections, camera.position, doc, built.map)
+        : null;
+      if (id) onSelect?.(id, e.ctrlKey || e.metaKey || e.shiftKey);
+    },
+    [
+      onSelect,
+      props.canSelect,
+      props.placement,
+      props.wallDrawing,
+      props.viewMode,
+      built,
+      camera,
+      doc,
+    ],
+  );
+  if (error) throw Error(error);
+  return (
+    <>
+      {built && (
+        <primitive
+          object={built.group}
+          onClick={select}
+          onPointerMove={(e: ThreeEvent<PointerEvent>) => {
+            if (e.buttons || props.placement || props.wallDrawing) return;
+            setHoverId(
+              furnitureSelection(
+                doc.nodes,
+                pickSceneNode(e.intersections, camera.position, doc, built.map),
+              ),
+            );
+          }}
+          onPointerOut={() => setHoverId(null)}
+          dispose={null}
+          onContextMenu={(e: ThreeEvent<MouseEvent>) => {
+            const id = built
+              ? pickSceneNode(e.intersections, camera.position, doc, built.map)
+              : null;
+            if (id && props.onContext) {
+              e.stopPropagation();
+              e.nativeEvent.preventDefault();
+              props.onContext(id, e.clientX, e.clientY);
+            }
+          }}
+        />
+      )}
+      {props.guides && props.viewMode !== "walk" && !props.xrActive && (
+        <Grid
+          position={[0, -0.13, 0]}
+          args={[30, 30]}
+          cellSize={0.5}
+          cellThickness={0.5}
+          sectionSize={1}
+          sectionColor="#a7ada1"
+          cellColor="#818b82"
+          fadeDistance={35}
+          infiniteGrid
+        />
+      )}
+      <CameraControls
+        built={built}
+        cameraState={desiredCamera}
+        view={props.viewMode ?? "scene"}
+        setView={props.onViewMode}
+        selection={props.selection ?? (props.selected ? [props.selected] : [])}
+        gesture={props.gesture!}
+        settings={props.navigationSettings ?? defaultNavigation}
+        mouseMode={props.navigationMode ?? "select"}
+        editTool={props.onTransforms ? props.mode : undefined}
+        disabled={props.xrActive || props.inputDisabled}
+        onReady={props.onNavigationReady}
+        onCamera={props.onCamera}
+        onHint={props.onHint ?? (() => {})}
+      />
+      {built &&
+        props.onTransforms &&
+        props.selection &&
+        props.viewMode !== "walk" &&
+        !props.placement &&
+        !props.wallDrawing &&
+        !props.xrActive && (
+          <SelectionControls
+            built={built}
+            document={doc}
+            ids={props.selection}
+            mode={props.mode ?? "select"}
+            gesture={props.gesture!}
+            navigationMode={props.navigationMode ?? "select"}
+            settings={props.navigationSettings ?? defaultNavigation}
+            onHint={props.onHint}
+            disabled={props.inputDisabled}
+            snap={props.snap}
+            proportions={props.proportions}
+            onCommit={props.onTransforms}
+            onValidate={props.onValidateTransforms}
+            onInteraction={props.onInteractionChange}
+            onError={props.onTransformError}
+          />
+        )}
+      {props.viewMode === "walk" && !props.xrActive && (
+        <WalkControls
+          built={built}
+          height={props.eyeHeight ?? 1.65}
+          roomId={props.roomId}
+          onCamera={props.onCamera}
+          gesture={props.gesture!}
+          sensitivity={props.navigationSettings?.sensitivity ?? 1}
+          disabled={props.inputDisabled}
+        />
+      )}
+      {props.placement && (
+        <Placement
+          request={props.placement}
+          built={built}
+          snap={props.snap ?? true}
+          snapStep={props.navigationSettings?.snapStep}
+          gesture={props.gesture}
+          onHint={props.onHint}
+        />
+      )}
+      {props.wallDrawing && (
+        <WallDrawing {...props.wallDrawing} gesture={props.gesture} />
+      )}
+      {props.onXRReady && props.onXRActive && (
+        <Immersive
+          built={built}
+          roomId={props.roomId}
+          onReady={props.onXRReady}
+          onActive={props.onXRActive}
+        />
+      )}
+    </>
+  );
+}
+export function Viewport(props: ViewportProps) {
+  const gesture = useMemo(() => new GestureSession(), []);
+  const [hint, setHint] = useState("");
+  const [localView, setLocalView] = useState<ViewMode>(
+    props.document.camera.projection === "orthographic" ? "plan" : "scene",
+  );
+  const viewMode = props.viewMode ?? localView;
+  const setView = props.onViewMode ?? setLocalView;
+  const [xrApi, setXrApi] = useState<XRAction | null>(null),
+    [xrActive, setXrActive] = useState(false),
+    [xrMessage, setXrMessage] = useState("");
+  const [localCutaway, setLocalCutaway] = useState(
+      props.document.lighting?.cutaway ?? true,
+    ),
+    [eyeHeight, setEyeHeight] = useState(
+      () => Number(localStorage.getItem("atelier-eye-height")) || 1.65,
+    );
+  const cutaway = props.cutaway ?? localCutaway;
+  const setCutaway = (value: boolean) => {
+    setLocalCutaway(value);
+    props.onCutaway?.(value);
+  };
+  const initialCamera = useRef({
+    position: props.document.camera.position,
+    fov: 38,
+    near: 0.02,
+    far: 1000,
+  });
+  const navigation = useRef<CameraNavigation | null>(null);
+  const transformed = useRef(false);
+  const canSelect = useCallback(
+    () =>
+      gesture.canClick() &&
+      !transformed.current &&
+      !props.placement &&
+      !props.wallDrawing &&
+      !props.inputDisabled &&
+      !xrActive,
+    [
+      props.placement,
+      props.wallDrawing,
+      props.inputDisabled,
+      gesture,
+      xrActive,
+    ],
+  );
+  const interaction = useCallback(
+    (active: boolean) => {
+      if (active) {
+        transformed.current = true;
+        gesture.claim("transform");
+      }
+      props.onInteractionChange?.(active);
+    },
+    [props.onInteractionChange, gesture],
+  );
+  const [mode, setMode] = useState<"select" | "orbit" | "pan">("select");
+  useEffect(() => {
+    setMode("select");
+  }, [props.mode]);
+  const ready = useCallback(
+    (api: CameraNavigation | null) => {
+      navigation.current = api;
+      props.onNavigationReady?.(api);
+    },
+    [props.onNavigationReady],
+  );
+  return (
+    <div
+      className="scene-viewport"
+      tabIndex={0}
+      aria-label="Navegación 3D"
+      title="Flechas: desplazar cámara · Mayús + flechas: girar cámara · Alt + flechas: mover pieza · F: centrar"
+      onPointerDownCapture={(e) => {
+        if (!(e.target instanceof HTMLCanvasElement)) return;
+        gesture.begin(e);
+        transformed.current = false;
+        e.currentTarget.focus({ preventScroll: true });
+      }}
+      onPointerMoveCapture={(e) => {
+        if (e.buttons) gesture.move(e);
+      }}
+      onContextMenuCapture={(e) => {
+        if (!gesture.canClick()) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
+      onKeyDown={(e) => {
+        if (
+          props.inputDisabled ||
+          inputOwnsKeyboard(e.target) ||
+          e.target !== e.currentTarget
+        )
+          return;
+        if (e.key.toLowerCase() === "q") setMode("select");
+        if (e.key === "Escape" && viewMode === "walk") {
+          setView("scene");
+          e.stopPropagation();
+          return;
+        }
+        if (e.key.toLowerCase() === "v" && !e.ctrlKey && !e.metaKey) {
+          setView(viewMode === "walk" ? "scene" : "walk");
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        if (e.key === "7") setView("plan");
+        else if (e.key === "3" || e.key === "0" || e.key === "Home")
+          setView("scene");
+        if (
+          viewMode !== "walk" &&
+          navigation.current &&
+          navigationKey(e, navigation.current)
+        )
+          e.stopPropagation();
+      }}
+    >
+      <GraphicsBoundary
+        onFailure={() => {
+          ready(null);
+          interaction(false);
+        }}
+      >
+        <Canvas
+          onPointerMissed={(e) => {
+            if (
+              e.button === 0 &&
+              canSelect() &&
+              !e.ctrlKey &&
+              !e.metaKey &&
+              !e.shiftKey
+            )
+              props.onSelect?.(null);
+          }}
+          style={{ flex: "1 1 0%", minHeight: 0, height: "auto" }}
+          aria-label="Visor 3D"
+          shadows
+          frameloop="demand"
+          dpr={[1, 1.5]}
+          camera={initialCamera.current}
+          gl={{
+            antialias: true,
+            toneMapping: ACESFilmicToneMapping,
+            toneMappingExposure: 1,
+          }}
+          fallback={
+            <div className="empty">
+              WebGL 2 no está disponible en este equipo.
+            </div>
+          }
+        >
+          <Contents
+            {...props}
+            viewMode={viewMode}
+            onViewMode={setView}
+            gesture={gesture}
+            onHint={setHint}
+            cutaway={cutaway}
+            eyeHeight={props.eyeHeight ?? eyeHeight}
+            onXRReady={setXrApi}
+            onXRActive={setXrActive}
+            xrActive={xrActive}
+            navigationMode={mode}
+            onNavigationReady={ready}
+            canSelect={canSelect}
+            onInteractionChange={interaction}
+          />
+        </Canvas>
+      </GraphicsBoundary>
+      <nav className="camera-controls" aria-label="Controles de cámara">
+        <div className="view-switch" aria-label="Tipo de vista">
+          {(["scene", "product", "plan", "walk"] as const).map((m, i) => (
+            <button
+              key={m}
+              aria-pressed={viewMode === m}
+              disabled={
+                m === "product" && !(props.selection?.length || props.selected)
+              }
+              onClick={() => {
+                setView(m);
+                if (m === "walk") glFocus();
+              }}
+              title={
+                [
+                  "Escena completa · 3",
+                  "Aislar selección",
+                  "Planta · 7",
+                  "Primera persona · V",
+                ][i]
+              }
+            >
+              {m === "product" && (props.selection?.length ?? 0) > 1
+                ? `Conjunto · ${props.selection!.length}`
+                : m === "product" &&
+                    props.document.nodes.find(
+                      (n) => n.id === props.selection?.[0],
+                    )?.roomConfig
+                  ? "Estancia"
+                  : ["Escena", "Mueble", "Planta", "Recorrer"][i]}
+            </button>
+          ))}
+        </div>
+        {viewMode !== "walk" && (
+          <>
+            <div className="camera-mode">
+              <select
+                aria-label="Acción del ratón"
+                value={mode}
+                onChange={(e) =>
+                  setMode(e.target.value as "select" | "orbit" | "pan")
+                }
+              >
+                <option value="select">Seleccionar</option>
+                <option value="orbit">Girar vista</option>
+                <option value="pan">Desplazar vista</option>
+              </select>
+            </div>
+            <button
+              aria-label="Alejar cámara"
+              title="Alejar · −"
+              onClick={() => navigation.current?.zoom(-0.2)}
+            >
+              −
+            </button>
+            <button
+              aria-label="Acercar cámara"
+              title="Acercar · +"
+              onClick={() => navigation.current?.zoom(0.2)}
+            >
+              +
+            </button>
+            <button
+              aria-label="Encuadrar toda la escena"
+              title="Encuadrar todo · 0"
+              onClick={() => navigation.current?.fit()}
+            >
+              Encuadrar
+            </button>
+          </>
+        )}
+        {viewMode === "walk" ? (
+          <label className="eye-height">
+            Altura{" "}
+            <input
+              aria-label="Altura de ojos"
+              type="number"
+              step=".05"
+              min=".8"
+              max="2.2"
+              value={eyeHeight}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                if (v >= 0.8 && v <= 2.2) {
+                  setEyeHeight(v);
+                  props.onEyeHeight?.(v);
+                  localStorage.setItem("atelier-eye-height", String(v));
+                }
+              }}
+            />{" "}
+            m
+          </label>
+        ) : (
+          <button
+            aria-pressed={cutaway}
+            onClick={() => setCutaway(!cutaway)}
+            title="Ocultar techo y paredes que tapan el interior"
+          >
+            Vista abierta
+          </button>
+        )}
+        {(viewMode === "walk" || xrActive) && (
+          <button
+            title={xrApi?.message ?? "Entrar con gafas WebXR"}
+            onClick={() => {
+              if (!xrApi?.supported) {
+                setXrMessage(xrApi?.message ?? "Comprobando WebXR…");
+                return;
+              }
+              void (xrApi.active ? xrApi.exit() : xrApi.enter()).catch((e) =>
+                setXrMessage(String(e)),
+              );
+            }}
+          >
+            {xrActive ? "Salir de VR" : "Gafas VR"}
+          </button>
+        )}
+        {props.children && (
+          <div className="camera-extras">{props.children}</div>
+        )}
+      </nav>
+      {hint && (
+        <div className="gesture-hint" role="status">
+          {hint}
+        </div>
+      )}
+      {viewMode === "walk" && !xrActive && (
+        <div className="walk-hint">
+          Clic para seleccionar · arrastra para mirar · WASD / flechas para
+          caminar · Mayús más rápido · Esc para salir · VR: palanca izquierda
+          para caminar, derecha para girar 45°
+        </div>
+      )}
+      {xrMessage && viewMode === "walk" && (
+        <div className="viewport-message" role="status">
+          {xrMessage}
+          <button onClick={() => setXrMessage("")} aria-label="Cerrar aviso VR">
+            ×
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+function glFocus() {
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(".scene-viewport")?.focus(),
+  );
+}

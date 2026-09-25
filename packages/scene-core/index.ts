@@ -1,0 +1,431 @@
+import {
+  Box3,
+  Color,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshStandardMaterial,
+  Object3D,
+  Texture,
+  Vector3,
+} from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import type { Project, SceneNode, MaterialEdit } from "../document";
+import { applySurface } from "./surfaces";
+
+export type Resolver = (hash: string) => Promise<ArrayBuffer>;
+export interface LoadedAsset {
+  root: Group;
+  warnings: string[];
+}
+const supported = new Set([
+  "KHR_materials_unlit",
+  "KHR_materials_clearcoat",
+  "KHR_materials_transmission",
+  "KHR_materials_volume",
+  "KHR_materials_ior",
+  "KHR_materials_specular",
+  "KHR_materials_sheen",
+  "KHR_materials_emissive_strength",
+  "KHR_materials_iridescence",
+  "KHR_materials_anisotropy",
+  "KHR_texture_transform",
+  "KHR_mesh_quantization",
+  "EXT_meshopt_compression",
+  "EXT_texture_webp",
+  "KHR_lights_punctual",
+]);
+export function inspectGLB(buffer: ArrayBuffer) {
+  const v = new DataView(buffer);
+  if (
+    buffer.byteLength < 20 ||
+    v.getUint32(0, true) !== 0x46546c67 ||
+    v.getUint32(4, true) !== 2 ||
+    v.getUint32(8, true) !== buffer.byteLength ||
+    v.getUint32(16, true) !== 0x4e4f534a
+  )
+    throw Error("GLB 2.0 inválido o incompleto");
+  const length = v.getUint32(12, true);
+  if (length + 20 > buffer.byteLength) throw Error("JSON truncado");
+  const json = JSON.parse(
+    new TextDecoder().decode(new Uint8Array(buffer, 20, length)),
+  ) as {
+    extensionsRequired?: string[];
+    extensionsUsed?: string[];
+    buffers?: { uri?: string }[];
+    images?: { uri?: string }[];
+    nodes?: { matrix?: number[]; name?: string }[];
+    skins?: unknown[];
+    animations?: unknown[];
+  };
+  for (const ext of json.extensionsRequired ?? [])
+    if (!supported.has(ext))
+      throw Error(`Extensión requerida no soportada: ${ext}`);
+  if (
+    [...(json.buffers ?? []), ...(json.images ?? [])].some(
+      (r) => r.uri && !r.uri.startsWith("data:"),
+    )
+  )
+    throw Error(
+      "Este GLB tiene dependencias externas. Integra sus texturas antes de importarlo.",
+    );
+  if ((json.nodes?.length ?? 0) > 10000) throw Error("Límite de 10.000 nodos");
+  if (json.skins?.length || json.animations?.length)
+    throw Error(
+      "Esta versión edita escenas estáticas; skins y animaciones aún no se admiten.",
+    );
+  return json;
+}
+export async function loadGLB(buffer: ArrayBuffer): Promise<LoadedAsset> {
+  const json = inspectGLB(buffer);
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const gltf = await loader.parseAsync(buffer, "");
+  const visit = (node: Object3D, path: string, depth: number) => {
+    if (depth > 100) throw Error("Jerarquía demasiado profunda");
+    node.userData.atelierPath = path;
+    const assoc = gltf.parser.associations.get(node);
+    if (assoc?.nodes !== undefined) {
+      node.userData.sourceNode = assoc.nodes;
+      const definition = json.nodes?.[assoc.nodes];
+      if (definition?.name) node.name = definition.name;
+      const authored = definition?.matrix;
+      if (authored) {
+        node.matrix.fromArray(authored);
+        node.matrixAutoUpdate = false;
+      }
+    }
+    node.children.forEach((c, i) =>
+      visit(c, path ? `${path}/${i}` : `${i}`, depth + 1),
+    );
+  };
+  visit(gltf.scene, "", 0);
+  gltf.scene.updateMatrixWorld(true);
+  return {
+    root: gltf.scene,
+    warnings: (json.extensionsUsed ?? [])
+      .filter((e) => !supported.has(e))
+      .map((e) => `Extensión opcional sin soporte: ${e}`),
+  };
+}
+export function nodeAt(root: Object3D, path: string) {
+  return path
+    ? path
+        .split("/")
+        .reduce<Object3D | undefined>((n, i) => n?.children[Number(i)], root)
+    : root;
+}
+export function importNodes(
+  root: Object3D,
+  asset: string,
+  preserveIds = false,
+): SceneNode[] {
+  const nodes: SceneNode[] = [];
+  const walk = (o: Object3D, parentId: string | null) => {
+    const id =
+      preserveIds && typeof o.userData.atelierId === "string"
+        ? o.userData.atelierId
+        : crypto.randomUUID();
+    if (o.matrixAutoUpdate) o.updateMatrix();
+    nodes.push({
+      id,
+      parentId,
+      name: o.name || "Grupo",
+      asset,
+      path: o.userData.atelierPath ?? "",
+      sourceNode: o.userData.sourceNode,
+      matrix: o.matrix.toArray(),
+      visible: o.visible,
+      published: true,
+      locked: false,
+      materials: {},
+    });
+    o.children.forEach((c) => walk(c, id));
+  };
+  walk(root, null);
+  return nodes;
+}
+export async function sha256(buffer: ArrayBuffer) {
+  return Array.from(
+    new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
+  )
+    .map((n) => n.toString(16).padStart(2, "0"))
+    .join("");
+}
+export class AssetCache {
+  private entries = new Map<string, Promise<LoadedAsset>>();
+  constructor(public resolve: Resolver) {}
+  get(hash: string) {
+    let p = this.entries.get(hash);
+    if (!p) {
+      p = this.resolve(hash).then(loadGLB);
+      this.entries.set(hash, p);
+    }
+    return p;
+  }
+  async dispose() {
+    for (const p of this.entries.values()) {
+      try {
+        disposeSource((await p).root);
+      } catch {
+        /* failed loads own no GPU resources */
+      }
+    }
+    this.entries.clear();
+  }
+}
+export function disposeSource(root: Object3D) {
+  const textures = new Set<Texture>();
+  const geometries = new Set<Mesh["geometry"]>();
+  const materials = new Set<
+    Mesh["material"] extends infer _T ? import("three").Material : never
+  >();
+  root.traverse((n) => {
+    if (n instanceof Mesh) {
+      geometries.add(n.geometry);
+      for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
+        materials.add(m);
+        Object.values(m).forEach((t) => {
+          if (t instanceof Texture) textures.add(t);
+        });
+      }
+    }
+  });
+  geometries.forEach((g) => g.dispose());
+  materials.forEach((m) => m.dispose());
+  textures.forEach((t) => t.dispose());
+}
+export function applyMaterial(
+  mesh: Mesh,
+  slot: number,
+  edit: MaterialEdit,
+  owned?: Texture[],
+) {
+  const materials = Array.isArray(mesh.material)
+    ? mesh.material
+    : [mesh.material];
+  const m = materials[slot];
+  if (m instanceof MeshStandardMaterial) {
+    applySurface(m, edit.surface, edit, owned);
+    if (edit.color) m.color.set(edit.color);
+    if (edit.roughness !== undefined) m.roughness = edit.roughness;
+    if (edit.metalness !== undefined) m.metalness = edit.metalness;
+  } else if (m && "color" in m && edit.color)
+    (m.color as Color).set(edit.color);
+}
+export async function buildScene(
+  doc: Project,
+  cache: AssetCache,
+  applyOptions = true,
+) {
+  const group = new Group();
+  const map = new Map<string, Object3D>();
+  const owned: import("three").Material[] = [];
+  const ownedTextures: Texture[] = [];
+  const ownedGeometry: Mesh["geometry"][] = [];
+  for (const hash of new Set(doc.nodes.map((n) => n.asset)))
+    await cache.get(hash);
+  for (const n of doc.nodes) {
+    const source = nodeAt((await cache.get(n.asset)).root, n.path);
+    if (!source) throw Error(`No se encuentra el nodo ${n.name}`);
+    const o = source.clone(false);
+    o.name = n.name;
+    o.userData = {
+      atelierId: n.id,
+      surfaceRole: n.surfaceRole,
+      roomConfig: n.roomConfig,
+    };
+    o.matrix.fromArray(n.matrix);
+    o.matrixAutoUpdate = false;
+    o.visible = n.visible;
+    if (o instanceof Mesh) {
+      const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(
+        (m) => m.clone(),
+      );
+      owned.push(...mats);
+      o.material = Array.isArray(o.material) ? mats : mats[0];
+      o.castShadow = o.receiveShadow = true;
+      Object.entries(n.materials).forEach(([s, e]) =>
+        applyMaterial(o, Number(s), e, ownedTextures),
+      );
+    }
+    map.set(n.id, o);
+  }
+  for (const n of doc.nodes)
+    (n.parentId ? map.get(n.parentId)! : group).add(map.get(n.id)!);
+  group.updateMatrixWorld(true);
+  // Architectural UV coordinates are in metres, so a 60 cm tile stays 60 cm
+  // after resizing the room. Imported furniture retains its authored UVs.
+  for (const n of doc.nodes.filter((n) => n.surfaceRole)) {
+    const o = map.get(n.id);
+    if (!(o instanceof Mesh)) continue;
+    o.geometry = o.geometry.clone();
+    ownedGeometry.push(o.geometry);
+    const p = o.geometry.getAttribute("position"),
+      normal = o.geometry.getAttribute("normal"),
+      uv = o.geometry.getAttribute("uv");
+    if (!uv || !normal) continue;
+    const scale = new Vector3().setFromMatrixScale(o.matrixWorld);
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(normal.getX(i)),
+        ay = Math.abs(normal.getY(i));
+      const u = ax > 0.5 ? p.getZ(i) * scale.z : p.getX(i) * scale.x;
+      const v = ay > 0.5 ? p.getZ(i) * scale.z : p.getY(i) * scale.y;
+      uv.setXY(i, u, v);
+    }
+    uv.needsUpdate = true;
+  }
+  const usedAssets = new Set(doc.nodes.map((n) => n.asset));
+  group.userData.credits = [...usedAssets].flatMap(
+    (h) => doc.resources[h]?.credits ?? [],
+  );
+  if (applyOptions)
+    for (const op of doc.options) {
+      const val = op.values.find(
+        (v) => v.id === (doc.selections[op.id] ?? op.initial),
+      );
+      const node = map.get(op.nodeId);
+      if (!val || !node) continue;
+      if (op.kind === "visibility") node.visible = val.visible ?? true;
+      else if (op.kind === "model") {
+        for (const id of val.hideNodes ?? []) {
+          const target = map.get(id);
+          if (target) target.visible = false;
+        }
+        for (const id of val.showNodes ?? []) {
+          const target = map.get(id);
+          if (target) target.visible = true;
+        }
+      } else if (node instanceof Mesh) applyMaterial(node, op.slot, val);
+    }
+  group.updateMatrixWorld(true);
+  return {
+    group,
+    map,
+    dispose: () => {
+      owned.forEach((m) => m.dispose());
+      ownedTextures.forEach((t) => t.dispose());
+      ownedGeometry.forEach((g) => g.dispose());
+    },
+  };
+}
+/** GPU resources only change for geometry, materials, variants or hierarchy. */
+export function sceneBuildKey(doc: Project) {
+  return JSON.stringify({
+    nodes: doc.nodes.map((n) => ({
+      id: n.id,
+      parentId: n.parentId,
+      asset: n.asset,
+      path: n.path,
+      materials: n.materials,
+      surfaceRole: n.surfaceRole,
+      matrix: n.surfaceRole ? n.matrix : undefined,
+    })),
+    options: doc.options,
+    selections: doc.selections,
+    credits: Object.entries(doc.resources).map(([h, r]) => [h, r.credits]),
+  });
+}
+export function syncSceneState(
+  doc: Project,
+  built: { map: Map<string, Object3D>; group: Group },
+) {
+  for (const n of doc.nodes) {
+    const o = built.map.get(n.id);
+    if (!o) continue;
+    o.matrix.fromArray(n.matrix);
+    o.matrixAutoUpdate = false;
+    o.name = n.name;
+    o.visible = n.visible;
+    o.userData.roomConfig = n.roomConfig;
+    o.userData.surfaceRole = n.surfaceRole;
+  }
+  for (const op of doc.options) {
+    const val = op.values.find(
+      (v) => v.id === (doc.selections[op.id] ?? op.initial),
+    );
+    const o = built.map.get(op.nodeId);
+    if (!val || !o) continue;
+    if (op.kind === "visibility") o.visible = val.visible ?? true;
+    if (op.kind === "model") {
+      for (const id of val.hideNodes ?? []) {
+        const target = built.map.get(id);
+        if (target) target.visible = false;
+      }
+      for (const id of val.showNodes ?? []) {
+        const target = built.map.get(id);
+        if (target) target.visible = true;
+      }
+    }
+  }
+  built.group.updateMatrixWorld(true);
+}
+/** Isolation is temporary view state. Restore the exact resolved visibility,
+ * including hidden model alternatives, when leaving or switching isolation. */
+export function isolateScene(root: Object3D, selected: Object3D | Object3D[]) {
+  const related = new Set<Object3D>();
+  for (const object of Array.isArray(selected) ? selected : [selected]) {
+    object.traverse((o) => related.add(o));
+    let ancestor: Object3D | null = object;
+    while (ancestor) {
+      related.add(ancestor);
+      ancestor = ancestor.parent;
+    }
+  }
+  const previous = new Map<Object3D, boolean>();
+  root.traverse((o) => {
+    if (!related.has(o)) {
+      previous.set(o, o.visible);
+      o.visible = false;
+    }
+  });
+  return () =>
+    previous.forEach((visible, object) => {
+      object.visible = visible;
+    });
+}
+export function extractWorld(root: Group, ids: Set<string>) {
+  root.updateMatrixWorld(true);
+  const result = new Group();
+  result.userData.credits = structuredClone(root.userData.credits ?? []);
+  root.traverse((o) => {
+    if (!ids.has(o.userData.atelierId)) return;
+    let p = o.parent;
+    while (p && p !== root) {
+      if (ids.has(p.userData.atelierId)) return;
+      p = p.parent;
+    }
+    const clone = o.clone(true);
+    clone.matrix.copy(o.matrixWorld);
+    clone.matrixAutoUpdate = false;
+    result.add(clone);
+  });
+  result.updateMatrixWorld(true);
+  return result;
+}
+export async function exportGLB(root: Object3D, onlyVisible = false) {
+  const result = await new GLTFExporter().parseAsync(root, {
+    binary: true,
+    onlyVisible,
+    trs: false,
+  });
+  if (!(result instanceof ArrayBuffer)) throw Error("Exportación GLB inválida");
+  inspectGLB(result);
+  return result;
+}
+export function localDimensions(object: Object3D) {
+  const clone = object.clone(true);
+  clone.matrix.identity();
+  clone.matrixAutoUpdate = false;
+  clone.updateMatrixWorld(true);
+  return new Box3().setFromObject(clone).getSize(new Vector3());
+}
+export function hasShear(matrix: Matrix4) {
+  const x = new Vector3().setFromMatrixColumn(matrix, 0).normalize(),
+    y = new Vector3().setFromMatrixColumn(matrix, 1).normalize(),
+    z = new Vector3().setFromMatrixColumn(matrix, 2).normalize();
+  return (
+    Math.max(Math.abs(x.dot(y)), Math.abs(x.dot(z)), Math.abs(y.dot(z))) > 1e-6
+  );
+}

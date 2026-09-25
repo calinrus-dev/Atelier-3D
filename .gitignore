@@ -1,0 +1,18 @@
+node_modules/
+dist/
+target/
+*.log
+test-results/
+playwright-report/
+.local-test/
+apps/desktop/src-tauri/gen/
+release/
+Atelier-3D-Windows.zip
+Selector Starly/
+assets/source/
+examples/
+*.partial
+.env
+.env.*
+*.pfx
+*.p12

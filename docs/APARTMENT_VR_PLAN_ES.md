@@ -17,6 +17,10 @@ La planta se representa por la unión de celdas rectangulares sobre un solo nive
 
 ## Etapas y aceptación
 
+Estado 0.5: las etapas 1–3 tienen una primera implementación comprobable, con los límites de STATUS.md. La etapa 4 dispone de la sesión WebXR básica existente, correcciones de ciclo de vida, diagnóstico de contexto/permisos/sesión y salida al navegador externo con publicación local; teletransporte, herramientas de mandos y validación física siguen pendientes. La etapa 5 entrega el instalador sin firma y una guía GLB; la comprobación dentro de Unity/SketchUp y en otro equipo sigue pendiente. No son cinco etapas terminadas.
+
+La comparación de herramientas y la prioridad de próximas etapas están en [COMPETITIVE_RESEARCH_ES.md](COMPETITIVE_RESEARCH_ES.md). La interfaz permanece neutral: acciones y parámetros, sin mensajes comerciales.
+
 1. **Topología y huecos.** Añadir espacios contiguos, seleccionar varios y combinar; conservar transformaciones y materiales. Inspector de tramos, puertas, ventanas y paso libre. Rechazar combinaciones desconectadas y transformaciones no compatibles con una planta horizontal.
 2. **Iluminación compartida.** Ambiente/sol configurables y luminarias puntuales/focos con posición, temperatura, potencia, alcance y dirección. Guardar en proyecto y aplicar en editor, visita, publicación, PNG y vídeo. Rasterizado PBR con sombras, sin prometer iluminación global ni equivalencia con V-Ray.
 3. **Recorrido.** Puntos de cámara en el espacio completo, ordenables, con interpolación reproducible y control de trayecto; el mismo plan alimenta preview y FFmpeg. No ocultar otras habitaciones al viajar entre ellas.

@@ -16,6 +16,7 @@ export const shotPresets = [
   "detail",
   "static",
   "saved",
+  "path",
 ] as const;
 export const shotSchema = z.object({
   id: z.string().min(1).max(120),
@@ -29,6 +30,7 @@ export const shotSchema = z.object({
   angle: z.number().min(-180).max(180),
   distance: z.number().min(0.35).max(3),
   camera: cameraSchema.optional(),
+  path: z.array(cameraSchema).min(2).max(60).optional(),
 });
 export const filmSchema = z.object({ shots: z.array(shotSchema).max(60) });
 export type Shot = z.infer<typeof shotSchema>;
@@ -50,6 +52,7 @@ export const shotLabels: Record<Shot["preset"], string> = {
   detail: "Detalle",
   static: "Plano fijo",
   saved: "Cámara guardada",
+  path: "Recorrido entre puntos",
 };
 export function makeShot(
   targetId: string | null,

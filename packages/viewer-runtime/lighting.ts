@@ -12,7 +12,13 @@ import {
   SRGBColorSpace,
   type Object3D,
 } from "three";
+import type { Project } from "../document";
+import { environments } from "../document/environment";
+import { kelvinColor } from "../scene-core/scene-lights";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+export const sceneExposure = (lighting?: Project["lighting"]) =>
+  (lighting?.exposure ?? 0.9) * (lighting?.environment ? 0.05 : 1);
 
 export function contrastBackdrop(root: Object3D, background: string) {
   if (background !== "auto") return background;
@@ -56,12 +62,27 @@ export function backdropTexture(color: string) {
 }
 
 /** The editor, published viewer and frame renderer share this offline studio. */
-export function studioLighting(scene: Scene, renderer: WebGLRenderer) {
+export function studioLighting(
+  scene: Scene,
+  renderer: WebGLRenderer,
+  lighting?: Project["lighting"],
+) {
+  const settings = lighting?.environment ?? environments.studio;
+  const gain = lighting?.environment ? 20 : 1;
   const rig = new Group();
-  rig.add(new HemisphereLight("#f6f1e7", "#7f897c", 1.15));
-  rig.add(new AmbientLight("#ffffff", 0.12));
-  const sun = new DirectionalLight("#fff2dd", 2.2);
-  sun.position.set(4, 9, 5);
+  rig.add(new HemisphereLight("#f6f1e7", "#7f897c", settings.ambient * gain));
+  rig.add(new AmbientLight("#ffffff", settings.ambient * 0.1 * gain));
+  const sun = new DirectionalLight(
+    kelvinColor(settings.sunKelvin),
+    settings.sunIntensity * gain,
+  );
+  const az = (settings.sunAzimuth * Math.PI) / 180,
+    el = (settings.sunElevation * Math.PI) / 180;
+  sun.position.set(
+    Math.sin(az) * Math.cos(el) * 15,
+    Math.sin(el) * 15,
+    Math.cos(az) * Math.cos(el) * 15,
+  );
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
@@ -76,7 +97,10 @@ export function studioLighting(scene: Scene, renderer: WebGLRenderer) {
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 3;
   rig.add(sun);
-  const fill = new DirectionalLight("#dbe6f1", 0.65);
+  const fill = new DirectionalLight(
+    "#dbe6f1",
+    settings.preset === "studio" ? 0.65 * gain : 0,
+  );
   fill.position.set(-3, 4, -2);
   rig.add(fill);
   scene.add(rig);
@@ -88,7 +112,7 @@ export function studioLighting(scene: Scene, renderer: WebGLRenderer) {
   const previousEnvironment = scene.environment;
   const previousIntensity = scene.environmentIntensity;
   scene.environment = environment.texture;
-  scene.environmentIntensity = 0.3;
+  scene.environmentIntensity = settings.reflections * gain;
   return () => {
     scene.remove(rig);
     sun.shadow.dispose();

@@ -636,3 +636,18 @@ select {
   padding: 0.25rem 0.4rem;
   font-size: 0.78rem;
 }
+
+.architecture-panel > summary { display:flex; align-items:center; gap:.5rem; cursor:pointer; font-weight:600; padding:.45rem 0; }
+.architecture-panel > summary small { margin-left:auto; color:var(--muted); font-weight:400; }
+.architecture-panel[open] > :not(summary) { margin-top:.65rem; }
+.architecture-panel > label, .opening-item label { display:flex; flex-direction:column; gap:.35rem; }
+.architecture-panel .check { flex-direction:row; }
+.architecture-panel select, .architecture-panel > button { width:100%; }
+.apartment-plan { width:100%; max-height:150px; background:var(--app); border:1px solid var(--border); border-radius:8px; }
+.apartment-plan rect { cursor:pointer; }
+.opening-item { border-top:1px solid var(--border); padding:.5rem 0; }
+.opening-item summary { cursor:pointer; font-size:.9rem; }
+.field-error { color:var(--error); font-size:.85rem; }
+.tour-point { display:flex; gap:.2rem; align-items:center; }
+.tour-point span { flex:1; min-width:0; font-size:.8rem; color:var(--muted); }
+.triple { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }

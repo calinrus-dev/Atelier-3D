@@ -1,5 +1,11 @@
 import type { RoomConfig } from "../../../packages/document";
 import { roomConfigSchema } from "../../../packages/document";
+import {
+  roomCells,
+  roomArea,
+  roomTiles,
+  validateRoomShape,
+} from "../../../packages/document/spatial";
 import { NumberField } from "./Fields";
 export function RoomControls({
   value,
@@ -9,8 +15,11 @@ export function RoomControls({
   onChange: (v: RoomConfig) => void;
 }) {
   const set = (v: RoomConfig) => {
+    validateRoomShape(v);
     onChange(roomConfigSchema.parse(v));
   };
+  const minX = Math.min(...roomCells(value).map((c) => c.x)),
+    minZ = Math.min(...roomCells(value).map((c) => c.z));
   const w = value.width,
     d = value.depth,
     factor = Math.min(220 / w, 155 / d);
@@ -42,35 +51,56 @@ export function RoomControls({
             transform={`translate(${150 - (w * factor) / 2} ${110 - (d * factor) / 2})`}
           >
             <rect
-              width={w * factor}
-              height={d * factor}
+              width={value.cells ? 0 : w * factor}
+              height={value.cells ? 0 : d * factor}
               fill="var(--selected)"
               stroke="var(--border)"
             />
-            {value.walls.map(
-              (visible, i) =>
-                visible && (
-                  <path
-                    key={i}
-                    d={
-                      [
-                        `M0 0H${w * factor}`,
-                        `M${w * factor} 0V${d * factor}`,
-                        `M0 ${d * factor}H${w * factor}`,
-                        `M0 0V${d * factor}`,
-                      ][i]
-                    }
-                    stroke="var(--accent)"
-                    strokeWidth="5"
-                  />
-                ),
-            )}
+            {value.cells &&
+              roomCells(value).map((c, i) => (
+                <rect
+                  key={i}
+                  x={(c.x - minX) * factor}
+                  y={(c.z - minZ) * factor}
+                  width={c.width * factor}
+                  height={c.depth * factor}
+                  fill="var(--selected)"
+                />
+              ))}
+            {value.cells &&
+              roomTiles(value).edges.map((e) => (
+                <path
+                  key={e.id}
+                  d={`M${(e.x - minX) * factor} ${(e.z - minZ) * factor} l${e.horizontal ? e.length * factor : 0} ${e.horizontal ? 0 : e.length * factor}`}
+                  stroke="var(--accent)"
+                  strokeWidth="4"
+                />
+              ))}
+            {!value.cells &&
+              value.walls.map(
+                (visible, i) =>
+                  visible && (
+                    <path
+                      key={i}
+                      d={
+                        [
+                          `M0 0H${w * factor}`,
+                          `M${w * factor} 0V${d * factor}`,
+                          `M0 ${d * factor}H${w * factor}`,
+                          `M0 0V${d * factor}`,
+                        ][i]
+                      }
+                      stroke="var(--accent)"
+                      strokeWidth="5"
+                    />
+                  ),
+              )}
           </g>
           <text x="150" y="225" textAnchor="middle" fill="currentColor">
             {w.toFixed(2)} × {d.toFixed(2)} m
           </text>
           <text x="150" y="123" textAnchor="middle" fill="currentColor">
-            {(w * d).toFixed(1)} m²
+            {roomArea(value).toFixed(1)} m²
           </text>
         </svg>
         <small>
@@ -78,6 +108,12 @@ export function RoomControls({
         </small>
       </div>
       <div className="room-fields">
+        {value.cells && (
+          <p className="field-help">
+            Planta combinada: la envolvente no escala los muebles. Altura,
+            espesor y huecos siguen siendo editables.
+          </p>
+        )}
         <div className="double">
           {(["width", "depth", "height", "thickness"] as const).map((k, i) => (
             <NumberField
@@ -91,6 +127,7 @@ export function RoomControls({
                 ][i]
               }
               unit="m"
+              disabled={!!value.cells && (k === "width" || k === "depth")}
               value={value[k]}
               onChange={(n) => set({ ...value, [k]: n })}
             />

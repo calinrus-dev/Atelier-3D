@@ -10,3 +10,12 @@
 6. Validar TypeScript, lint, lógica, Rust, interfaz de escritorio y publicación. Entregar ejecutable, ejemplo portable y vídeo real con informe que distinga pruebas automáticas de hardware físico.
 
 El estado de ejecución y las limitaciones se registran en STATUS.md y QA_REPORT.md; este documento es un plan, no una declaración de funciones terminadas.
+
+## Aplicación en 0.5
+
+- Base 0.4.1 registrada en Git local; no se ha publicado ningún repositorio.
+- Inspector, controles de piso, huecos, luces, recorridos y componentes del marco extraídos. App conserva todavía coordinación y otras interfaces; su descomposición completa continúa pendiente.
+- BVH integrado en selección y comprobaciones geométricas. Se conserva broad phase para descartar pares y se prueban huecos de mallas fusionadas, contención y cápsula de navegación.
+- Huecos rectangulares construidos como segmentos de pared, con marco/vidrio y parámetros persistentes. No incluye hojas de puertas animadas ni huecos curvos.
+- NSIS configurado y compilado. Firma y ensayo de instalación limpia pendientes; no se marcan como realizados.
+- Ejemplo de cinco estancias, edición y exportaciones reales; resultados exactos y comandos en QA_REPORT.md.

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Box3, Euler, PerspectiveCamera, Vector3 } from "three";
-import { walkStep } from "./walking";
+import { walkStep, walkStart } from "./walking";
 import { playSound } from "../ui/sound";
 import type { BuiltScene } from "./Viewport";
 import type { CameraState } from "../document";
@@ -73,6 +73,15 @@ export function WalkControls({
       camera.quaternion.copy(room.getWorldQuaternion(camera.quaternion));
       look.current.setFromQuaternion(camera.quaternion, "YXZ");
     }
+    camera.position.copy(
+      walkStart(
+        built.group,
+        room || built.group,
+        camera.position,
+        baseY.current,
+        height,
+      ),
+    );
     if (camera instanceof PerspectiveCamera) {
       camera.fov = 65;
       camera.updateProjectionMatrix();

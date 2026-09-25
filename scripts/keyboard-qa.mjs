@@ -1,5 +1,6 @@
 import { chromium, expect as baseExpect } from "@playwright/test";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+const version = JSON.parse(await readFile("package.json", "utf8")).version;
 const native = process.argv.includes("--native"),
   expect = baseExpect.configure({ timeout: 30000 });
 const b = native
@@ -10,7 +11,7 @@ const p = native
   : await b.newPage({ viewport: { width: 1440, height: 960 } });
 const title = "QA Teclado " + Date.now(),
   report = {
-    version: "0.4.1",
+    version,
     native,
     date: new Date().toISOString(),
     errors: [],
@@ -241,7 +242,7 @@ try {
       original,
     );
   await writeFile(
-    `examples/keyboard-${native ? "native" : "web"}-0.4.1-qa.json`,
+    `examples/keyboard-${native ? "native" : "web"}-${version}-qa.json`,
     JSON.stringify(report, null, 2),
   );
   await b.close();

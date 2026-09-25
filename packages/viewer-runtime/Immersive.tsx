@@ -1,13 +1,15 @@
 import { useEffect, useRef } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import { Box3, Vector3, Quaternion } from "three";
-import { walkStep, xrAxes } from "./walking";
+import { walkStart, walkStep, xrAxes } from "./walking";
 import type { BuiltScene } from "./Viewport";
+import { diagnoseXR, type XRDiagnosis } from "./xr-capability";
 export interface XRAction {
   supported: boolean;
   active: boolean;
   enter: () => Promise<void>;
   exit: () => Promise<void>;
+  check: () => Promise<XRDiagnosis>;
   message?: string;
 }
 export function Immersive({
@@ -22,6 +24,8 @@ export function Immersive({
   onActive: (active: boolean) => void;
 }) {
   const { gl, camera, invalidate } = useThree();
+  const latest = useRef({ built, roomId });
+  latest.current = { built, roomId };
   const movement = useRef<{
     reference: XRReferenceSpace;
     origin: Vector3;
@@ -31,7 +35,7 @@ export function Immersive({
   useFrame((_, delta) => {
     const m = movement.current,
       s = gl.xr.getSession();
-    if (!m || !s || !built) return;
+    if (!m || !s || !built || s.visibilityState !== "visible") return;
     const viewer = gl.xr.getCamera(),
       eye = viewer.getWorldPosition(new Vector3());
     let changed = false;
@@ -90,8 +94,17 @@ export function Immersive({
     let disposed = false,
       session: XRSession | null = null;
     const xr = navigator.xr;
-    const supported = async () =>
-      !!xr && (await xr.isSessionSupported("immersive-vr").catch(() => false));
+    const policyDoc = document as Document & {
+      permissionsPolicy?: { allowsFeature: (name: string) => boolean };
+      featurePolicy?: { allowsFeature: (name: string) => boolean };
+    };
+    const policy = policyDoc.permissionsPolicy ?? policyDoc.featurePolicy;
+    const diagnose = () =>
+      diagnoseXR(
+        window.isSecureContext,
+        xr,
+        policy?.allowsFeature("xr-spatial-tracking") ?? true,
+      );
     let restore: (() => void) | undefined;
     const end = () => {
       movement.current = null;
@@ -103,10 +116,10 @@ export function Immersive({
       void publish();
     };
     const enter = async () => {
-      if (!xr || !(await supported()))
-        throw Error(
-          "No hay gafas WebXR disponibles en este navegador. Usa la publicación en un navegador compatible.",
-        );
+      const { built, roomId } = latest.current;
+      // Request the session in the click's activation turn, without awaiting a
+      // second capability probe. Support is refreshed separately by publish().
+      if (!xr) throw Error((await diagnose()).message);
       const pos = camera.position.clone(),
         rot = camera.quaternion.clone();
       const floor =
@@ -122,10 +135,26 @@ export function Immersive({
       if (floor) {
         const bounds = new Box3().setFromObject(floor);
         center.y = bounds.max.y;
-        center.z = bounds.max.z - 0.65;
+        center.x = camera.position.x;
+        center.z = camera.position.z;
+      }
+      if (built) {
+        const baseY = center.y;
+        const room = roomId ? built.map.get(roomId) : undefined;
+        center.copy(
+          walkStart(
+            built.group,
+            room ?? built.group,
+            center.clone().add(new Vector3(0, 1.65, 0)),
+            baseY,
+            1.65,
+          ),
+        );
+        center.y = baseY;
       }
       const s = await xr.requestSession("immersive-vr", {
-        optionalFeatures: ["local-floor", "bounded-floor"],
+        requiredFeatures: ["local-floor"],
+        optionalFeatures: ["bounded-floor"],
       });
       if (disposed) {
         await s.end();
@@ -167,22 +196,28 @@ export function Immersive({
       await publish();
     };
     const publish = async () => {
-      const available = await supported();
+      const diagnosis = await diagnose();
       if (!disposed)
         onReady({
-          supported: available,
+          supported: diagnosis.state === "ready",
           active: !!session,
           enter,
           exit: async () => {
             await session?.end();
           },
-          message: available
-            ? undefined
-            : "WebXR no disponible aquí. Abre la publicación con un navegador y gafas compatibles.",
+          check: async () => {
+            const d = await diagnose();
+            await publish();
+            return d;
+          },
+          message: diagnosis.state === "ready" ? undefined : diagnosis.message,
         });
     };
     void publish();
+    const changed = () => void publish();
+    xr?.addEventListener("devicechange", changed);
     return () => {
+      xr?.removeEventListener("devicechange", changed);
       disposed = true;
       movement.current = null;
       onReady(null);
@@ -193,6 +228,6 @@ export function Immersive({
       restore?.();
       onActive(false);
     };
-  }, [gl, camera, built, roomId, onReady, onActive, invalidate]);
+  }, [gl, camera, onReady, onActive, invalidate]);
   return null;
 }

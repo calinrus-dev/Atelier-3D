@@ -13,9 +13,15 @@ import {
   type Texture,
 } from "three";
 import { defaultLighting, type CameraState, type Project } from "../document";
-import { studioLighting, contrastBackdrop, backdropTexture } from "./lighting";
+import {
+  studioLighting,
+  contrastBackdrop,
+  backdropTexture,
+  sceneExposure,
+} from "./lighting";
 import { fitDistance } from "../scene-core/legacy/cameraMath";
 import { architectureCutaway } from "../scene-core/architecture";
+import { disposeSceneShadows } from "../scene-core/scene-lights";
 import { isolateScene } from "../scene-core";
 export function fitCamera(root: Object3D, aspect = 1.4): CameraState {
   root.updateMatrixWorld(true);
@@ -87,7 +93,7 @@ export class ImageRenderer {
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = SRGBColorSpace;
     this.renderer.toneMapping = ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = lighting.exposure;
+    this.renderer.toneMappingExposure = sceneExposure(lighting);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene = new Scene();
@@ -95,7 +101,7 @@ export class ImageRenderer {
       ? null
       : backdropTexture(contrastBackdrop(root, lighting.background));
     this.scene.background = this.backdrop;
-    this.disposeLighting = studioLighting(this.scene, this.renderer);
+    this.disposeLighting = studioLighting(this.scene, this.renderer, lighting);
     this.scene.add(root);
     this.camera = new PerspectiveCamera(38, width / height, 0.02, 1000);
   }
@@ -143,7 +149,7 @@ export class ImageRenderer {
       }
     });
   }
-  setCamera(c: CameraState) {
+  setCamera(c: CameraState, cutaway = this.cutaway) {
     const size = this.renderer.getSize(new Vector2());
     if (c.projection === "orthographic") {
       if (!(this.camera instanceof OrthographicCamera))
@@ -165,12 +171,12 @@ export class ImageRenderer {
     this.camera.lookAt(...c.target);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
-    architectureCutaway(this.root, this.camera.position, this.cutaway);
+    architectureCutaway(this.root, this.camera.position, cutaway);
   }
-  draw(c: CameraState, only?: Object3D | Object3D[]) {
+  draw(c: CameraState, only?: Object3D | Object3D[], cutaway = this.cutaway) {
     if (this.renderer.getContext().isContextLost())
       throw Error("El contexto gráfico del render no está disponible.");
-    this.setCamera(c);
+    this.setCamera(c, cutaway);
     const restore = only ? isolateScene(this.root, only) : () => {};
     try {
       this.renderer.render(this.scene, this.camera);
@@ -196,6 +202,7 @@ export class ImageRenderer {
     return new Uint8Array(await blob.arrayBuffer());
   }
   dispose() {
+    disposeSceneShadows(this.root);
     this.scene.remove(this.root);
     this.disposeLighting();
     this.backdrop?.dispose();

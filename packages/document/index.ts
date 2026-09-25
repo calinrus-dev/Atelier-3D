@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { filmSchema } from "./film";
 import { cameraSchema } from "./camera";
+import { openingSchema, cellSchema, validateRoomShape } from "./spatial";
+import {
+  lightSchema,
+  environmentSchema,
+} from "./environment";
 
 const id = z
   .string()
@@ -36,12 +41,14 @@ export const surfaceSchema = z.enum([
   "stone",
 ]);
 export const roomConfigSchema = z.object({
-  width: z.number().min(1).max(30),
-  depth: z.number().min(1).max(30),
+  width: z.number().min(1).max(60),
+  depth: z.number().min(1).max(60),
   height: z.number().min(1.8).max(8),
   thickness: z.number().min(0.05).max(0.6),
   ceiling: z.boolean(),
   walls: z.tuple([z.boolean(), z.boolean(), z.boolean(), z.boolean()]),
+  cells: z.array(cellSchema).min(1).max(64).optional(),
+  openings: z.array(openingSchema).max(100).optional(),
 });
 export type RoomConfig = z.infer<typeof roomConfigSchema>;
 export const defaultRoom: RoomConfig = {
@@ -84,6 +91,7 @@ export const nodeSchema = z.object({
   locked: z.boolean(),
   materials: z.record(z.string().regex(/^\d+$/), materialSchema),
   roomConfig: roomConfigSchema.optional(),
+  geometryBaked: z.boolean().optional(),
   surfaceRole: z
     .enum(["floor", "north", "south", "east", "west", "ceiling", "wall"])
     .optional(),
@@ -121,13 +129,6 @@ export const optionSchema = z.object({
   initial: id,
   published: z.boolean(),
 });
-const snapshotSchema = z.object({
-  id,
-  label: z.string().max(80),
-  created: z.string(),
-  nodes: z.array(nodeSchema).max(10000),
-  selections: z.record(id, id),
-});
 export const lightingSchema = z.object({
   background: z.union([
     z.literal("auto"),
@@ -135,6 +136,16 @@ export const lightingSchema = z.object({
   ]),
   exposure: z.number().min(0.5).max(1.6),
   cutaway: z.boolean().optional(),
+  environment: environmentSchema.optional(),
+});
+const snapshotSchema = z.object({
+  id,
+  label: z.string().max(80),
+  created: z.string(),
+  lighting: lightingSchema.optional(),
+  lights: z.array(lightSchema).max(32).optional(),
+  nodes: z.array(nodeSchema).max(10000),
+  selections: z.record(id, id),
 });
 export const defaultLighting = { background: "auto", exposure: 0.9 };
 export const catalogCollectionSchema = z.object({
@@ -163,12 +174,13 @@ export const projectSchema = z.object({
   camera: cameraSchema,
   modified: z.string(),
   lighting: lightingSchema.optional(),
+  lights: z.array(lightSchema).max(32).optional(),
   film: filmSchema.optional(),
   catalogs: z.array(catalogCollectionSchema).max(200).optional(),
   room: z
     .object({
-      width: z.number().min(1).max(30),
-      depth: z.number().min(1).max(30),
+      width: z.number().min(1).max(60),
+      depth: z.number().min(1).max(60),
       height: z.number().min(1).max(10),
       thickness: z.number().min(0.05).max(1),
     })
@@ -207,10 +219,19 @@ export function validateProject(input: unknown): Project {
     shotIds.add(shot.id);
     if (shot.targetId && !nodes.has(shot.targetId))
       throw Error("Un plano referencia un elemento ausente");
+    if (shot.preset === "path" && !shot.path)
+      throw Error("Faltan los puntos del recorrido");
     if (shot.preset === "saved" && !shot.camera)
       throw Error("Falta la cámara del plano guardado");
   }
+  const lightIds = new Set<string>();
+  for (const light of doc.lights ?? []) {
+    if (lightIds.has(light.id) || (light.roomId && !nodes.has(light.roomId)))
+      throw Error("Luminaria duplicada o estancia ausente");
+    lightIds.add(light.id);
+  }
   for (const n of doc.nodes) {
+    if (n.roomConfig) validateRoomShape(n.roomConfig);
     if (!doc.resources[n.asset]) throw Error("Falta un recurso del proyecto");
     let cursor: SceneNode | undefined = n;
     const visited = new Set<string>();

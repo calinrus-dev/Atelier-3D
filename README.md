@@ -1,10 +1,12 @@
 # Atelier 3D · primera versión de escritorio
 
-Editor local para importar una habitación GLB/glTF, editar sus piezas, guardar recursos, preparar opciones para clientes y exportar una presentación, imágenes y vídeo real. Windows x64, versión 0.4.1. El alcance real y las pruebas están en [STATUS](docs/STATUS.md) y [QA_REPORT](docs/QA_REPORT.md).
+Editor local para importar escenas GLB/glTF, construir estancias conectadas, editar piezas y materiales, guardar recursos, preparar variantes y exportar presentaciones, imágenes y vídeo. Windows x64, versión 0.5.0. El alcance real y las pruebas están en [STATUS](docs/STATUS.md) y [QA_REPORT](docs/QA_REPORT.md).
 
 ## Abrir la aplicación
 
-Abre `release/Atelier 3D.exe` con doble clic. Necesita Windows con WebView2 y GPU compatible con WebGL 2. No necesita Node, npm, Rust ni una terminal. Esta entrega es un ejecutable sin instalador ni firma digital; no se ha certificado todavía en un equipo limpio.
+Abre `release/Atelier 3D.exe` con doble clic o utiliza `release/Atelier 3D_0.5.0_x64-setup.exe`. Necesita Windows con WebView2 y GPU compatible con WebGL 2. No necesita Node, npm, Rust ni terminal. El instalador NSIS no está firmado; instalación limpia pendiente de prueba.
+
+En 0.5 puedes añadir estancias contiguas, conectarlas por puertas reales o combinarlas, editar ventanas, colocar luces y capturar puntos de cámara para un recorrido de vídeo. Abre `release/piso.atelierproj` desde **+ Nuevo proyecto → Abrir proyecto portable**. La [investigación y el plan de evolución](docs/COMPETITIVE_RESEARCH_ES.md) separan esta entrega de las funciones todavía pendientes; la [guía de intercambio](docs/INTEROPERABILITY_ES.md) distingue GLB de los formatos nativos no implementados.
 
 Inicio separa **Proyectos** y **Plantillas**. En Proyectos puedes buscar, ordenar, crear con **+ Nuevo proyecto** y renombrar, duplicar o eliminar desde los tres puntos o el clic derecho. En Plantillas hay siete estancias amuebladas y el ejemplo **Salón Serena**, que se importa como GLB real. El catálogo incluye 56 modelos offline con autor, licencia y medidas. Puedes abrir `examples/salon-serena.atelierproj` desde **+ Nuevo proyecto → Abrir proyecto portable**.
 
@@ -17,6 +19,11 @@ La versión 0.3 añade catálogo offline, siete estancias amuebladas, superficie
 Consulta [la guía en español](docs/USER_GUIDE_ES.md). Para MP4 se usa una instalación local de FFmpeg con libx264 y ffprobe; puedes elegirla en Exportar. No se distribuye FFmpeg dentro de este ejecutable. La secuencia PNG funciona sin encoder.
 
 ## Ejemplos entregados
+
+- `release/piso.atelierproj`: cinco estancias conectadas, muebles, huecos, luces y recorrido editable de 0.5.
+- `release/recorrido-piso.mp4`: 6 s, 30 FPS, 180 fotogramas, 1280×720, generado por el ejecutable.
+- `release/publicacion/`: visor independiente de 0.5; servir por HTTP/HTTPS.
+- Los siguientes archivos son ejemplos históricos conservados con su versión de prueba.
 
 - `examples/salon.glb`: salón procedural con piezas separadas.
 - `examples/salon-serena.atelierproj`: proyecto editable y recursos empaquetados.
@@ -31,6 +38,8 @@ Consulta [la guía en español](docs/USER_GUIDE_ES.md). Para MP4 se usa una inst
 Los perfiles adicionales de vídeo conservan sus pruebas históricas; no se presentan como regenerados en cada revisión. El ZIP de entrega reúne ejecutable, ejemplos actuales, licencias, guía y estado de pruebas.
 
 Para enseñar la publicación sin hosting utiliza la previsualización local de **Exportar → Configurador web**. Los módulos del paquete web requieren un servidor HTTP: no se abre haciendo doble clic sobre `index.html`. Exportar no publica archivos en Internet.
+
+**Recorrer → VR** diferencia problemas de contexto, permisos, API y sesión. **Abrir en navegador** abre la publicación en un navegador externo con URL local confiable; Atelier debe permanecer abierto. Para otro dispositivo se necesita alojamiento HTTPS accesible. El diagnóstico y la ruta externa están probados; la sesión física sigue pendiente. Consulta [VR y navegador](docs/USER_GUIDE_ES.md#vr-y-navegador).
 
 ## Desarrollo
 
@@ -53,7 +62,7 @@ cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- 
 npm run desktop:build
 ```
 
-La build genera `apps/desktop/src-tauri/target/release/atelier-3d.exe`. El visor se precompila y se incluye en la aplicación; al exportar no se ejecuta Vite ni se instala software.
+La build genera `apps/desktop/src-tauri/target/release/atelier-3d.exe`. `npx tauri bundle --config apps/desktop/src-tauri/tauri.conf.json --bundles nsis` genera el instalador. `node scripts/package-release-0.5.mjs` exige los informes de QA de esta entrega antes de empaquetar. El visor se precompila y se incluye en la aplicación; al exportar no se ejecuta Vite ni se instala software.
 
 ## Código y procedencia
 

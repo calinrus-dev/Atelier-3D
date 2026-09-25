@@ -1,18 +1,50 @@
-import { Object3D, Raycaster, Vector3 } from "three";
+import { Box3, Mesh, Object3D, Raycaster, Vector3 } from "three";
 
-function solid(object: Object3D) {
-  let current: Object3D | null = object;
-  while (current) {
-    if (
-      !current.visible ||
-      ["floor", "ceiling"].includes(current.userData.surfaceRole)
-    )
-      return false;
-    current = current.parent;
-  }
-  return true;
+import { capsuleClear } from "../scene-core/spatial-index";
+function floorMeshes(root: Object3D) {
+  const floors: Mesh[] = [];
+  root.traverse((o) => {
+    if (o instanceof Mesh && o.userData.surfaceRole === "floor") floors.push(o);
+  });
+  return floors;
 }
-/** Approximate body clearance at three heights, with sliding along obstacles. */
+function supported(floors: Mesh[], point: Vector3, floor: number) {
+  if (!floors.length) return true; // Imported scenes may have no architectural tags.
+  const ray = new Raycaster(
+    new Vector3(point.x, floor + 0.25, point.z),
+    new Vector3(0, -1, 0),
+    0,
+    0.5,
+  );
+  return ray.intersectObjects(floors, false).length > 0;
+}
+/** Choose a free point on this room's actual floor, including concave plans. */
+export function walkStart(
+  root: Object3D,
+  space: Object3D,
+  preferred: Vector3,
+  floor: number,
+  height: number,
+) {
+  const floors = floorMeshes(space),
+    bounds = new Box3().setFromObject(space);
+  const clear = (p: Vector3) =>
+    supported(floors, p, floor) && capsuleClear(root, p, floor, height);
+  if (clear(preferred)) return preferred;
+  const candidates: Vector3[] = [];
+  const step = Math.max(
+    0.35,
+    Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 50,
+  );
+  for (let x = bounds.min.x + 0.25; x < bounds.max.x; x += step)
+    for (let z = bounds.min.z + 0.25; z < bounds.max.z; z += step)
+      candidates.push(new Vector3(x, floor + height, z));
+  candidates.sort(
+    (a, b) => a.distanceToSquared(preferred) - b.distanceToSquared(preferred),
+  );
+  return candidates.find(clear) ?? preferred;
+}
+/** Bounded substeps prevent tunnelling; capsule slides against actual triangles. */
 export function walkStep(
   root: Object3D,
   eye: Vector3,
@@ -20,36 +52,24 @@ export function walkStep(
   floor: number,
   eyeHeight: number,
 ) {
-  root.updateMatrixWorld(true);
+  const floors = floorMeshes(root);
+  const clear = (p: Vector3) =>
+    supported(floors, p, floor) && capsuleClear(root, p, floor, eyeHeight);
   const position = eye.clone(),
-    radius = 0.18;
-  const clear = (step: Vector3) => {
-    const distance = step.length();
-    if (distance < 1e-8) return true;
-    const direction = step.clone().divideScalar(distance),
-      side = new Vector3(-direction.z, 0, direction.x);
-    for (const height of [
-      0.25,
-      Math.min(0.8, eyeHeight * 0.5),
-      Math.max(0.45, eyeHeight - 0.12),
-    ]) {
-      for (const lateral of [-radius, 0, radius]) {
-        const origin = position.clone().addScaledVector(side, lateral);
-        origin.y = floor + height;
-        if (
-          new Raycaster(origin, direction, 0, distance + radius)
-            .intersectObject(root, true)
-            .some((h) => solid(h.object))
-        )
-          return false;
+    count = Math.max(1, Math.ceil(delta.length() / 0.08)),
+    step = delta.clone().divideScalar(count);
+  for (let i = 0; i < count; i++) {
+    const next = position.clone().add(step);
+    if (clear(next)) position.copy(next);
+    else
+      for (const axis of [
+        new Vector3(step.x, 0, 0),
+        new Vector3(0, 0, step.z),
+      ]) {
+        const sliding = position.clone().add(axis);
+        if (clear(sliding)) position.copy(sliding);
       }
-    }
-    return true;
-  };
-  if (clear(delta)) return position.add(delta);
-  // Keep the unblocked part of a diagonal movement instead of sticking to a wall.
-  for (const step of [new Vector3(delta.x, 0, 0), new Vector3(0, 0, delta.z)])
-    if (clear(step)) position.add(step);
+  }
   return position;
 }
 

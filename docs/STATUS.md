@@ -1,4 +1,22 @@
-# Estado real · 0.4.1 · 25/09/2026
+# Estado real · 0.5.0 · 26/09/2026
+
+## Continuación 0.5 · Piso, luces y recorridos
+
+- Repositorio registrado en Git local desde la base 0.4.1. No se ha publicado ni modificado Selector Starly. Inspector, marco de diálogos, paneles de piso/huecos/luces/recorrido y lógica espacial separados en módulos; App todavía concentra otras funciones.
+- Añadir estancia contigua con dimensiones y lado, rechazar solapamientos, abrir una puerta común y combinar dos o más estancias desde el inspector/selección múltiple. Combinar conserva posición mundial de muebles, luminarias y referencias, retira la separación y admite perímetros en L. Deshacer, guardar y reabrir verificados en escritorio.
+- Puertas/pasos y ventanas rectangulares son huecos geométricos. Ancho, alto, posición, antepecho, marco y vidrio se guardan. Editar/eliminar una puerta común actualiza ambas caras. La puerta es un paso abierto; no hay hoja animada.
+- BVH indirecto por geometría para raycast y comprobación de triángulos; conserva índices. Broad phase seguida de OBB/BVH para objetos. Cápsula al caminar, pasos acotados, deslizamiento, búsqueda de entrada libre y soporte de suelo etiquetado. En escenas importadas sin suelo etiquetado no se aplica esa última restricción; no hay escaleras ni física general.
+- Sol, orientación/elevación, temperatura, ambiente y reflejos; presets estudio/día/tarde/noche. Luces puntuales y focos en metros, lúmenes y kelvin, posición/dirección, alcance y activación. Editor, publicación y vídeo comparten esos datos. Exposición calibrada para evitar saturación al añadir luminarias a proyectos anteriores.
+- Captura de puntos desde **Recorrer**, orden/eliminación, duración y envío al secuenciador. El borrador sobrevive a cambiar de selección o modo durante la sesión; se convierte en dato persistente al añadirlo al vídeo. Trayectoria lineal por tramos sin sobrepasar esquinas, orientación interpolada y rechazo de tramos que cruzan obstáculos. No calcula automáticamente una ruta entre habitaciones.
+- Ejemplo de cinco estancias, 32 muebles, cinco luminarias y cinco conexiones. MP4 real de 6 s, 180 frames, H.264, 1280×720, 30 FPS; reproducción desde historial y visor independiente comprobadas.
+- NSIS compilado, por usuario y en español; ejecutable y paquete portable. Instalador **sin firma**; instalación limpia pendiente. FFmpeg sigue siendo una dependencia externa elegible en la interfaz.
+- Textos de interfaz centrados en acciones y parámetros, sin mensajes comerciales. La investigación queda en documentación, no en pantallas promocionales.
+
+**Pendiente:** modelo canónico de muros compartidos, redistribución automática al redimensionar estancias conectadas, contorno libre, varios niveles, puertas animadas, iluminación global/lightmaps, espejos, IES y calibración fotométrica. Las celdas de una unión conservan su forma; ancho/fondo global no se editan como un rectángulo. Máximo 64 celdas por estancia, 32 luminarias y 2 luminarias con sombra además del sol; las luces sin sombra pueden atravesar cerramientos. No se certifica fotorrealismo equivalente a motores especializados.
+
+La sesión WebXR existente recibe correcciones de reconstrucción de escena, suspensión y detección de capacidad. El diagnóstico distingue contexto seguro, API, permisos y disponibilidad de sesión, con **Volver a comprobar** y **Abrir en navegador** desde escritorio. La publicación se sirve en loopback y puede seguir abierta al volver al editor o consultar otros medios. La última vista externa se conserva hasta abrir otra externa o cerrar la aplicación. Una URL local no sirve para conectar otro equipo: ese flujo necesita HTTPS accesible y no está desplegado. Teletransporte, interfaz de mandos, diagnóstico específico de cada dispositivo y pruebas físicas siguen pendientes. Unity/SketchUp se documentan por intercambio GLB; no hay lector nativo SKP/.unity/IFC/FBX ni ensayo dentro de esas aplicaciones.
+
+Planes: [consolidación](ANALYSIS_ACTION_PLAN_ES.md), [investigación y prioridades](COMPETITIVE_RESEARCH_ES.md), [piso y navegación](APARTMENT_VR_PLAN_ES.md). Evidencia: [QA_REPORT.md](QA_REPORT.md). Los apartados siguientes son históricos.
 
 ## Corrección 0.4.1 · Flechas y foco
 

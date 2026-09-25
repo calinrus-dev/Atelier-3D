@@ -5,6 +5,9 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  PointLight,
+  SpotLight,
+  DirectionalLight,
   Object3D,
   Texture,
   Vector3,
@@ -14,6 +17,9 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Project, SceneNode, MaterialEdit } from "../document";
 import { applySurface } from "./surfaces";
+import { roomGeometry } from "./room-geometry";
+import { accelerateScene } from "./spatial-index";
+import { sceneLights, disposeSceneShadows } from "./scene-lights";
 
 export type Resolver = (hash: string) => Promise<ArrayBuffer>;
 export interface LoadedAsset {
@@ -239,7 +245,44 @@ export async function buildScene(
     o.matrix.fromArray(n.matrix);
     o.matrixAutoUpdate = false;
     o.visible = n.visible;
+    if (
+      o instanceof PointLight ||
+      o instanceof SpotLight ||
+      o instanceof DirectionalLight
+    ) {
+      o.castShadow = source.userData.atelierShadow === true;
+      o.userData.atelierShadow = o.castShadow;
+      o.shadow.mapSize.set(512, 512);
+      o.shadow.normalBias = 0.015;
+      o.shadow.bias = -0.0001;
+      o.shadow.camera.near = 0.05;
+      if (o instanceof SpotLight || o instanceof DirectionalLight) {
+        o.target.position.set(0, 0, -1);
+        o.add(o.target);
+      }
+    }
     if (o instanceof Mesh) {
+      const room = doc.nodes.find((r) => r.id === n.parentId)?.roomConfig;
+      if (
+        !n.geometryBaked &&
+        room &&
+        n.surfaceRole &&
+        n.surfaceRole !== "wall" &&
+        (room.cells || room.openings?.length)
+      ) {
+        const generated = roomGeometry(room, n);
+        o.geometry = generated.geometry;
+        ownedGeometry.push(o.geometry);
+        for (const decoration of generated.decorations) {
+          o.add(decoration);
+          ownedGeometry.push(decoration.geometry);
+          owned.push(
+            ...(Array.isArray(decoration.material)
+              ? decoration.material
+              : [decoration.material]),
+          );
+        }
+      }
       const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(
         (m) => m.clone(),
       );
@@ -260,8 +303,10 @@ export async function buildScene(
   for (const n of doc.nodes.filter((n) => n.surfaceRole)) {
     const o = map.get(n.id);
     if (!(o instanceof Mesh)) continue;
-    o.geometry = o.geometry.clone();
-    ownedGeometry.push(o.geometry);
+    if (!ownedGeometry.includes(o.geometry)) {
+      o.geometry = o.geometry.clone();
+      ownedGeometry.push(o.geometry);
+    }
     const p = o.geometry.getAttribute("position"),
       normal = o.geometry.getAttribute("normal"),
       uv = o.geometry.getAttribute("uv");
@@ -299,11 +344,15 @@ export async function buildScene(
         }
       } else if (node instanceof Mesh) applyMaterial(node, op.slot, val);
     }
+  const disposeLights = sceneLights(doc, group, map);
+  accelerateScene(group);
   group.updateMatrixWorld(true);
   return {
     group,
     map,
     dispose: () => {
+      disposeLights();
+      disposeSceneShadows(group);
       owned.forEach((m) => m.dispose());
       ownedTextures.forEach((t) => t.dispose());
       ownedGeometry.forEach((g) => g.dispose());
@@ -320,8 +369,10 @@ export function sceneBuildKey(doc: Project) {
       path: n.path,
       materials: n.materials,
       surfaceRole: n.surfaceRole,
+      roomConfig: n.roomConfig,
       matrix: n.surfaceRole ? n.matrix : undefined,
     })),
+    lights: doc.lights,
     options: doc.options,
     selections: doc.selections,
     credits: Object.entries(doc.resources).map(([h, r]) => [h, r.credits]),

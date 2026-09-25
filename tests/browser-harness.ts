@@ -35,6 +35,10 @@ import {
   PerspectiveCamera,
   Box3,
 } from "three";
+import { apartmentFixture } from "./apartment-fixture";
+import { validateProject } from "../packages/document";
+import { inspectGLB } from "../packages/scene-core";
+import { walkStep } from "../packages/viewer-runtime/walking";
 async function setup() {
   const buffer = await (await fetch("/demo/salon.glb")).arrayBuffer();
   const hash = await sha256(buffer);
@@ -49,6 +53,10 @@ async function setup() {
 }
 Object.assign(window, {
   qa: {
+    apartmentFixture,
+    validateProject,
+    inspectGLB,
+    walkStep,
     setup,
     FilmRenderer,
     compileFilm,

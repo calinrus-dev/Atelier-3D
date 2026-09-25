@@ -4,7 +4,7 @@ import {
 } from "../../../packages/viewer-runtime/interaction";
 import { NavigationPreferences } from "./NavigationPreferences";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
+import { DialogBox, PanelResize } from "./EditorChrome";
 import {
   Box3,
   Euler,
@@ -102,6 +102,9 @@ import {
 } from "../../../packages/scene-core/transform";
 import { SaveQueue } from "./save-queue";
 import { NumberField } from "./Fields";
+import { SceneInspector } from "./SceneInspector";
+import { mergeRooms } from "../../../packages/scene-core/apartment";
+import { TourPanel, type TourDraft } from "./TourPanel";
 import { RoomControls } from "./RoomControls";
 import { CatalogPanel } from "./CatalogPanel";
 import { catalog, catalogNodes, type CatalogItem } from "./catalog";
@@ -138,96 +141,18 @@ import {
 
 const cache = new AssetCache(readAsset);
 type ExportResult = { id: string; path: string };
-function DialogBox({
-  title,
-  description,
-  open,
-  onClose,
-  children,
-  footer,
-}: {
-  title: string;
-  description: string;
-  open: boolean;
-  onClose: () => void;
-  children: React.ReactNode;
-  footer?: React.ReactNode;
-}) {
-  return (
-    <Dialog.Root open={open} onOpenChange={(v) => !v && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="dialog">
-          <div className="dialog-heading">
-            <Dialog.Title>{title}</Dialog.Title>
-            <Dialog.Description>{description}</Dialog.Description>
-          </div>
-          <div className="dialog-body">{children}</div>
-          {footer && (
-            <footer className="dialog-footer">
-              <button onClick={onClose}>Cancelar</button>
-              {footer}
-            </footer>
-          )}
-          <Dialog.Close className="dialog-close" aria-label="Cerrar">
-            ×
-          </Dialog.Close>
-        </Dialog.Content>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-function PanelResize({
-  value,
-  onChange,
-  side,
-}: {
-  value: number;
-  onChange: (value: number) => void;
-  side: "left" | "right";
-}) {
-  const start = useRef({ x: 0, value });
-  const min = side === "left" ? 150 : 220;
-  const max = side === "left" ? 320 : 360;
-  const update = (n: number) => onChange(Math.max(min, Math.min(max, n)));
-  return (
-    <div
-      className="panel-resize"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={
-        side === "left" ? "Ancho de jerarquía" : "Ancho del inspector"
-      }
-      aria-valuemin={min}
-      aria-valuemax={max}
-      aria-valuenow={value}
-      tabIndex={0}
-      onPointerDown={(e) => {
-        start.current = { x: e.clientX, value };
-        e.currentTarget.setPointerCapture(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (e.currentTarget.hasPointerCapture(e.pointerId))
-          update(
-            start.current.value +
-              (e.clientX - start.current.x) * (side === "left" ? 1 : -1),
-          );
-      }}
-      onPointerUp={(e) => e.currentTarget.releasePointerCapture(e.pointerId)}
-      onDoubleClick={() => update(side === "left" ? 190 : 240)}
-      onKeyDown={(e) => {
-        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          e.preventDefault();
-          e.stopPropagation();
-          update(value + (e.key === "ArrowLeft" ? -8 : 8));
-        }
-      }}
-    />
-  );
-}
 export function App() {
   const state = useEditor();
   const doc = state.document;
+  const [tourDraft, setTourDraft] = useState<TourDraft>({
+    points: [],
+    duration: 12,
+    height: 1.65,
+  });
+  useEffect(
+    () => setTourDraft({ points: [], duration: 12, height: 1.65 }),
+    [doc?.id],
+  );
   const [page, setPage] = useState<"home" | "editor">("home");
   const [toolTab, setToolTab] = useState<"edit" | "room" | "view" | "video">(
     "edit",
@@ -382,6 +307,7 @@ export function App() {
     null,
   );
   const [preview, setPreview] = useState("");
+  const [externalPreview, setExternalPreview] = useState(false);
   const [output, setOutput] = useState<ExportResult | null>(null);
   const [libName, setLibName] = useState("");
   const [scope, setScope] = useState("all-projects");
@@ -1323,6 +1249,16 @@ export function App() {
       }
       state.commit((d) => {
         d.nodes.push(...copies);
+        if (d.lights)
+          d.lights.push(
+            ...d.lights
+              .filter((l) => l.roomId && mapping.has(l.roomId))
+              .map((l) => ({
+                ...structuredClone(l),
+                id: crypto.randomUUID(),
+                roomId: mapping.get(l.roomId!)!,
+              })),
+          );
       });
       state.selectMany([...roots].map((id) => mapping.get(id)!));
     });
@@ -1446,7 +1382,7 @@ export function App() {
     setPresentationCache(pc);
     setPresentation(result.manifest);
   };
-  const exportWeb = async () => {
+  const exportWeb = async (external = false) => {
     if (!doc) return;
     if (!native)
       throw Error(
@@ -1476,6 +1412,11 @@ export function App() {
     setOutput(result);
     await recordOutput(result, "web");
     setPreview(await invoke<string>("preview_web", { id: result.id }));
+    setExternalPreview(false);
+    if (external) {
+      await invoke("preview_open_browser");
+      setExternalPreview(true);
+    }
     setDialog(null);
     playSound("complete");
   };
@@ -1951,7 +1892,13 @@ export function App() {
   const displayed = useMemo(
     () =>
       compareDoc && doc
-        ? { ...doc, nodes: compareDoc.nodes, selections: compareDoc.selections }
+        ? {
+            ...doc,
+            nodes: compareDoc.nodes,
+            selections: compareDoc.selections,
+            lights: compareDoc.lights ?? [],
+            lighting: compareDoc.lighting ?? doc.lighting,
+          }
         : doc,
     [doc, compareDoc],
   );
@@ -1970,163 +1917,59 @@ export function App() {
       });
     setRenaming(null);
   };
-  const sceneInspector = () => (
-    <>
-      <section className="scene-inspector">
-        <div className="inspector-title">
-          <h3>{activeRoom?.name ?? "Escena"}</h3>
-          <small>
-            {activeRoom?.roomConfig
-              ? `${(activeRoom.roomConfig.width * activeRoom.roomConfig.depth).toFixed(1)} m²`
-              : "Proyecto"}
-          </small>
-        </div>
-        {rooms.length > 1 && (
-          <label>
-            Estancia activa
-            <select
-              aria-label="Estancia activa"
-              value={activeRoom?.id ?? ""}
-              onChange={(e) => {
-                setActiveRoomId(e.target.value);
-                selectTreeNode(e.target.value);
-              }}
-            >
-              {rooms.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <div className="inspector-actions">
-          <button className="primary" onClick={() => setDialog("catalog")}>
-            + Añadir mueble
-          </button>
-          <button onClick={() => void run("Importando…", choose)}>
-            Importar GLB
-          </button>
-        </div>
-        {activeRoom && (
-          <div className="inspector-actions">
-            <button
-              onClick={() => {
-                state.select(activeRoom.id);
-                setRenaming({ id: activeRoom.id, value: activeRoom.name });
-              }}
-            >
-              Renombrar
-            </button>
-            <button
-              onClick={() => {
-                state.select(activeRoom.id);
-                const obj = built?.map.get(activeRoom.id);
-                if (obj) setCamera(fitCamera(obj));
-              }}
-            >
-              Encuadrar estancia
-            </button>
-          </div>
-        )}
-      </section>
-      {activeRoom?.roomConfig && (
-        <section>
-          <details className="room-dimensions">
-            <summary>
-              Medidas y cerramientos{" "}
-              <small>
-                {activeRoom.roomConfig.width} × {activeRoom.roomConfig.depth} ×{" "}
-                {activeRoom.roomConfig.height} m
-              </small>
-            </summary>
-            <RoomControls
-              value={activeRoom.roomConfig}
-              onChange={(config) =>
-                state.commit((d) =>
-                  configureRoom(d.nodes, activeRoom.id, config),
-                )
-              }
-            />
-          </details>
-        </section>
-      )}
-      <section>
-        <div className="inspector-title">
-          <h3>Suelo, paredes y techo</h3>
-          <button
-            title="Dibujar pared"
-            aria-label="Añadir pared"
-            onClick={() => {
-              setDrawWall(true);
-              if (activeRoom?.roomConfig) setRoom(activeRoom.roomConfig);
-              setPending(null);
-              setViewMode("plan");
-              state.select(null);
-            }}
-          >
-            +
-          </button>
-        </div>
-        {roomSurfaces.length ? (
-          <div className="surface-list">
-            {roomSurfaces.map((n) => (
-              <button
-                key={n.id}
-                onClick={() => {
-                  state.select(n.id);
-                  setSlot(0);
-                }}
-              >
-                <span
-                  className="surface-dot"
-                  style={{
-                    background: n.materials[0]?.color ?? "var(--muted)",
-                  }}
-                />
-                <span>{n.name}</span>
-                <small>{n.visible ? "Editar" : "Oculto"}</small>
-                <span>›</span>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="field-help">
-            Crea una estancia para definir su suelo, paredes y techo.
-          </p>
-        )}
-        <button
-          className="room-edit-button"
-          onClick={() => {
-            setRoomEditId(null);
-            setRoom(defaultRoom);
-            setDialog("room");
-          }}
-        >
-          + Nueva estancia
-        </button>
-      </section>
-      {activeRoom && (
-        <section>
-          <h3>Estancia</h3>
-          <div className="inspector-actions">
-            <button
-              onClick={() => {
-                state.select(activeRoom.id);
-                setContextMenu({
-                  x: window.innerWidth - rightWidth - 10,
-                  y: 220,
-                });
-              }}
-            >
-              Más acciones…
-            </button>
-            <button onClick={() => setViewMode("walk")}>Recorrer · V</button>
-          </div>
-        </section>
-      )}
-    </>
-  );
+  const sceneInspector = () =>
+    doc && (
+      <SceneInspector
+        doc={doc}
+        room={activeRoom}
+        rooms={rooms}
+        surfaces={roomSurfaces}
+        selection={state.selection}
+        commit={state.commit}
+        select={(id) => {
+          setActiveRoomId(id);
+          selectTreeNode(id);
+        }}
+        selectSurface={(id) => {
+          state.select(id);
+          setSlot(0);
+        }}
+        catalog={() => setDialog("catalog")}
+        importModel={() => void run("Importando…", choose)}
+        rename={() => {
+          if (activeRoom) {
+            state.select(activeRoom.id);
+            setRenaming({ id: activeRoom.id, value: activeRoom.name });
+          }
+        }}
+        frame={() => {
+          if (activeRoom) {
+            state.select(activeRoom.id);
+            const obj = built?.map.get(activeRoom.id);
+            if (obj) setCamera(fitCamera(obj));
+          }
+        }}
+        drawWall={() => {
+          setDrawWall(true);
+          if (activeRoom?.roomConfig) setRoom(activeRoom.roomConfig);
+          setPending(null);
+          setViewMode("plan");
+          state.select(null);
+        }}
+        newRoom={() => {
+          setRoomEditId(null);
+          setRoom(defaultRoom);
+          setDialog("room");
+        }}
+        walk={() => setViewMode("walk")}
+        more={() => {
+          if (activeRoom) {
+            state.select(activeRoom.id);
+            setContextMenu({ x: window.innerWidth - rightWidth - 10, y: 220 });
+          }
+        }}
+      />
+    );
   const tree = (parent: string | null, depth = 0): React.ReactNode =>
     doc?.nodes
       .filter((n) => n.parentId === parent && !hiddenArchitecture.has(n.id))
@@ -3050,6 +2893,14 @@ export function App() {
                       : null
                   }
                   document={displayed}
+                  onOpenXRBrowser={
+                    native
+                      ? () =>
+                          void run("Preparando vista en navegador…", () =>
+                            exportWeb(true),
+                          )
+                      : undefined
+                  }
                   cache={cache}
                   selection={state.selection}
                   onSelect={selectNode}
@@ -3155,9 +3006,14 @@ export function App() {
                       <dd>Volver a editar</dd>
                     </dl>
                     <p className="field-help">
-                      La altura de los ojos y el acceso a gafas VR están encima
-                      de la vista.
+                      Ajusta la altura de los ojos en los controles de la vista.
                     </p>
+                    <TourPanel
+                      draft={tourDraft}
+                      onDraft={setTourDraft}
+                      getCamera={() => cameraRef.current ?? doc.camera}
+                      commit={state.commit}
+                    />
                     <button
                       className="primary"
                       onClick={() => setViewMode("scene")}
@@ -3180,6 +3036,30 @@ export function App() {
                         Quitar selección
                       </button>
                     </div>
+                    {selectedRoots.length >= 2 &&
+                      selectedRoots.every((n) => n.roomConfig) && (
+                        <button
+                          onClick={() => {
+                            try {
+                              let id = "";
+                              state.commit((d) => {
+                                id = mergeRooms(
+                                  d,
+                                  selectedRoots.map((n) => n.id),
+                                );
+                              });
+                              setActiveRoomId(id);
+                              state.select(id);
+                            } catch (e) {
+                              setError(
+                                e instanceof Error ? e.message : String(e),
+                              );
+                            }
+                          }}
+                        >
+                          Combinar estancias
+                        </button>
+                      )}
                     <button
                       onClick={() => {
                         setLibName("Conjunto de piezas");
@@ -4215,6 +4095,7 @@ export function App() {
           onWeb={(id) => {
             void run("Abriendo publicación…", async () => {
               setPreview(await invoke("preview_web", { id }));
+              setExternalPreview(false);
               setDialog(null);
             });
           }}
@@ -5074,6 +4955,14 @@ export function App() {
             scene={presentation.scene}
             cache={presentationCache}
             title={presentation.title}
+            onOpenXRBrowser={
+              native
+                ? () =>
+                    void run("Preparando vista en navegador…", () =>
+                      exportWeb(true),
+                    )
+                : undefined
+            }
           />
         </div>
       )}
@@ -5083,8 +4972,24 @@ export function App() {
             <div>
               <strong>Vista previa de la publicación exportada</strong>
               <small>{output?.path} · servidor local, sin editor</small>
+              {externalPreview && (
+                <small>
+                  Mantén Atelier abierto mientras recorres la vista en el
+                  navegador.
+                </small>
+              )}
             </div>
             <div className="row">
+              <button
+                onClick={() =>
+                  void run("Abriendo navegador…", async () => {
+                    await invoke("preview_open_browser");
+                    setExternalPreview(true);
+                  })
+                }
+              >
+                Abrir en navegador
+              </button>
               <button onClick={() => void invoke("reveal_exports")}>
                 Abrir carpeta
               </button>
@@ -5098,7 +5003,12 @@ export function App() {
               </button>
             </div>
           </header>
-          <iframe src={preview} title="Publicación exportada independiente" />
+          <iframe
+            src={preview}
+            title="Publicación exportada independiente"
+            allow="xr-spatial-tracking; fullscreen"
+            allowFullScreen
+          />
         </div>
       )}
     </>

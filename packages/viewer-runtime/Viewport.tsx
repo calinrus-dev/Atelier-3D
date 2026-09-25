@@ -13,7 +13,12 @@ import {
   type Project,
   type CameraState,
 } from "../document";
-import { studioLighting, contrastBackdrop, backdropTexture } from "./lighting";
+import {
+  studioLighting,
+  contrastBackdrop,
+  backdropTexture,
+  sceneExposure,
+} from "./lighting";
 import {
   AssetCache,
   buildScene,
@@ -34,6 +39,7 @@ import {
   type NavigationSettings,
 } from "./interaction";
 import { pickSceneNode } from "./picking";
+import { roomCells } from "../document/spatial";
 import { furnitureSelection } from "../document/organization";
 import { navigationKey, type CameraNavigation } from "./navigation";
 export type BuiltScene = Awaited<ReturnType<typeof buildScene>>;
@@ -81,6 +87,7 @@ export interface ViewportProps {
   onXRReady?: (api: XRAction | null) => void;
   xrActive?: boolean;
   onXRActive?: (active: boolean) => void;
+  onOpenXRBrowser?: () => void;
 }
 function Contents(props: ViewportProps) {
   const { document: doc, cache, onSelect, onReady } = props;
@@ -146,28 +153,34 @@ function Contents(props: ViewportProps) {
           o.parent?.worldToLocal(camera.position.clone()) ?? camera.position;
         const room = doc.nodes.find((r) => r.id === n.parentId)?.roomConfig;
         hidden = n.surfaceRole === "ceiling" || props.viewMode === "plan";
-        if (room)
+        if (room) {
+          const cells = roomCells(room),
+            minX = Math.min(...cells.map((c) => c.x)),
+            maxX = Math.max(...cells.map((c) => c.x + c.width)),
+            minZ = Math.min(...cells.map((c) => c.z)),
+            maxZ = Math.max(...cells.map((c) => c.z + c.depth));
           hidden ||=
             n.surfaceRole === "north"
-              ? p.z < -room.depth / 2
+              ? p.z < minZ
               : n.surfaceRole === "south"
-                ? p.z > room.depth / 2
+                ? p.z > maxZ
                 : n.surfaceRole === "east"
-                  ? p.x > room.width / 2
+                  ? p.x > maxX
                   : n.surfaceRole === "west"
-                    ? p.x < -room.width / 2
+                    ? p.x < minX
                     : false;
+        }
       }
       o.visible = n.visible && !hidden;
     }
   });
   useEffect(() => {
-    const dispose = studioLighting(scene, gl);
+    const dispose = studioLighting(scene, gl, doc.lighting);
     invalidate();
     return dispose;
-  }, [scene, gl, invalidate]);
+  }, [scene, gl, invalidate, doc.lighting?.environment]);
   useEffect(() => {
-    gl.toneMappingExposure = (doc.lighting ?? defaultLighting).exposure;
+    gl.toneMappingExposure = sceneExposure(doc.lighting);
     invalidate();
   }, [doc.lighting, gl, invalidate]);
   useEffect(() => {
@@ -674,10 +687,11 @@ export function Viewport(props: ViewportProps) {
         )}
         {(viewMode === "walk" || xrActive) && (
           <button
-            title={xrApi?.message ?? "Entrar con gafas WebXR"}
+            title={xrApi?.message ?? "Iniciar sesión VR"}
             onClick={() => {
               if (!xrApi?.supported) {
-                setXrMessage(xrApi?.message ?? "Comprobando WebXR…");
+                setXrMessage("Comprobando VR…");
+                void xrApi?.check().then((d) => setXrMessage(d.message));
                 return;
               }
               void (xrApi.active ? xrApi.exit() : xrApi.enter()).catch((e) =>
@@ -685,7 +699,7 @@ export function Viewport(props: ViewportProps) {
               );
             }}
           >
-            {xrActive ? "Salir de VR" : "Gafas VR"}
+            {xrActive ? "Salir de VR" : "VR"}
           </button>
         )}
         {props.children && (
@@ -707,6 +721,16 @@ export function Viewport(props: ViewportProps) {
       {xrMessage && viewMode === "walk" && (
         <div className="viewport-message" role="status">
           {xrMessage}
+          {props.onOpenXRBrowser && (
+            <button onClick={props.onOpenXRBrowser}>Abrir en navegador</button>
+          )}
+          <button
+            onClick={() => {
+              void xrApi?.check().then((d) => setXrMessage(d.message));
+            }}
+          >
+            Volver a comprobar
+          </button>
           <button onClick={() => setXrMessage("")} aria-label="Cerrar aviso VR">
             ×
           </button>

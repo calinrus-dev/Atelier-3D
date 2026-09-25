@@ -7,10 +7,12 @@ export function Configurator({
   scene,
   cache,
   title,
+  onOpenXRBrowser,
 }: {
   scene: Project;
   cache: AssetCache;
   title: string;
+  onOpenXRBrowser?: () => void;
 }) {
   const [doc, setDoc] = useState(scene);
   const [selected, setSelected] = useState<string | null>(null);
@@ -36,6 +38,7 @@ export function Configurator({
       <div className="presentation-scene">
         <Viewport
           document={doc}
+          onOpenXRBrowser={onOpenXRBrowser}
           cache={cache}
           selected={selected}
           onSelect={(id) => setSelected(furnitureSelection(doc.nodes, id))}

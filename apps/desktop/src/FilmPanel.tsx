@@ -332,7 +332,7 @@ export function FilmPanel({
             onChange={(e) => setPreset(e.target.value as Shot["preset"])}
           >
             {shotPresets
-              .filter((p) => p !== "saved")
+              .filter((p) => p !== "saved" && p !== "path")
               .map((p) => (
                 <option key={p} value={p}>
                   {shotLabels[p]}
@@ -425,7 +425,7 @@ export function FilmPanel({
                       edit(s.id, { preset: e.target.value as Shot["preset"] })
                     }
                   >
-                    {shotPresets.map((p) => (
+                    {shotPresets.filter(p=>p!=="path" || !!s.path).map((p) => (
                       <option
                         key={p}
                         value={p}

@@ -3,6 +3,7 @@ import type { CameraState, Project } from "../document";
 import { filmDuration, type Shot } from "../document/film";
 import { type buildScene } from "../scene-core";
 import { fitCamera, ImageRenderer } from "./render";
+import { tourCamera, validateTour } from "./tour";
 export type FilmScene = Awaited<ReturnType<typeof buildScene>>;
 export interface CompiledShot {
   shot: Shot;
@@ -21,6 +22,7 @@ export function shotCamera(
   aspect: number,
   t: number,
 ): CameraState {
+  if (shot.preset === "path" && shot.path) return tourCamera(shot.path, t);
   if (shot.preset === "saved" && shot.camera)
     return structuredClone(shot.camera);
   const box = new Box3().setFromObject(object),
@@ -102,6 +104,8 @@ export function compileFilm(
         throw Error(
           `El plano «${shot.name}» necesita una estancia o pieza disponible.`,
         );
+      if (shot.preset === "path" && shot.path)
+        validateTour(built.group, shot.path, shot.height);
       const part: CompiledShot = {
         shot,
         object,
@@ -174,7 +178,13 @@ export class FilmRenderer {
       try {
         ctx.globalAlpha = opacity;
         ctx.drawImage(
-          this.image.draw(camera, part.shot.targetId ? part.object : undefined),
+          this.image.draw(
+            camera,
+            part.shot.targetId ? part.object : undefined,
+            part.shot.preset === "path" || part.shot.preset === "walk"
+              ? false
+              : undefined,
+          ),
           0,
           0,
         );

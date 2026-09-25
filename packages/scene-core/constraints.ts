@@ -1,4 +1,11 @@
-import { Box3, Matrix4, Object3D, Vector3, Mesh } from "three";
+import {
+  Box3,
+  Matrix4,
+  Object3D,
+  Vector3,
+  Mesh,
+  type BufferGeometry,
+} from "three";
 import { OBB } from "three-stdlib";
 import type { Project } from "../document";
 import {
@@ -8,6 +15,8 @@ import {
 } from "../document/organization";
 import { descendants } from "../document";
 import { hasShear } from "./index";
+import { meshesOverlap } from "./spatial-index";
+import { roomContainsRectangle } from "../document/spatial";
 const volume = (a: Box3, b: Box3) => {
   const size = a.clone().intersect(b).getSize(new Vector3());
   return size.x > 0.012 && size.y > 0.012 && size.z > 0.012
@@ -16,11 +25,17 @@ const volume = (a: Box3, b: Box3) => {
 };
 interface Part {
   box: Box3;
+  geometry: BufferGeometry;
   local: Matrix4;
 }
 interface Shape {
   bounds: Box3;
-  parts: { bounds: Box3; obb: OBB }[];
+  parts: {
+    bounds: Box3;
+    obb: OBB;
+    geometry: BufferGeometry;
+    matrix: Matrix4;
+  }[];
 }
 function shape(parts: Part[], world: Matrix4): Shape {
   const bounds = new Box3();
@@ -44,7 +59,7 @@ function shape(parts: Part[], world: Matrix4): Shape {
         );
       }
       obb.halfSize.subScalar(0.006).max(new Vector3(0.00001, 0.00001, 0.00001));
-      return { bounds: box, obb };
+      return { bounds: box, obb, geometry: p.geometry, matrix };
     }),
   };
 }
@@ -54,7 +69,12 @@ function overlap(a: Shape, b: Shape) {
   for (const x of a.parts)
     for (const y of b.parts) {
       const v = volume(x.bounds, y.bounds);
-      if (v && x.obb.intersectsOBB(y.obb)) result += v;
+      if (
+        v &&
+        x.obb.intersectsOBB(y.obb) &&
+        meshesOverlap(x.geometry, x.matrix, y.geometry, y.matrix)
+      )
+        result += v;
     }
   return result;
 }
@@ -91,6 +111,7 @@ export function createPlacementValidator(
       if (child.geometry.boundingBox)
         parts.push({
           box: child.geometry.boundingBox.clone(),
+          geometry: child.geometry,
           local: inverse.clone().multiply(child.matrixWorld),
         });
     });
@@ -150,10 +171,7 @@ export function createPlacementValidator(
       ).bounds;
       const tolerance = 0.012;
       if (
-        local.min.x < -config.width / 2 - tolerance ||
-        local.max.x > config.width / 2 + tolerance ||
-        local.min.z < -config.depth / 2 - tolerance ||
-        local.max.z > config.depth / 2 + tolerance ||
+        !roomContainsRectangle(config,local.min.x,local.max.x,local.min.z,local.max.z,tolerance) ||
         local.min.y < -tolerance ||
         local.max.y > config.height + tolerance
       )

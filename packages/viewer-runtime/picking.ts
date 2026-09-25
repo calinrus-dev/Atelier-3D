@@ -1,4 +1,5 @@
 import { Box3, Vector3, type Intersection, type Object3D } from "three";
+import { insideRoom } from "../document/spatial";
 import type { Project } from "../document";
 import {
   architectureIds,
@@ -30,10 +31,7 @@ export function pickSceneNode(
       const p = object.worldToLocal(camera.clone()),
         r = room.roomConfig;
       const inside = r
-        ? Math.abs(p.x) < r.width / 2 &&
-          Math.abs(p.z) < r.depth / 2 &&
-          p.y > 0 &&
-          p.y < r.height
+        ? insideRoom(r, p.x, p.z) && p.y > 0 && p.y < r.height
         : new Box3().setFromObject(object).containsPoint(camera);
       if (!inside) continue;
     }

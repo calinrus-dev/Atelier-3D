@@ -29,6 +29,7 @@ export function removeNodes(doc: Project, ids: readonly string[]) {
       ...descendants(doc.nodes, n.id),
     ]),
   );
+  if (doc.lights) doc.lights = doc.lights.filter(l => !l.roomId || !removed.has(l.roomId));
   doc.nodes = doc.nodes.filter((n) => !removed.has(n.id));
   if (doc.film)
     doc.film.shots = doc.film.shots.filter(

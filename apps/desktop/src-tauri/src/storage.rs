@@ -425,6 +425,58 @@ mod tests {
         assert_eq!(fs::read(asset_path(b.path(), &h).unwrap()).unwrap(), bytes);
     }
     #[test]
+    #[ignore = "requires scripts/package-release-0.5.mjs"]
+    fn apartment_portable_opens_in_empty_storage() {
+        let release =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../release/piso.atelierproj");
+        let root = tempfile::tempdir().unwrap();
+        init(root.path()).unwrap();
+        let doc = read_portable(root.path(), &release).unwrap();
+        assert_eq!(
+            doc["nodes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|n| n["roomConfig"].is_object())
+                .count(),
+            5
+        );
+        assert_eq!(doc["lights"].as_array().unwrap().len(), 5);
+        assert_eq!(doc["film"]["shots"][0]["path"].as_array().unwrap().len(), 6);
+        save(root.path(), &doc).unwrap();
+        let roundtrip = root.path().join("piso.atelierproj");
+        write_portable(root.path(), &doc, &roundtrip).unwrap();
+        let other = tempfile::tempdir().unwrap();
+        init(other.path()).unwrap();
+        fn first_difference(a: &Value, b: &Value, path: &str) -> Option<String> {
+            if a == b {
+                return None;
+            }
+            match (a, b) {
+                (Value::Object(a), Value::Object(b)) => {
+                    for (k, v) in a {
+                        if let Some(d) = first_difference(v, &b[k], &format!("{path}/{k}")) {
+                            return Some(d);
+                        }
+                    }
+                }
+                (Value::Array(a), Value::Array(b)) if a.len() == b.len() => {
+                    for (i, (a, b)) in a.iter().zip(b).enumerate() {
+                        if let Some(d) = first_difference(a, b, &format!("{path}/{i}")) {
+                            return Some(d);
+                        }
+                    }
+                }
+                _ => {}
+            }
+            Some(format!("{path}: {a} != {b}"))
+        }
+        assert_eq!(
+            first_difference(&read_portable(other.path(), &roundtrip).unwrap(), &doc, ""),
+            None
+        );
+    }
+    #[test]
     fn zip_traversal_rejected() {
         let d = tempfile::tempdir().unwrap();
         init(d.path()).unwrap();

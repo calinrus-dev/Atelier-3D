@@ -34,6 +34,7 @@ export async function publication(
   const filtered = {
     ...doc,
     nodes: included,
+    lights: doc.lights?.filter((l) => !l.roomId || publishedIds.has(l.roomId)),
     options: doc.options.filter(
       (o) => o.published && included.some((n) => n.id === o.nodeId),
     ),
@@ -51,6 +52,7 @@ export async function publication(
       visible:
         included.find((original) => original.id === n.id)?.visible ?? n.visible,
       materials: {},
+      geometryBaked: true,
       surfaceRole: included.find((original) => original.id === n.id)
         ?.surfaceRole,
       roomConfig: included.find((original) => original.id === n.id)?.roomConfig,
@@ -86,7 +88,7 @@ export async function publication(
       manifest: {
         format: "atelier-publication",
         version: 1,
-        runtimeVersion: "0.4.1",
+        runtimeVersion: "0.5.0",
         title: doc.name,
         scene: validateProject(scene),
       },

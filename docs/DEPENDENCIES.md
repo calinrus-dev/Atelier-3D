@@ -22,6 +22,8 @@ Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones dire
 - react-dom 19.3.0 — MIT
 - three 0.170.0 — MIT
 - three 0.186.1 — MIT
+- three-mesh-bvh 0.8.3 — MIT
+- three-mesh-bvh 0.9.15 — MIT
 - three-stdlib 2.36.1 — MIT
 - tsx 4.23.15 — MIT (desarrollo)
 - typescript 6.0.3 — Apache-2.0 (desarrollo)
@@ -35,6 +37,8 @@ Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones dire
 Rust: Tauri 2.11.6, tauri-build 2.6.3 (MIT/Apache-2.0), rusqlite 0.40.2 (MIT), rfd 0.17.2 (MIT), serde 1.0.229 (MIT/Apache-2.0), serde_json 1.0.151 (MIT/Apache-2.0), sha2 0.10.9 (MIT/Apache-2.0), base64 0.22.1 (MIT/Apache-2.0), uuid 1.26.1 (MIT/Apache-2.0), tiny_http 0.12.0 (MIT/Apache-2.0), fs2 0.4.3 (MIT/Apache-2.0), zip 4.6.1 (MIT), percent-encoding 2.3.2 (MIT/Apache-2.0), tempfile 3.27.0 (MIT/Apache-2.0, pruebas).
 
 Compatibilidad: Fiber 9.8.1 declara React >=19 <19.4; Drei 10.7.8 declara React ^19 y Fiber ^9. Vite 8.3.1 admite Node >=22.12.0. TypeScript 6.0.3 se selecciona porque typescript-eslint 8.70.1 admite <6.1; no se usa TypeScript 7 sin soporte de lint.
+
+`serde_json` activa `float_roundtrip` para preservar valores flotantes al leer y volver a guardar matrices y recorridos. BVH 0.9.15 es la dependencia directa del índice espacial; 0.8.3 aparece también como dependencia transitiva de Drei.
 
 FFmpeg externo detectado: 2025-06-28-git-cfd1f81e7d-full_build-www.gyan.dev, --enable-gpl --enable-version3 --enable-libx264. FFprobe del mismo build. Encoder libx264 probado y clip validado. No se incluye este binario en el ejecutable; puede elegirse una instalación local desde Exportar.
 

@@ -10,6 +10,14 @@ import {
 } from "three";
 import { roomConfigSchema, type RoomConfig, type SceneNode } from "../document";
 
+import {
+  insideRoom,
+  validateRoomShape,
+  roomTiles,
+  roomCells,
+  edgeForOpening,
+} from "../document/spatial";
+
 export const surfaceNames = {
   floor: "Suelo",
   north: "Pared norte",
@@ -44,8 +52,40 @@ export function configureRoom(
   const c = roomConfigSchema.parse(config),
     root = nodes.find((n) => n.id === rootId);
   if (!root) throw Error("No se encuentra la estancia");
+  validateRoomShape(c);
   const oldHeight = root.roomConfig?.height;
+  const previous = root.roomConfig;
   root.roomConfig = c;
+  // A connecting doorway is one edit, mirrored to the neighbouring room.
+  const links = new Set(
+    [...(previous?.openings ?? []), ...(c.openings ?? [])].flatMap((o) =>
+      o.link ? [o.link] : [],
+    ),
+  );
+  for (const other of nodes.filter((n) => n.id !== rootId && n.roomConfig)) {
+    const next = structuredClone(other.roomConfig!);
+    next.openings = next.openings?.flatMap((o) => {
+      if (!o.link || !links.has(o.link)) return [o];
+      const origin = c.openings?.find((v) => v.link === o.link);
+      if (!origin) return [];
+      const edge = edgeForOpening(roomTiles(c).edges, origin)!;
+      const destination = edgeForOpening(roomTiles(next).edges, o)!;
+      const coordinate = edge.horizontal
+        ? edge.x +
+          origin.offset +
+          root.matrix[12] -
+          other.matrix[12] -
+          destination.x
+        : edge.z +
+          origin.offset +
+          root.matrix[14] -
+          other.matrix[14] -
+          destination.z;
+      return [{ ...origin, id: o.id, wall: o.wall, offset: coordinate }];
+    });
+    validateRoomShape(next);
+    other.roomConfig = next;
+  }
   if (oldHeight !== undefined && oldHeight !== c.height)
     for (const n of nodes.filter(
       (n) => n.parentId === rootId && n.support === "ceiling",
@@ -156,18 +196,20 @@ export function architectureCutaway(
     if (o.userData.originalVisibility === undefined)
       o.userData.originalVisibility = o.visible;
     const p = o.parent!.worldToLocal(cameraPosition.clone());
-    const outside =
-      Math.abs(p.x) > config.width / 2 ||
-      Math.abs(p.z) > config.depth / 2 ||
-      p.y > config.height;
+    const cells = roomCells(config),
+      minX = Math.min(...cells.map((c) => c.x)),
+      maxX = Math.max(...cells.map((c) => c.x + c.width)),
+      minZ = Math.min(...cells.map((c) => c.z)),
+      maxZ = Math.max(...cells.map((c) => c.z + c.depth));
+    const outside = !insideRoom(config, p.x, p.z) || p.y > config.height;
     const hidden =
       enabled &&
       outside &&
       (role === "ceiling" ||
-        (role === "north" && p.z < -config.depth / 2) ||
-        (role === "south" && p.z > config.depth / 2) ||
-        (role === "east" && p.x > config.width / 2) ||
-        (role === "west" && p.x < -config.width / 2));
+        (role === "north" && p.z < minZ) ||
+        (role === "south" && p.z > maxZ) ||
+        (role === "east" && p.x > maxX) ||
+        (role === "west" && p.x < minX));
     o.visible = o.userData.originalVisibility && !hidden;
   });
 }

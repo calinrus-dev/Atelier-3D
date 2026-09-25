@@ -1,4 +1,28 @@
-# Guía de uso · Atelier 3D 0.4.1
+# Guía de uso · Atelier 3D 0.5.0
+
+## Piso completo
+
+Abre `piso.atelierproj` con **Abrir proyecto portable** en Inicio. Incluye salón, cocina, pasillo, dormitorio y baño, con un recorrido de vídeo editable. Es un ejemplo de escala y funcionamiento, no un levantamiento de una vivienda real.
+
+Selecciona una estancia en el gestor. En **Piso y conexiones**, elige lado y medidas para añadir otra al lado; los solapamientos se rechazan. **Abrir puerta común** conecta dos estancias contiguas. **Combinar ambas** elimina su separación. También puedes seleccionar varias estancias con Ctrl y usar **Combinar estancias**. Conserva los muebles y admite formas en L; Ctrl+Z recupera la distribución anterior. Las estancias conectadas deben estar en el mismo nivel, sin giro ni escala.
+
+En **Puertas y ventanas**, selecciona un tramo y un tipo, añade el hueco y ajusta medidas/posición. Las puertas comunes se editan por ambos lados a la vez. Ventanas permiten antepecho y vidrio. Una puerta es por ahora un paso abierto con marco opcional.
+
+En **Iluminación**, cambia ambiente y sol; añade una luz puntual o foco a la estancia activa, edita metros, lúmenes y kelvin. Los focos tienen un punto al que apuntar. Se admiten hasta dos luminarias con sombra además del sol. Guardar y exportar conservan la iluminación.
+
+Entra en **Recorrer**. Ajusta altura, arrastra para mirar y usa WASD/flechas. En el inspector abre **Recorrido del piso**, guarda puntos en entradas/puertas y cada cambio de dirección; ordénalos y pulsa **Añadir al vídeo**. En **Vídeo → Secuencia de vídeo…** previsualiza y exporta. Los puntos del borrador se conservan al cambiar de modo durante la sesión; añade el recorrido al vídeo y guarda el proyecto para conservarlos al cerrar. Si un tramo atraviesa un obstáculo, añade puntos que sigan el paso libre. La ruta no se calcula automáticamente.
+
+El instalador y el ejecutable portable están incluidos. El NSIS no está firmado ni probado en una máquina limpia. Consulta [STATUS.md](STATUS.md) y [INTEROPERABILITY_ES.md](INTEROPERABILITY_ES.md) para límites y formatos.
+
+## VR y navegador
+
+En **Vistas → Recorrer → VR**, el aviso indica qué condición falta: contexto seguro, API WebXR, permisos o sesión disponible. **Volver a comprobar** actualiza el estado después de conectar el dispositivo. HTTPS por sí solo no garantiza que el navegador pueda iniciar la sesión.
+
+En escritorio, **Abrir en navegador** genera una publicación real y la abre en el navegador predeterminado mediante un servidor local. También está disponible sobre la vista previa de una publicación. Puedes volver al editor y consultar vídeos sin cerrar esa escena externa. Mantén Atelier abierto; abrir otra publicación externa sustituye la anterior. La vista es una exportación del momento, no sincroniza cambios posteriores del editor.
+
+`http://127.0.0.1` y `http://localhost` se consideran contextos confiables en este mismo equipo. Para acceder desde otro dispositivo necesitas servir la publicación con una URL HTTPS accesible y certificado válido; cambiar localhost por la IP del PC no resuelve ese requisito. No se crea alojamiento en Internet ni un servidor LAN automáticamente. Referencia: [Immersive Web Working Group](https://immersiveweb.dev/).
+
+En este equipo, WebView2 devuelve contexto seguro y API presente, pero ninguna sesión VR disponible. Se ha probado el diagnóstico y la ruta al navegador; iniciar y utilizar una sesión con hardware físico sigue pendiente.
 
 ## Primer recorrido
 

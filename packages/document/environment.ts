@@ -1,0 +1,69 @@
+import { z } from "zod";
+const vec = z.tuple([
+  z.number().finite().min(-1000).max(1000),
+  z.number().finite().min(-1000).max(1000),
+  z.number().finite().min(-1000).max(1000),
+]);
+export const lightSchema = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().min(1).max(100),
+  roomId: z.string().nullable(),
+  kind: z.enum(["point", "spot"]),
+  position: vec,
+  target: vec,
+  kelvin: z.number().min(1800).max(10000),
+  lumens: z.number().min(0).max(20000),
+  range: z.number().min(0.5).max(100),
+  angle: z.number().min(5).max(85),
+  enabled: z.boolean(),
+  shadow: z.boolean(),
+});
+export const environmentSchema = z.object({
+  preset: z.enum(["studio", "day", "evening", "night"]),
+  sunIntensity: z.number().min(0).max(8),
+  sunAzimuth: z.number().min(-180).max(180),
+  sunElevation: z.number().min(0).max(90),
+  sunKelvin: z.number().min(1800).max(10000),
+  ambient: z.number().min(0).max(2),
+  reflections: z.number().min(0).max(2),
+});
+export type SceneLight = z.infer<typeof lightSchema>;
+export type Environment = z.infer<typeof environmentSchema>;
+export const environments: Record<Environment["preset"], Environment> = {
+  studio: {
+    preset: "studio",
+    sunIntensity: 2.2,
+    sunAzimuth: 39,
+    sunElevation: 54,
+    sunKelvin: 5500,
+    ambient: 1.15,
+    reflections: 0.3,
+  },
+  day: {
+    preset: "day",
+    sunIntensity: 3.2,
+    sunAzimuth: 120,
+    sunElevation: 48,
+    sunKelvin: 5800,
+    ambient: 0.35,
+    reflections: 0.3,
+  },
+  evening: {
+    preset: "evening",
+    sunIntensity: 1.4,
+    sunAzimuth: -100,
+    sunElevation: 12,
+    sunKelvin: 3000,
+    ambient: 0.2,
+    reflections: 0.18,
+  },
+  night: {
+    preset: "night",
+    sunIntensity: 0.05,
+    sunAzimuth: 35,
+    sunElevation: 55,
+    sunKelvin: 8500,
+    ambient: 0.04,
+    reflections: 0.07,
+  },
+};

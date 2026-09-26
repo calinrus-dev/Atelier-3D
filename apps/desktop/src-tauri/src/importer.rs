@@ -12,7 +12,7 @@ pub fn read_selected(path: &Path) -> Result<Value> {
     if path
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("glb"))
+        .is_some_and(|e| e.eq_ignore_ascii_case("glb") || e.eq_ignore_ascii_case("ifc"))
     {
         return Ok(json!({"name":name,"data":STANDARD.encode(bytes)}));
     }
@@ -21,7 +21,7 @@ pub fn read_selected(path: &Path) -> Result<Value> {
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("gltf"))
     {
-        return Err("Se requiere GLB o glTF 2.0".into());
+        return Err("Se requiere GLB, glTF 2.0 o IFC".into());
     }
     let document: Value = serde_json::from_slice(&bytes).map_err(err)?;
     if document["asset"]["version"] != "2.0" {

@@ -5,6 +5,7 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   publicDir: "../../public",
+  optimizeDeps: { include: ["pdf-lib", "@pdf-lib/fontkit", "web-ifc"] },
   server: {
     watch: {
       ignored: [

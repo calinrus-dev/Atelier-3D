@@ -22,6 +22,8 @@ export const commands = [
   ["library", "Mostrar biblioteca", "Interfaz", "B"],
   ["focus", "Concentración", "Interfaz", "Shift+F"],
   ["help", "Ayuda y atajos", "Interfaz", "F1"],
+  ["palette", "Buscar acciones", "Interfaz", "Ctrl+K"],
+  ["hierarchy", "Mostrar u ocultar el árbol", "Interfaz", "Ctrl+B"],
 ] as const;
 export type CommandId = (typeof commands)[number][0];
 export type Bindings = Record<CommandId, string>;

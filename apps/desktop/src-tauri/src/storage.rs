@@ -59,7 +59,11 @@ pub fn init(root: &Path) -> Result<()> {
     Ok(())
 }
 pub fn db(root: &Path) -> Result<Connection> {
-    Connection::open(root.join("catalog.sqlite")).map_err(err)
+    let connection = Connection::open(root.join("catalog.sqlite")).map_err(err)?;
+    connection
+        .busy_timeout(std::time::Duration::from_secs(5))
+        .map_err(err)?;
+    Ok(connection)
 }
 pub fn atomic(path: &Path, data: &[u8]) -> Result<()> {
     let tmp = path.with_extension(format!("{}.partial", uuid::Uuid::new_v4()));
@@ -184,6 +188,8 @@ pub fn validate(doc: &Value) -> Result<()> {
     Ok(())
 }
 pub fn save(root: &Path, doc: &Value) -> Result<()> {
+    static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = WRITES.lock().map_err(err)?;
     validate(doc)?;
     for (h, _) in doc["resources"].as_object().ok_or("Faltan recursos")? {
         if !asset_path(root, h)?.exists() {
@@ -196,6 +202,7 @@ pub fn save(root: &Path, doc: &Value) -> Result<()> {
         return Err("Documento demasiado grande".into());
     }
     atomic(&root.join("projects").join(format!("{id}.json")), &bytes)?;
+    crate::recovery::checkpoint(root, doc)?;
     db(root)?
         .execute(
             "INSERT OR REPLACE INTO projects VALUES (?1,?2,?3)",
@@ -269,7 +276,18 @@ pub fn remove_project(root: &Path, id: &str) -> Result<()> {
 }
 pub fn write_portable(root: &Path, doc: &Value, dest: &Path) -> Result<()> {
     validate(doc)?;
-    let temp = dest.with_extension("partial");
+    let resources = doc["resources"].as_object().ok_or("Faltan recursos")?;
+    let mut total = serde_json::to_vec(doc).map_err(err)?.len() as u64;
+    if resources.len() > 999 || total > 20 * 1024 * 1024 {
+        return Err("El paquete supera el límite de archivos o metadatos".into());
+    }
+    for h in resources.keys() {
+        total += fs::metadata(asset_path(root, h)?).map_err(err)?.len();
+    }
+    if total > 500 * 1024 * 1024 {
+        return Err("El paquete supera 500 MB".into());
+    }
+    let temp = dest.with_extension(format!("{}.partial", uuid::Uuid::new_v4()));
     let file = fs::File::create(&temp).map_err(err)?;
     let mut zip = zip::ZipWriter::new(file);
     let opt = zip::write::SimpleFileOptions::default()
@@ -422,6 +440,22 @@ mod tests {
         init(b.path()).unwrap();
         let reopened = read_portable(b.path(), &portable).unwrap();
         assert_eq!(doc, reopened);
+        assert_eq!(fs::read(asset_path(b.path(), &h).unwrap()).unwrap(), bytes);
+    }
+    #[test]
+    fn resource_pack_roundtrip_in_empty_storage() {
+        let a = tempfile::tempdir().unwrap();
+        init(a.path()).unwrap();
+        let bytes =
+            fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../public/demo/salon.glb"))
+                .unwrap();
+        let h = put_asset(a.path(), &bytes).unwrap();
+        let doc = json!({"format":"atelier-project","version":1,"id":"pack-095","name":"Recursos","nodes":[{"id":"model","parentId":null,"asset":h,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}],"resources":{h.clone():{"name":"model.glb","bytes":bytes.len()}},"resourcePack":{"version":1,"entries":[{"name":"Modelo","nodeIds":["model"],"category":"Muebles","tags":[],"thumbnail":"","revision":"1"}]}});
+        let path = a.path().join("modelos.atelierpack");
+        write_portable(a.path(), &doc, &path).unwrap();
+        let b = tempfile::tempdir().unwrap();
+        init(b.path()).unwrap();
+        assert_eq!(read_portable(b.path(), &path).unwrap(), doc);
         assert_eq!(fs::read(asset_path(b.path(), &h).unwrap()).unwrap(), bytes);
     }
     #[test]

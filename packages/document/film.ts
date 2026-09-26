@@ -32,7 +32,11 @@ export const shotSchema = z.object({
   camera: cameraSchema.optional(),
   path: z.array(cameraSchema).min(2).max(60).optional(),
 });
-export const filmSchema = z.object({ shots: z.array(shotSchema).max(60) });
+export const filmSchema = z.object({
+  shots: z.array(shotSchema).max(60),
+  soundtrack: z.boolean().optional(),
+  volume: z.number().min(0).max(1).optional(),
+});
 export type Shot = z.infer<typeof shotSchema>;
 export const filmDuration = (shots: readonly Shot[]) =>
   shots.filter((s) => s.enabled).reduce((n, s) => n + s.duration, 0);
@@ -95,7 +99,7 @@ export const filmRecipes: {
     presets: ["orbit-left", "walk", "pull-out"],
   },
   {
-    name: "Inmobiliaria",
+    name: "Espacios y distribución",
     description: "Cenital, vista a pie y plano general",
     presets: ["top", "walk", "orbit-right"],
   },

@@ -1,6 +1,6 @@
 [package]
 name = "atelier-3d"
-version = "0.6.0"
+version = "0.9.5"
 edition = "2021"
 default-run = "atelier-3d"
 
@@ -17,6 +17,7 @@ tauri-build = { version = "=2.6.3", features = [] }
 
 [dependencies]
 tauri = { version = "=2.11.6", features = [] }
+tauri-plugin-single-instance = "=2.4.5"
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = { version = "=1.0.151", features = ["float_roundtrip"] }
 rusqlite = { version = "=0.40.2", features = ["bundled"] }

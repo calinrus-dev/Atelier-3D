@@ -13,6 +13,7 @@ import {
   MeshBasicMaterial,
   DoubleSide,
   Euler,
+  Raycaster,
 } from "three";
 import { walkStart, walkStep, xrAxes } from "./walking";
 import type { BuiltScene } from "./Viewport";
@@ -33,14 +34,18 @@ export function Immersive({
   onReady,
   onActive,
   settings,
+  onInteract,
 }: {
   built: BuiltScene | null;
   roomId?: string;
   onReady: (api: XRAction | null) => void;
   onActive: (active: boolean) => void;
   settings: NavigationSettings;
+  onInteract?: (id: string) => void;
 }) {
   const { gl, camera, scene, invalidate } = useThree();
+  const triggerHeld = useRef(true),
+    interactRay = useRef(new Raycaster());
   const latest = useRef({ built, roomId });
   latest.current = { built, roomId };
   const movement = useRef<{
@@ -98,6 +103,7 @@ export function Immersive({
         m.aiming = false;
         m.destination = null;
         m.latched = true;
+        triggerHeld.current = true;
       }
       return;
     }
@@ -146,7 +152,8 @@ export function Immersive({
           );
       }
     }
-    let leftPresent = false;
+    let leftPresent = false,
+      rightPresent = false;
     for (const source of s.inputSources) {
       if (source.gamepad?.mapping !== "xr-standard") continue;
       const [x, z] = xrAxes(source);
@@ -220,6 +227,45 @@ export function Immersive({
         changed = true;
       }
       if (source.handedness === "right") {
+        rightPresent = true;
+        const pressed = source.gamepad.buttons[0]?.pressed === true,
+          reference = gl.xr.getReferenceSpace(),
+          pose = reference && frame?.getPose(source.targetRaySpace, reference);
+        if (pose && onInteract) {
+          const p = pose.transform.position,
+            q = pose.transform.orientation,
+            ray = interactRay.current;
+          ray.set(
+            new Vector3(p.x, p.y, p.z),
+            new Vector3(0, 0, -1).applyQuaternion(
+              new Quaternion(q.x, q.y, q.z, q.w),
+            ),
+          );
+          ray.far = 5;
+          const hit = ray.intersectObject(built.group, true).find((h) => {
+            let n: import("three").Object3D | null = h.object;
+            while (n) {
+              if (!n.visible) return false;
+              n = n.parent;
+            }
+            return true;
+          });
+          let object = hit?.object;
+          while (object && !object.userData.atelierBehavior?.enabled)
+            object = object.parent ?? undefined;
+          if (object && hit && pointer.current && !m.aiming) {
+            pointer.current.group.visible = true;
+            pointer.current.ring.visible = false;
+            pointer.current.line.material.color.set("#a5c9ff");
+            pointer.current.line.geometry.setFromPoints([
+              ray.ray.origin,
+              hit.point,
+            ]);
+          }
+          if (pressed && !triggerHeld.current && object)
+            onInteract(object.userData.atelierId);
+        }
+        triggerHeld.current = pressed;
         if (Math.abs(x) < 0.25) m.latched = false;
         if (
           (settings.xrTurn === "snap" && Math.abs(x) > 0.65 && !m.latched) ||
@@ -240,6 +286,7 @@ export function Immersive({
         }
       }
     }
+    if (!rightPresent) triggerHeld.current = true;
     if (!leftPresent) {
       m.aiming = false;
       m.destination = null;

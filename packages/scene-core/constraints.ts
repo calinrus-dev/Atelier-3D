@@ -106,7 +106,7 @@ export function createPlacementValidator(
     const inverse = o.matrixWorld.clone().invert(),
       parts: Part[] = [];
     o.traverse((child) => {
-      if (!(child instanceof Mesh)) return;
+      if (!(child instanceof Mesh) || child.userData.atelierRuntime) return;
       if (!child.geometry.boundingBox) child.geometry.computeBoundingBox();
       if (child.geometry.boundingBox)
         parts.push({
@@ -171,7 +171,14 @@ export function createPlacementValidator(
       ).bounds;
       const tolerance = 0.012;
       if (
-        !roomContainsRectangle(config,local.min.x,local.max.x,local.min.z,local.max.z,tolerance) ||
+        !roomContainsRectangle(
+          config,
+          local.min.x,
+          local.max.x,
+          local.min.z,
+          local.max.z,
+          tolerance,
+        ) ||
         local.min.y < -tolerance ||
         local.max.y > config.height + tolerance
       )

@@ -23,6 +23,9 @@ import { fitDistance } from "../scene-core/legacy/cameraMath";
 import { architectureCutaway } from "../scene-core/architecture";
 import { disposeSceneShadows } from "../scene-core/scene-lights";
 import { isolateScene } from "../scene-core";
+import { measurementGraphics, sectionPlanes } from "./precision";
+import { applyBehaviors } from "../scene-core/behaviors";
+import { mirrorRig } from "./mirrors";
 export function fitCamera(root: Object3D, aspect = 1.4): CameraState {
   root.updateMatrixWorld(true);
   const bounds = new Box3().setFromObject(root);
@@ -68,6 +71,9 @@ export class ImageRenderer {
   private disposeLighting: () => void;
   private backdrop: Texture | null;
   private cutaway: boolean;
+  time = 0;
+  private annotations: ReturnType<typeof measurementGraphics>;
+  private mirrors: ReturnType<typeof mirrorRig>;
   constructor(
     public root: Object3D,
     width: number,
@@ -99,10 +105,14 @@ export class ImageRenderer {
     this.scene = new Scene();
     this.backdrop = transparent
       ? null
-      : backdropTexture(contrastBackdrop(root, lighting.background));
+      : backdropTexture(contrastBackdrop(root, lighting.background), lighting);
     this.scene.background = this.backdrop;
     this.disposeLighting = studioLighting(this.scene, this.renderer, lighting);
     this.scene.add(root);
+    this.mirrors = mirrorRig(root);
+    this.renderer.clippingPlanes = sectionPlanes(lighting.section);
+    this.annotations = measurementGraphics(root.userData.measurements ?? []);
+    this.scene.add(this.annotations.group);
     this.camera = new PerspectiveCamera(38, width / height, 0.02, 1000);
   }
   async warm(camera: CameraState) {
@@ -174,6 +184,7 @@ export class ImageRenderer {
     architectureCutaway(this.root, this.camera.position, cutaway);
   }
   draw(c: CameraState, only?: Object3D | Object3D[], cutaway = this.cutaway) {
+    applyBehaviors(this.root, this.time);
     if (this.renderer.getContext().isContextLost())
       throw Error("El contexto gráfico del render no está disponible.");
     this.setCamera(c, cutaway);
@@ -202,6 +213,9 @@ export class ImageRenderer {
     return new Uint8Array(await blob.arrayBuffer());
   }
   dispose() {
+    this.mirrors.dispose();
+    this.scene.remove(this.annotations.group);
+    this.annotations.dispose();
     disposeSceneShadows(this.root);
     this.scene.remove(this.root);
     this.disposeLighting();

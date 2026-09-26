@@ -1,4 +1,24 @@
-# Estado real · 0.5.0 · 26/09/2026
+# Estado real · 0.9.5 · 26/09/2026
+
+## Entrega 0.9.5
+
+La aplicación Windows x64 y el generador privado están actualizados a 0.9.5. La instalación conserva el proyecto anterior, la activación y la autoridad emisora. La distribución pública contiene únicamente el instalador; documentación interna, informes, generador y licencias quedan fuera. Los avisos legales necesarios siguen accesibles dentro de la aplicación. Integración Authenticode preparada, **binarios sin firmar** al no disponer de certificado.
+
+**Flujo y fiabilidad.** El árbol tiene + general y + por estancia para añadir muebles del catálogo, recursos guardados o modelos importados. Permite renombrar, ocultar/bloquear y reubicar piezas entre estancias conservando su orientación y comprobando colocación. Barra de actividad compacta, Ctrl+B y paleta Ctrl+K con búsqueda, teclado y propagación de errores. Son 23 atajos reasignables; no se afirma cobertura del 100% de la aplicación. Historial limitado por pasos/memoria, escritura nativa serializada y recuperación de diez checkpoints por proyecto, restaurada como copia independiente. Se separan árbol, paneles de precisión/plano/presupuesto/recuperación y otras funciones; App conserva lógica pendiente de extraer.
+
+**Construcción.** Plano local con escala por dos puntos y trazado de rectángulos para crear estancias, opcionalmente combinadas. Se conserva la posición relativa y el conjunto se coloca junto a lo existente. No es reconocimiento automático de líneas; la imagen de referencia no se guarda dentro del proyecto. Cotas A-B persistentes, cortes XYZ visibles también en capturas/vídeo, snapping de rejilla/vértices/bordes. Avisos configurables de anchura en puertas/pasos; no calculan todos los espacios libres entre muebles ni certifican accesibilidad.
+
+**Render e interacción.** Bisagra, deslizamiento, giro e interruptor configurables por pieza; animación evaluada por tiempo común al visor y a los frames exportados. Un espejo planar con recorte, orientación y fallback XR, excluido de la geometría exportada y las colisiones. Ambiente por hora y gradiente; audio opcional, pasos según acabado y balanceo suave opcional solo en pantalla. MP4 incorpora ambiente original sintetizado con volumen y fundidos. No hay iluminación global, SSR, refracción/volumetría física, eco calculado por sala ni pantallas multimedia.
+
+**Recursos y salidas.** Importación IFC limitada a geometría, unidades e identidad básica mediante worker/WASM offline; GLB conserva metadatos de SKU, fabricante, URL y precio explícito. Precio no asignado se distingue de cero. Presupuesto PDF A4 multipágina con superficies, piezas, importes, impuestos y captura, registrado en la galería. Galería reproduce el vídeo real y muestra PDF. Paquetes .atelierpack transportan recursos locales validados. QR PNG para una URL HTTPS introducida por el usuario, sin alojamiento ni promesa de AR. Catálogo existente de 56 piezas y plantillas conservado con créditos internos.
+
+**Licencias.** El generador guarda automáticamente cada emisión en Llaves, junto a su EXE, antes de confirmar éxito. Búsqueda, filtros, descarga, preparación de renovación y archivado disponibles. Migra emisiones anteriores conservando la clave DPAPI; un archivo ya archivado no se reimporta. Archivar no revoca una copia ya entregada. Duración exacta de 30 días desde emisión, un código de instalación de Windows por licencia. La segunda licencia debe emitirse con el código real del otro ordenador; el generador permanece separado del ZIP público.
+
+**Probado.** Typecheck/lint, 76 pruebas TypeScript; 17 pruebas Rust de aplicación y dos del binario emisor, con dos pruebas históricas de portable excluidas. Clippy sin advertencias. Dos E2E web. En la instalación real: PDF, MP4 H.264/AAC de 48 frames/2 s/1280×720/24 FPS, reproducción en galería, recuperación como copia, QR, IFC mediante bundle de producción y validación de licencias. Render temporal determinista y ausencia de geometría de espejo en GLB comprobados. Detalles y límites en [QA_REPORT.md](QA_REPORT.md).
+
+**Pendiente.** El masterplan no está completo. Falta ensayo físico XR, edición espacial completa, varios niveles/escaleras/techos inclinados/muros libres, aviso de paso libre entre muebles, ocho idiomas, drop universal, práctica guiada, expansión amplia de decoración, importación nativa FBX/SKP/.unity, AR móvil integrado y recuperación de SQLite corrupto. Tampoco se ha ensayado instalación limpia ni hardware distinto. FFmpeg es externo: en otro equipo debe estar instalado o seleccionarse en la app para exportar MP4; PNG no lo requiere. Plan razonado: [RELEASE_0_9_5_PLAN_ES.md](RELEASE_0_9_5_PLAN_ES.md).
+
+Los apartados siguientes conservan el historial. Un pendiente antiguo solo queda superado cuando esta entrega lo indica explícitamente.
 
 ## Entrega 0.6 · Controles y activación local
 

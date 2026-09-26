@@ -247,7 +247,7 @@ export function HomeScreen({
         )}
       </main>
       <footer>
-        Atelier 3D · 0.3.1{" "}
+        Atelier 3D · 0.9.5{" "}
         <span>{native ? "Proyectos locales" : "Vista de desarrollo web"}</span>
       </footer>
     </div>

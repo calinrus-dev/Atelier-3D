@@ -1,6 +1,7 @@
 import { Box3, Vector3, type Intersection, type Object3D } from "three";
 import { insideRoom } from "../document/spatial";
 import type { Project } from "../document";
+import { sectionContains } from "./precision";
 import {
   architectureIds,
   containingRoom,
@@ -8,13 +9,15 @@ import {
 } from "../document/organization";
 /** Three.js raycasts invisible meshes too. Skip hidden ancestors and exterior shells. */
 export function pickSceneNode(
-  hits: Pick<Intersection, "object">[],
+  hits: (Pick<Intersection, "object"> & Partial<Pick<Intersection, "point">>)[],
   camera: Vector3,
   doc: Project,
   map: Map<string, Object3D>,
 ) {
   const architecture = architectureIds(doc.nodes);
   for (const hit of hits) {
+    if (hit.point && !sectionContains(hit.point, doc.lighting?.section))
+      continue;
     let o: Object3D | null = hit.object,
       visible = true,
       id: string | undefined;

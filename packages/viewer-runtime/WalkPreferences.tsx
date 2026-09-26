@@ -8,6 +8,14 @@ export function WalkPreferences({
 }) {
   return (
     <div className="settings-fields">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.organicWalk}
+          onChange={(e) => onChange({ organicWalk: e.target.checked })}
+        />
+        Balanceo suave al caminar en pantalla
+      </label>
       <label>
         Velocidad al caminar
         <select

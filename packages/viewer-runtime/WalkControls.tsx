@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Box3, Euler, PerspectiveCamera, Vector3 } from "three";
+import {
+  Box3,
+  Euler,
+  PerspectiveCamera,
+  Vector3,
+  Raycaster,
+  Mesh,
+} from "three";
 import { walkStep, walkStart } from "./walking";
 import { playSound } from "../ui/sound";
 import type { BuiltScene } from "./Viewport";
@@ -15,6 +22,7 @@ export function WalkControls({
   sensitivity,
   speed = 1.3,
   disabled,
+  organic = false,
 }: {
   built: BuiltScene | null;
   height: number;
@@ -24,12 +32,15 @@ export function WalkControls({
   sensitivity: number;
   speed?: number;
   disabled?: boolean;
+  organic?: boolean;
 }) {
   const { camera, gl, invalidate } = useThree();
   const keys = useRef(new Set<string>()),
     look = useRef(new Euler(0, 0, 0, "YXZ"));
   const initialized = useRef(false),
     baseY = useRef(0);
+  const walked = useRef(0),
+    footRay = useRef(new Raycaster());
   const initializedRoom = useRef<string | undefined>(undefined);
   const last = useRef(0),
     stride = useRef(0);
@@ -231,6 +242,7 @@ export function WalkControls({
   }, [camera, gl, invalidate, gesture, sensitivity, disabled, publish]);
   useFrame((_, delta) => {
     if (!initialized.current || disabled) return;
+    camera.position.y = baseY.current + height;
     const k = keys.current,
       z =
         (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0) -
@@ -258,15 +270,31 @@ export function WalkControls({
           baseY.current,
           height,
         );
-        stride.current += camera.position.distanceTo(next);
+        const advanced = camera.position.distanceTo(next);
+        stride.current += advanced;
+        walked.current += advanced;
         camera.position.copy(next);
         if (stride.current > 0.65) {
           stride.current = 0;
-          playSound("step");
+          const ray = footRay.current;
+          ray.set(camera.position, new Vector3(0, -1, 0));
+          ray.far = height + 0.2;
+          const hit = ray
+            .intersectObject(built.group, true)
+            .find((h) => h.object.visible && h.object instanceof Mesh);
+          const material =
+            hit?.object instanceof Mesh
+              ? Array.isArray(hit.object.material)
+                ? hit.object.material[0]
+                : hit.object.material
+              : undefined;
+          playSound("step", material?.userData.atelierSurface);
         }
       }
       invalidate();
     } else velocity.current.set(0, 0, 0);
+    if (organic && (x || z))
+      camera.position.y += Math.sin((walked.current * Math.PI) / 0.325) * 0.012;
     if (
       onCamera &&
       camera instanceof PerspectiveCamera &&

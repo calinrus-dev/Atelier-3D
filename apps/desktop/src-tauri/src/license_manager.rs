@@ -7,6 +7,77 @@ use license_protocol::{Claims, Envelope, Result, DOMAIN, DURATION};
 use serde::Deserialize;
 use std::os::windows::process::CommandExt;
 use std::{fs, path::PathBuf, process::Command};
+fn issued_root() -> Result<PathBuf> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let dir = exe
+        .parent()
+        .ok_or("No se encuentra la carpeta del gestor")?
+        .join("Llaves");
+    fs::create_dir_all(&dir)
+        .map_err(|e| format!("No se puede escribir en la carpeta Llaves: {e}"))?;
+    Ok(dir)
+}
+fn issued_file(id: &str) -> Result<PathBuf> {
+    uuid::Uuid::parse_str(id).map_err(|_| "Identificador de licencia inválido")?;
+    Ok(issued_root()?.join(format!("{id}.atelier-license")))
+}
+fn read_issued(path: &std::path::Path) -> Result<Claims> {
+    if fs::metadata(path).map_err(|e| e.to_string())?.len() > 16384 {
+        return Err("Licencia demasiado grande".into());
+    }
+    let text = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let envelope: Envelope = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let claims: Claims = serde_json::from_slice(
+        &STANDARD
+            .decode(&envelope.payload)
+            .map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    license_protocol::verify(
+        &text,
+        &license_protocol::public_key()?,
+        &claims.device,
+        claims.issued_at,
+    )
+}
+fn list_issued() -> Result<serde_json::Value> {
+    let dir = issued_root()?;
+    let mut licenses = Vec::new();
+    let mut unreadable = 0;
+    for entry in fs::read_dir(&dir).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_none_or(|v| v != "atelier-license") {
+            continue;
+        }
+        match read_issued(&path) {
+            Ok(c) if path.file_stem().and_then(|s| s.to_str()) == Some(&c.id) => licenses.push(c),
+            _ => unreadable += 1,
+        }
+    }
+    licenses.sort_by_key(|c| std::cmp::Reverse(c.issued_at));
+    Ok(
+        serde_json::json!({"licenses":licenses,"folder":dir,"unreadable":unreadable,"now":license_protocol::now()?}),
+    )
+}
+fn migrate_issued() -> Result<()> {
+    let previous = root()?.join("issued");
+    if !previous.is_dir() {
+        return Ok(());
+    }
+    for entry in fs::read_dir(previous).map_err(|e| e.to_string())? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if let Ok(c) = read_issued(&path) {
+            let target = issued_file(&c.id)?;
+            let archived = issued_root()?
+                .join("Archivadas")
+                .join(format!("{}.atelier-license", c.id));
+            if !target.exists() && !archived.exists() {
+                fs::copy(path, target).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
+}
 fn root() -> Result<PathBuf> {
     Ok(
         PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA no disponible")?)
@@ -57,10 +128,19 @@ fn issue(k: &SigningKey, input: Issue) -> Result<(Claims, String)> {
     };
     let text = serde_json::to_string_pretty(&envelope).map_err(|e| e.to_string())?;
     license_protocol::verify(&text, &k.verifying_key().to_bytes(), &claims.device, time)?;
-    let dir = root()?.join("issued");
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    fs::write(dir.join(format!("{}.atelier-license", claims.id)), &text)
+    let target = issued_file(&claims.id)?;
+    let temporary = target.with_extension("partial");
+    use std::io::Write;
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)
         .map_err(|e| e.to_string())?;
+    file.write_all(text.as_bytes())
+        .and_then(|_| file.sync_all())
+        .map_err(|e| e.to_string())?;
+    drop(file);
+    fs::rename(&temporary, &target).map_err(|e| e.to_string())?;
     Ok((claims, text))
 }
 fn init() -> Result<()> {
@@ -103,6 +183,7 @@ fn run() -> Result<()> {
         return init();
     }
     let key = load_key()?;
+    migrate_issued()?;
     if std::env::args().any(|s| s == "--issue-self") {
         let (_, text) = issue(
             &key,
@@ -149,8 +230,41 @@ fn run() -> Result<()> {
                 .replace("__DEVICE__", &license_platform::device_code()?)
                 .replace("__NONCE__", &token);
             tiny_http::Response::from_string(html).with_header(tiny_http::Header::from_bytes("Content-Type","text/html; charset=utf-8").unwrap()).with_header(tiny_http::Header::from_bytes("Content-Security-Policy",format!("default-src 'none'; script-src 'nonce-{token}'; style-src 'nonce-{token}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'")).unwrap())
+        } else if request.method() == &tiny_http::Method::Get && route == "list" {
+            let (data, status) = match list_issued() {
+                Ok(v) => (v, 200),
+                Err(e) => (serde_json::json!({"error":e}), 500),
+            };
+            tiny_http::Response::from_string(data.to_string())
+                .with_status_code(status)
+                .with_header(
+                    tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap(),
+                )
+        } else if request.method() == &tiny_http::Method::Get && route.starts_with("file/") {
+            let id = route.trim_start_matches("file/");
+            let result = issued_file(id).and_then(|p| {
+                read_issued(&p)?;
+                fs::read_to_string(p).map_err(|e| e.to_string())
+            });
+            match result {
+                Ok(text) => tiny_http::Response::from_string(text)
+                    .with_header(
+                        tiny_http::Header::from_bytes("Content-Type", "application/json").unwrap(),
+                    )
+                    .with_header(
+                        tiny_http::Header::from_bytes(
+                            "Content-Disposition",
+                            format!("attachment; filename=\"{id}.atelier-license\""),
+                        )
+                        .unwrap(),
+                    ),
+                Err(_) => {
+                    let _ = request.respond(tiny_http::Response::empty(404));
+                    continue;
+                }
+            }
         } else if request.method() == &tiny_http::Method::Post
-            && ["issue", "close"].contains(&route.as_str())
+            && ["issue", "close", "folder", "archive"].contains(&route.as_str())
         {
             let allowed = request
                 .headers()
@@ -167,7 +281,45 @@ fn run() -> Result<()> {
                 let _ = request.respond(tiny_http::Response::from_string("{}"));
                 break;
             }
+            if route == "folder" {
+                let result = Command::new("explorer.exe")
+                    .arg(issued_root()?)
+                    .spawn()
+                    .map_err(|e| e.to_string());
+                let value = match result {
+                    Ok(_) => serde_json::json!({"ok":true}),
+                    Err(e) => serde_json::json!({"error":e}),
+                };
+                let _ = request.respond(tiny_http::Response::from_string(value.to_string()));
+                continue;
+            }
             let mut body = String::new();
+            if route == "archive" {
+                let result = request
+                    .as_reader()
+                    .read_to_string(&mut body)
+                    .map_err(|e| e.to_string())
+                    .and_then(|_| {
+                        let value: serde_json::Value =
+                            serde_json::from_str(&body).map_err(|e| e.to_string())?;
+                        let id = value["id"].as_str().ok_or("Falta el identificador")?;
+                        let from = issued_file(id)?;
+                        read_issued(&from)?;
+                        let dir = issued_root()?.join("Archivadas");
+                        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                        let to = dir.join(from.file_name().ok_or("Nombre inválido")?);
+                        if to.exists() {
+                            return Err("La licencia ya está archivada".into());
+                        }
+                        fs::rename(from, to).map_err(|e| e.to_string())
+                    });
+                let value = match result {
+                    Ok(()) => serde_json::json!({"ok":true}),
+                    Err(e) => serde_json::json!({"error":e}),
+                };
+                let _ = request.respond(tiny_http::Response::from_string(value.to_string()));
+                continue;
+            }
             let result = request
                 .as_reader()
                 .read_to_string(&mut body)

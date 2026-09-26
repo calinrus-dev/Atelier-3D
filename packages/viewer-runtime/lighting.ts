@@ -40,19 +40,36 @@ export function contrastBackdrop(root: Object3D, background: string) {
   });
   return count && lightness / count < 0.16 ? "#aab2ac" : "#626f69";
 }
-export function backdropTexture(color: string) {
+export function backdropTexture(color: string, settings?: Project["lighting"]) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const context = canvas.getContext("2d")!;
   const base = new Color(color);
-  const gradient = context.createRadialGradient(128, 104, 8, 128, 104, 195);
+  const sky = settings?.environment?.sky,
+    night = settings?.environment?.preset === "night",
+    warm = (settings?.environment?.sunKelvin ?? 5800) < 4200;
+  const gradient = sky
+    ? context.createLinearGradient(0, 0, 0, 256)
+    : context.createRadialGradient(128, 104, 8, 128, 104, 195);
   gradient.addColorStop(
     0,
-    "#" + base.clone().lerp(new Color("#ffffff"), 0.05).getHexString(),
+    sky
+      ? night
+        ? "#101c36"
+        : warm
+          ? "#4e6080"
+          : "#3c7598"
+      : "#" + base.clone().lerp(new Color("#ffffff"), 0.05).getHexString(),
   );
   gradient.addColorStop(
     1,
-    "#" + base.clone().multiplyScalar(0.8).getHexString(),
+    sky
+      ? night
+        ? "#465466"
+        : warm
+          ? "#c2a185"
+          : "#b0c1c0"
+      : "#" + base.clone().multiplyScalar(0.8).getHexString(),
   );
   context.fillStyle = gradient;
   context.fillRect(0, 0, 256, 256);

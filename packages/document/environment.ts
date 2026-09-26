@@ -26,6 +26,8 @@ export const environmentSchema = z.object({
   sunKelvin: z.number().min(1800).max(10000),
   ambient: z.number().min(0).max(2),
   reflections: z.number().min(0).max(2),
+  hour: z.number().min(0).max(24).optional(),
+  sky: z.boolean().optional(),
 });
 export type SceneLight = z.infer<typeof lightSchema>;
 export type Environment = z.infer<typeof environmentSchema>;
@@ -67,3 +69,20 @@ export const environments: Record<Environment["preset"], Environment> = {
     reflections: 0.07,
   },
 };
+/** Artistic daylight cycle. No location/date or solar-position certification. */
+export function environmentAtHour(hour: number): Environment {
+  const h = Math.max(0, Math.min(24, hour)),
+    day = Math.max(0, Math.sin(((h - 6) * Math.PI) / 12)),
+    warm = 1 - Math.min(1, day * 3);
+  return {
+    preset: day > 0 ? "day" : "night",
+    hour: h,
+    sky: true,
+    sunIntensity: day > 0 ? 0.3 + day * 3 : 0.04,
+    sunAzimuth: (h / 24) * 360 - 180,
+    sunElevation: day * 65,
+    sunKelvin: day > 0 ? 5800 - warm * 2800 : 8500,
+    ambient: 0.04 + day * 0.32,
+    reflections: 0.07 + day * 0.23,
+  };
+}

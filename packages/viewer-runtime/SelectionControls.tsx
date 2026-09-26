@@ -20,6 +20,7 @@ import type { Project } from "../document";
 import type { BuiltScene } from "./Viewport";
 import type { GestureSession, NavigationSettings } from "./interaction";
 import { pickSceneNode } from "./picking";
+import { nearestSceneFeature } from "../scene-core/snapping";
 
 export function SelectionControls(props: {
   built: BuiltScene;
@@ -355,12 +356,26 @@ export function SelectionControls(props: {
             Math.round(delta.getComponent(axis) / p.settings.snapStep) *
               p.settings.snapStep,
           );
+      const magnetic =
+        p.snap && !e.shiftKey
+          ? nearestSceneFeature(
+              built.group,
+              point,
+              new Set(objects),
+              Math.min(0.08, p.settings.snapStep),
+            )
+          : null;
+      if (magnetic) delta.add(magnetic.point.clone().sub(point));
       actions.current.preview(
         new Matrix4()
           .makeTranslation(...delta.toArray())
           .multiply(initialPivot.current),
       );
       e.preventDefault();
+      if (magnetic && !blocked.current)
+        latest.current.onHint?.(
+          `Imán · ${magnetic.kind} · Mayús desactiva el ajuste`,
+        );
       e.stopImmediatePropagation();
     };
     const up = (e: PointerEvent) => {

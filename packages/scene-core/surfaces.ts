@@ -260,6 +260,7 @@ export function applySurface(
   owned?: Texture[],
 ) {
   if (!kind || kind === "original") return;
+  material.userData.atelierSurface = kind;
   material.map = texture(kind);
   material.normalMap = normals.get(kind)!;
   if (edit?.tileSize !== undefined || edit?.rotation !== undefined) {

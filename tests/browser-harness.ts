@@ -38,6 +38,7 @@ import {
 import { apartmentFixture } from "./apartment-fixture";
 import { validateProject } from "../packages/document";
 import { inspectGLB } from "../packages/scene-core";
+export { Box3, Vector3 } from "three";
 import { walkStep } from "../packages/viewer-runtime/walking";
 async function setup() {
   const buffer = await (await fetch("/demo/salon.glb")).arrayBuffer();

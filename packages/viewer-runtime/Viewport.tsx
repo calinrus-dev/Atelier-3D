@@ -1,4 +1,9 @@
 import { WalkPreferences } from "./WalkPreferences";
+import {
+  measurementGraphics,
+  sectionContains,
+  sectionPlanes,
+} from "./precision";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   Canvas,
@@ -7,7 +12,12 @@ import {
   type ThreeEvent,
 } from "@react-three/fiber";
 import { Grid } from "@react-three/drei";
-import { ACESFilmicToneMapping, BoxHelper, Vector3 } from "three";
+import {
+  ACESFilmicToneMapping,
+  BoxHelper,
+  Vector3,
+  type Object3D,
+} from "three";
 import {
   defaultLighting,
   descendants,
@@ -31,6 +41,9 @@ import { WalkControls } from "./WalkControls";
 import { Immersive, type XRAction } from "./Immersive";
 import { Placement, WallDrawing, type PlacementRequest } from "./Placement";
 import { SelectionControls } from "./SelectionControls";
+import { surfaceSnap } from "../scene-core/snapping";
+import { applyBehaviors } from "../scene-core/behaviors";
+import { mirrorRig } from "./mirrors";
 import { GraphicsBoundary } from "./GraphicsBoundary";
 import { CameraControls } from "./CameraControls";
 import {
@@ -48,6 +61,11 @@ import { matches, useShortcuts, shortcutLabel } from "./shortcuts";
 export type BuiltScene = Awaited<ReturnType<typeof buildScene>>;
 export type ViewMode = "scene" | "product" | "plan" | "walk";
 export interface ViewportProps {
+  measureMode?: boolean;
+  onMeasure?: (
+    a: [number, number, number],
+    b: [number, number, number],
+  ) => void;
   document: Project;
   cache: AssetCache;
   selected?: string | null;
@@ -94,6 +112,9 @@ export interface ViewportProps {
   onOpenXRBrowser?: () => void;
 }
 function Contents(props: ViewportProps) {
+  const [measureStart, setMeasureStart] = useState<Vector3 | null>(null);
+  const behaviorTime = useRef(0),
+    behaviorOverrides = useRef(new Map<string, boolean>());
   const { document: doc, cache, onSelect, onReady } = props;
   const [built, setBuilt] = useState<BuiltScene | null>(null);
   const [error, setError] = useState("");
@@ -136,8 +157,29 @@ function Contents(props: ViewportProps) {
     props.selected,
     props.isolated,
   ]);
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!built) return;
+    behaviorTime.current += Math.min(dt, 0.1);
+    if (
+      doc.nodes.some((n) => n.behavior) &&
+      props.gesture?.owner !== "transform"
+    ) {
+      applyBehaviors(
+        built.group,
+        behaviorTime.current,
+        behaviorOverrides.current,
+      );
+      if (
+        doc.nodes.some(
+          (n) =>
+            n.behavior?.enabled &&
+            (n.behavior.loop ||
+              (n.behavior.kind === "spin" &&
+                (behaviorOverrides.current.get(n.id) ?? n.behavior.active))),
+        )
+      )
+        invalidate();
+    }
     for (const n of doc.nodes.filter(
       (n) =>
         n.surfaceRole &&
@@ -185,8 +227,30 @@ function Contents(props: ViewportProps) {
   }, [scene, gl, invalidate, doc.lighting?.environment]);
   useEffect(() => {
     gl.toneMappingExposure = sceneExposure(doc.lighting);
+    gl.clippingPlanes = sectionPlanes(doc.lighting?.section);
     invalidate();
   }, [doc.lighting, gl, invalidate]);
+  useEffect(() => {
+    const annotations = measurementGraphics(doc.measurements ?? []);
+    scene.add(annotations.group);
+    invalidate();
+    return () => {
+      scene.remove(annotations.group);
+      annotations.dispose();
+    };
+  }, [doc.measurements, scene, invalidate]);
+  useEffect(() => {
+    setMeasureStart(null);
+  }, [props.measureMode]);
+  const behaviorKey = JSON.stringify(doc.nodes.map((n) => [n.id, n.behavior]));
+  const mirrorKey = JSON.stringify(
+    doc.nodes.map((n) => [n.id, n.mirror, n.matrix]),
+  );
+  useEffect(() => {
+    behaviorOverrides.current.clear();
+    behaviorTime.current = 0;
+    invalidate();
+  }, [doc.id, behaviorKey, invalidate]);
   useEffect(() => {
     if (!built) return;
     const texture = backdropTexture(
@@ -194,6 +258,7 @@ function Contents(props: ViewportProps) {
         built.group,
         (doc.lighting ?? defaultLighting).background,
       ),
+      doc.lighting,
     );
     scene.background = texture;
     invalidate();
@@ -237,6 +302,13 @@ function Contents(props: ViewportProps) {
       invalidate();
     }
   }, [built, doc, invalidate]);
+  useEffect(() => {
+    if (!built) return;
+    const rig = mirrorRig(built.group);
+    rig.setXR(props.xrActive ?? false);
+    invalidate();
+    return () => rig.dispose();
+  }, [built, mirrorKey, props.xrActive, invalidate]);
   useEffect(() => {
     const lost = (e: Event) => {
       e.preventDefault();
@@ -287,6 +359,19 @@ function Contents(props: ViewportProps) {
       const id = built
         ? pickSceneNode(e.intersections, camera.position, doc, built.map)
         : null;
+      if (id && props.viewMode === "walk") {
+        let node = doc.nodes.find((n) => n.id === id);
+        while (node && !node.behavior?.enabled)
+          node = doc.nodes.find((n) => n.id === node!.parentId);
+        if (node?.behavior) {
+          behaviorOverrides.current.set(
+            node.id,
+            !(behaviorOverrides.current.get(node.id) ?? node.behavior.active),
+          );
+          invalidate();
+          return;
+        }
+      }
       if (id) onSelect?.(id, e.ctrlKey || e.metaKey || e.shiftKey);
     },
     [
@@ -306,7 +391,39 @@ function Contents(props: ViewportProps) {
       {built && (
         <primitive
           object={built.group}
-          onClick={select}
+          onClick={(e: ThreeEvent<MouseEvent>) => {
+            if (!props.measureMode) {
+              select(e);
+              return;
+            }
+            e.stopPropagation();
+            if (e.button !== 0 || !props.gesture?.canClick()) return;
+            const hit = e.intersections.find((h) => {
+              let o: Object3D | null = h.object;
+              while (o) {
+                if (!o.visible) return false;
+                o = o.parent;
+              }
+              return sectionContains(h.point, doc.lighting?.section);
+            });
+            if (!hit) return;
+            const snapped = props.snap
+              ? surfaceSnap(hit.object, hit.point)
+              : null;
+            const point = snapped?.point ?? hit.point;
+            if (!measureStart) {
+              setMeasureStart(point.clone());
+              props.onHint?.(
+                "Primer punto marcado. Selecciona el segundo punto.",
+              );
+            } else if (measureStart.distanceTo(point) > 0.001) {
+              props.onMeasure?.(measureStart.toArray(), point.toArray());
+              setMeasureStart(null);
+              props.onHint?.(
+                "Cota guardada. Marca otra pareja de puntos o pulsa Esc.",
+              );
+            }
+          }}
           onPointerMove={(e: ThreeEvent<PointerEvent>) => {
             if (e.buttons || props.placement || props.wallDrawing) return;
             setHoverId(
@@ -374,7 +491,7 @@ function Contents(props: ViewportProps) {
             navigationMode={props.navigationMode ?? "select"}
             settings={props.navigationSettings ?? defaultNavigation}
             onHint={props.onHint}
-            disabled={props.inputDisabled}
+            disabled={props.inputDisabled || props.measureMode}
             snap={props.snap}
             proportions={props.proportions}
             onCommit={props.onTransforms}
@@ -387,6 +504,7 @@ function Contents(props: ViewportProps) {
         <WalkControls
           built={built}
           height={props.eyeHeight ?? 1.65}
+          organic={props.navigationSettings?.organicWalk ?? false}
           roomId={props.roomId}
           onCamera={props.onCamera}
           gesture={props.gesture!}
@@ -415,6 +533,16 @@ function Contents(props: ViewportProps) {
           settings={props.navigationSettings ?? defaultNavigation}
           onReady={props.onXRReady}
           onActive={props.onXRActive}
+          onInteract={(id) => {
+            const node = doc.nodes.find((n) => n.id === id);
+            if (node?.behavior) {
+              behaviorOverrides.current.set(
+                id,
+                !(behaviorOverrides.current.get(id) ?? node.behavior.active),
+              );
+              invalidate();
+            } else onSelect?.(id);
+          }}
         />
       )}
     </>

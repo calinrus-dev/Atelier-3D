@@ -78,6 +78,7 @@ export function visibleSolid(o: Object3D) {
   while (current) {
     if (
       !current.visible ||
+      current.userData.atelierRuntime ||
       ["floor", "ceiling"].includes(current.userData.surfaceRole)
     )
       return false;

@@ -1,4 +1,21 @@
 import { ShortcutHelp } from "./ShortcutHelp";
+import { RecoveryPanel } from "./RecoveryPanel";
+import { PrecisionPanel } from "./PrecisionPanel";
+import { PublishedLinkPanel } from "./PublishedLinkPanel";
+import { BudgetPanel } from "./BudgetPanel";
+import { ModelMetadataPanel } from "./ModelMetadataPanel";
+import { PlanImportPanel } from "./PlanImportPanel";
+import { BehaviorPanel } from "./BehaviorPanel";
+import { AudioPreferences } from "./AudioPreferences";
+import { ResourcePacks } from "./ResourcePacks";
+import { LegalNotices } from "./LegalNotices";
+import { ReflectionPanel } from "./ReflectionPanel";
+import { SceneTree } from "./SceneTree";
+import {
+  ActionPalette,
+  useCommandAPI,
+  type EditorAction,
+} from "./ActionPalette";
 import { LicensePanel } from "./LicenseGate";
 import {
   matches,
@@ -98,6 +115,7 @@ import {
   type Surface,
 } from "../../../packages/scene-core/surfaces";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { listen } from "@tauri-apps/api/event";
 import {
   selectionRoots,
   transformLocked,
@@ -122,7 +140,7 @@ import {
   type RoomTemplate,
 } from "./templates";
 import type { Support } from "../../../packages/viewer-runtime/Placement";
-import { Mark, NodeIcon } from "../../../packages/ui/Icons";
+import { Mark } from "../../../packages/ui/Icons";
 import { playSound } from "../../../packages/ui/sound";
 import {
   createPlacementValidator,
@@ -196,6 +214,21 @@ export function App() {
   } | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [drawWall, setDrawWall] = useState(false);
+  const [measuring, setMeasuring] = useState(false);
+  const [hierarchyOpen, setHierarchyOpen] = useState(
+    () => localStorage.getItem("atelier-tree-open") !== "false",
+  );
+  useEffect(() => {
+    if (!measuring) return;
+    const stop = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setMeasuring(false);
+      }
+    };
+    window.addEventListener("keydown", stop, true);
+    return () => window.removeEventListener("keydown", stop, true);
+  }, [measuring]);
   const [sounds, setSounds] = useState(
     localStorage.getItem("atelier-sounds") === "true",
   );
@@ -301,6 +334,13 @@ export function App() {
     | "outputs"
     | "catalog-manager"
     | "settings"
+    | "recovery"
+    | "precision"
+    | "budget"
+    | "plan-import"
+    | "palette"
+    | "resource-packs"
+    | "published-link"
   >(null);
   const [importMode, setImportMode] = useState("scene");
   const [staged, setStaged] = useState<{
@@ -958,6 +998,7 @@ export function App() {
       );
   }, []);
   const openDoc = (d: Project) => {
+    setMeasuring(false);
     state.open(d);
     setPage("editor");
     setCamera(d.camera);
@@ -975,6 +1016,13 @@ export function App() {
     openDoc(newProject());
   };
   const stage = async (name: string, buffer: ArrayBuffer) => {
+    const isIFC = /\.ifc$/i.test(name);
+    if (isIFC) {
+      const { convertIFC } = await import("../../../packages/scene-core/ifc");
+      buffer = await convertIFC(buffer, name, (n) =>
+        setBusy(`Importando IFC · ${n}%`),
+      );
+    }
     if (buffer.byteLength > 200 * 1024 * 1024)
       throw Error("Límite: 200 MB por archivo");
     const loaded = await loadGLB(buffer);
@@ -986,13 +1034,61 @@ export function App() {
         hash,
         nodes,
         bytes: buffer.byteLength,
-        warnings: loaded.warnings,
+        warnings: [
+          ...loaded.warnings,
+          ...(isIFC
+            ? [
+                "IFC importado como geometría en metros con identificadores de origen. Las relaciones BIM y los parámetros constructivos no son editables como IFC.",
+              ]
+            : []),
+        ],
       });
       setDialog("import");
     } finally {
       disposeSource(loaded.root);
     }
   };
+  type ModelImport = {
+    name: string;
+    data?: string;
+    json?: JSONDocument["json"];
+    resources?: Record<string, string>;
+  };
+  const stageImport = async (item: ModelImport) => {
+    const bytes = item.data
+      ? unbase64(item.data)
+      : await packGLTF(
+          item.json!,
+          Object.fromEntries(
+            Object.entries(item.resources ?? {}).map(([key, data]) => [
+              key,
+              new Uint8Array(unbase64(data)),
+            ]),
+          ),
+        );
+    await stage(item.name, bytes);
+  };
+  const dropImport = useRef<() => void>(() => {});
+  dropImport.current = () => {
+    if (busy || videoActive || dialog) {
+      setNotice("Termina la acción actual y vuelve a soltar el archivo.");
+      return;
+    }
+    void run("Leyendo archivo…", async () => {
+      const item = await invoke<ModelImport>("consume_drop");
+      await stageImport(item);
+    });
+  };
+  useEffect(() => {
+    if (!native) return;
+    const listeners = [
+      listen("atelier-file-drop", () => dropImport.current()),
+      listen<string>("atelier-drop-error", (e) => setError(e.payload)),
+    ];
+    return () => {
+      listeners.forEach((p) => void p.then((off) => off()));
+    };
+  }, []);
   const choose = async () => {
     if (native) {
       const item = await invoke<{
@@ -1537,7 +1633,16 @@ export function App() {
         await renderer.warm(frozen.camera);
       }
       const id = await invoke<string>("video_start", {
-        spec: { width, height, fps, frames, mp4, quality: videoQuality },
+        spec: {
+          width,
+          height,
+          fps,
+          frames,
+          mp4,
+          quality: videoQuality,
+          soundtrack: doc.film?.soundtrack ?? false,
+          volume: doc.film?.volume ?? 0.3,
+        },
       });
       jobRef.current = id;
       for (let i = 0; i < frames; i++) {
@@ -1935,7 +2040,7 @@ export function App() {
   const openFilm = () => {
     if (doc && !doc.film?.shots.length)
       state.commit((d) => {
-        d.film = { shots: [makeShot(activeRoom?.id ?? null)] };
+        d.film = { ...d.film, shots: [makeShot(activeRoom?.id ?? null)] };
       });
     setDialog("film");
   };
@@ -1945,6 +2050,72 @@ export function App() {
         n.name = renaming.value.trim().slice(0, 160);
       });
     setRenaming(null);
+  };
+  const moveToRoom = async (id: string, roomId: string) => {
+    if (!doc || !built || id === roomId) return;
+    const source = doc.nodes.find((n) => n.id === id),
+      room = doc.nodes.find((n) => n.id === roomId);
+    if (
+      !source ||
+      !room?.roomConfig ||
+      source.roomConfig ||
+      source.surfaceRole ||
+      transformLocked(doc.nodes, id) ||
+      transformLocked(doc.nodes, roomId)
+    )
+      throw Error(
+        "Selecciona una pieza desbloqueada y una estancia disponible",
+      );
+    if (source.parentId === roomId) return;
+    const next = structuredClone(doc),
+      node = next.nodes.find((n) => n.id === id)!;
+    const object = built.map.get(id)!,
+      parent = built.map.get(roomId)!;
+    node.parentId = roomId;
+    const matrix = parent.matrixWorld
+      .clone()
+      .invert()
+      .multiply(object.matrixWorld);
+    const bounds = new Box3().setFromObject(object),
+      offset = object.getWorldPosition(new Vector3()).y - bounds.min.y;
+    matrix.setPosition(0, offset, 0);
+    node.matrix = matrix.toArray();
+    const candidate = await buildScene(next, cache);
+    let found = false;
+    try {
+      for (const [x, z] of [
+        [0, 0],
+        ...Array.from({ length: 80 }, (_, i) => [
+          Math.cos((i * Math.PI) / 8) * (0.35 + Math.floor(i / 16) * 0.4),
+          Math.sin((i * Math.PI) / 8) * (0.35 + Math.floor(i / 16) * 0.4),
+        ]),
+      ]) {
+        node.matrix[12] = x;
+        node.matrix[14] = z;
+        try {
+          if (placementLimits)
+            validatePlacement(next, candidate.map, { [id]: node.matrix }, true);
+          found = true;
+          break;
+        } catch {
+          /* Search nearby unoccupied positions. */
+        }
+      }
+      if (!found)
+        throw Error(
+          "No hay un hueco libre para esta pieza en la estancia. Revisa sus medidas y el espacio disponible.",
+        );
+      state.commit((d) => {
+        const n = d.nodes.find((n) => n.id === id)!;
+        n.parentId = roomId;
+        n.matrix = [...node.matrix];
+      });
+      setActiveRoomId(roomId);
+      setExpanded((e) => ({ ...e, [roomId]: true }));
+      state.select(id);
+    } finally {
+      candidate.dispose();
+    }
   };
   const sceneInspector = () =>
     doc && (
@@ -1999,117 +2170,6 @@ export function App() {
         }}
       />
     );
-  const tree = (parent: string | null, depth = 0): React.ReactNode =>
-    doc?.nodes
-      .filter((n) => n.parentId === parent && !hiddenArchitecture.has(n.id))
-      .map((n) => {
-        const visibleChildren = doc.nodes.filter(
-          (c) => c.parentId === n.id && !hiddenArchitecture.has(c.id),
-        );
-        if (
-          !parent &&
-          !rooms.some((r) => r.id === n.id) &&
-          visibleChildren.length === 1 &&
-          rooms.some((r) => r.id === visibleChildren[0].id)
-        )
-          return <div key={n.id}>{tree(n.id, depth)}</div>;
-        const children = visibleChildren.length > 0;
-        const isRoom = rooms.some((r) => r.id === n.id);
-        const isOpen =
-          expanded[n.id] ?? ((isRoom || depth === 0) && !n.catalogId);
-        return (
-          <div key={n.id}>
-            <div className="tree-row" style={{ paddingLeft: 6 + depth * 9 }}>
-              {children ? (
-                <button
-                  className="tree-toggle"
-                  aria-label={`${isOpen ? "Ocultar" : "Mostrar"} contenido de ${n.name}`}
-                  aria-expanded={isOpen}
-                  onClick={() =>
-                    setExpanded((current) => ({ ...current, [n.id]: !isOpen }))
-                  }
-                >
-                  <span
-                    style={{
-                      display: "block",
-                      rotate: isOpen ? "90deg" : "0deg",
-                    }}
-                  >
-                    ›
-                  </span>
-                </button>
-              ) : (
-                <span className="tree-leaf" />
-              )}
-              {renaming?.id === n.id ? (
-                <input
-                  className="tree-rename"
-                  aria-label={`Renombrar ${n.name}`}
-                  autoFocus
-                  value={renaming.value}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) =>
-                    setRenaming({ id: n.id, value: e.target.value })
-                  }
-                  onBlur={finishRename}
-                  onKeyDown={(e) => {
-                    e.stopPropagation();
-                    if (e.key === "Enter") finishRename();
-                    if (e.key === "Escape") setRenaming(null);
-                  }}
-                />
-              ) : (
-                <button
-                  className={`tree-node ${state.selection.includes(n.id) ? "selected" : ""}`}
-                  aria-pressed={state.selection.includes(n.id)}
-                  onClick={(e) => {
-                    selectTreeNode(n.id, e.ctrlKey || e.metaKey || e.shiftKey);
-                  }}
-                  onDoubleClick={() => setRenaming({ id: n.id, value: n.name })}
-                  title={n.name}
-                  onContextMenu={(e) => {
-                    e.preventDefault();
-                    context(n.id, e.clientX, e.clientY);
-                  }}
-                >
-                  <span className="node-icon">
-                    <NodeIcon
-                      kind={
-                        isRoom
-                          ? "room"
-                          : n.catalogId ||
-                              rooms.some((r) => r.id === n.parentId)
-                            ? "furniture"
-                            : children
-                              ? "group"
-                              : "mesh"
-                      }
-                    />
-                  </span>
-                  <span>{n.name}</span>
-                  {!n.visible && <small>oculto</small>}
-                  {!n.published && <small>privado</small>}
-                </button>
-              )}
-              {isRoom && (
-                <button
-                  className="tree-add"
-                  aria-label={`Añadir mueble a ${n.name}`}
-                  title="Añadir mueble"
-                  onClick={() => {
-                    setActiveRoomId(n.id);
-                    state.select(n.id);
-                    setDialog("catalog");
-                  }}
-                >
-                  +
-                </button>
-              )}
-            </div>
-            {children && isOpen && tree(n.id, depth + 1)}
-          </div>
-        );
-      });
   const themeControl = (
     <>
       <select
@@ -2167,17 +2227,192 @@ export function App() {
       </label>
     </>
   );
+  const actionList: EditorAction[] = [
+    {
+      id: "new",
+      label: "Nuevo proyecto",
+      group: "Proyecto",
+      run: () => run("Creando…", makeNew),
+    },
+    {
+      id: "save",
+      label: "Guardar proyecto",
+      group: "Proyecto",
+      shortcut: shortcuts.save,
+      disabled: !doc,
+      run: () => run("Guardando…", save),
+    },
+    {
+      id: "import",
+      label: "Importar modelo GLB / glTF / IFC",
+      group: "Añadir",
+      disabled: !doc,
+      run: () => run("Importando…", choose),
+    },
+    {
+      id: "room",
+      label: "Nueva estancia",
+      group: "Añadir",
+      disabled: !doc,
+      run: () => {
+        setRoomEditId(null);
+        setRoom(defaultRoom);
+        setDialog("room");
+      },
+    },
+    {
+      id: "catalog",
+      label: "Añadir mueble del catálogo",
+      group: "Añadir",
+      disabled: !doc,
+      run: () => {
+        setReplaceId(null);
+        setDialog("catalog");
+      },
+    },
+    {
+      id: "plan",
+      label: "Crear espacios desde un plano",
+      group: "Añadir",
+      disabled: !doc,
+      run: () => setDialog("plan-import"),
+    },
+    {
+      id: "undo",
+      label: "Deshacer",
+      group: "Edición",
+      shortcut: shortcuts.undo,
+      disabled: !state.past.length || !!compare,
+      run: state.undo,
+    },
+    {
+      id: "redo",
+      label: "Rehacer",
+      group: "Edición",
+      shortcut: shortcuts.redo,
+      disabled: !state.future.length || !!compare,
+      run: state.redo,
+    },
+    {
+      id: "duplicate",
+      label: "Duplicar selección",
+      group: "Edición",
+      shortcut: shortcuts.duplicate,
+      disabled: !selected || !!compare,
+      run: duplicate,
+    },
+    {
+      id: "precision",
+      label: "Medir y seccionar",
+      group: "Vista",
+      disabled: !doc,
+      run: () => setDialog("precision"),
+    },
+    {
+      id: "walk",
+      label: "Entrar o salir de Recorrer",
+      group: "Vista",
+      shortcut: shortcuts.walk,
+      disabled: !doc,
+      run: () => setViewMode((v) => (v === "walk" ? "scene" : "walk")),
+    },
+    {
+      id: "frame",
+      label: "Centrar selección",
+      group: "Vista",
+      shortcut: shortcuts.frame,
+      disabled: !selected,
+      run: () => navigationRef.current?.frame?.(state.selection),
+    },
+    {
+      id: "hierarchy",
+      label: "Mostrar u ocultar el árbol",
+      group: "Interfaz",
+      shortcut: shortcuts.hierarchy,
+      run: () => setHierarchyOpen((v) => !v),
+    },
+    {
+      id: "budget",
+      label: "Presupuesto PDF",
+      group: "Exportar",
+      disabled: !doc,
+      run: () => setDialog("budget"),
+    },
+    {
+      id: "film",
+      label: "Editar secuencia de vídeo",
+      group: "Exportar",
+      disabled: !doc,
+      run: openFilm,
+    },
+    {
+      id: "export",
+      label: "Exportar proyecto",
+      group: "Exportar",
+      disabled: !doc,
+      run: () => setDialog("export"),
+    },
+    {
+      id: "outputs",
+      label: "Historial de exportaciones",
+      group: "Archivos",
+      run: () => setDialog("outputs"),
+    },
+    {
+      id: "recovery",
+      label: "Recuperar un proyecto",
+      group: "Archivos",
+      run: () => setDialog("recovery"),
+    },
+    {
+      id: "catalogs",
+      label: "Gestionar catálogos",
+      group: "Recursos",
+      run: () => setDialog("catalog-manager"),
+    },
+    {
+      id: "settings",
+      label: "Configuración",
+      group: "Interfaz",
+      run: () => setDialog("settings"),
+    },
+    {
+      id: "help",
+      label: "Atajos y navegación",
+      group: "Interfaz",
+      shortcut: shortcuts.help,
+      run: () => setDialog("shortcuts"),
+    },
+  ].map((a) => ({ ...a, disabled: a.disabled || !!busy || videoActive }));
+  useCommandAPI(actionList);
+  useEffect(() => {
+    localStorage.setItem("atelier-tree-open", String(hierarchyOpen));
+  }, [hierarchyOpen]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || busy || videoActive) return;
+      if (matches(e, "palette", shortcuts)) {
+        e.preventDefault();
+        setDialog((d) => (d === "palette" ? null : "palette"));
+      } else if (matches(e, "hierarchy", shortcuts)) {
+        e.preventDefault();
+        setHierarchyOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [shortcuts, busy, videoActive]);
   return (
     <>
       <input
         ref={fileRef}
         hidden
         type="file"
-        accept=".glb"
+        accept=".glb,.ifc"
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f)
-            void run("Analizando GLB…", async () =>
+            void run("Analizando modelo…", async () =>
               stage(f.name, await f.arrayBuffer()),
             );
           e.currentTarget.value = "";
@@ -2506,7 +2741,7 @@ export function App() {
                     onClick={() => void run("Importando…", choose)}
                     disabled={!!busy}
                   >
-                    + Importar GLB
+                    + Importar modelo
                   </button>
                   <CommandMenu
                     label="+ Añadir"
@@ -2666,6 +2901,11 @@ export function App() {
                   </>
                 ) : toolTab === "view" ? (
                   <>
+                    <RibbonGroup title="Precisión">
+                      <button onClick={() => setDialog("precision")}>
+                        Medir y seccionar…
+                      </button>
+                    </RibbonGroup>
                     <RibbonGroup title="Cámara">
                       <button onClick={() => setViewMode("scene")}>
                         Escena completa
@@ -2760,7 +3000,44 @@ export function App() {
               </nav>
             )}
             <div className="workspace">
-              <aside className="hierarchy" style={{ width: leftWidth }}>
+              <nav className="activity-bar" aria-label="Paneles">
+                <button
+                  title={`Árbol · ${shortcuts.hierarchy}`}
+                  aria-label="Mostrar u ocultar el árbol"
+                  aria-pressed={hierarchyOpen}
+                  onClick={() => setHierarchyOpen((v) => !v)}
+                >
+                  ▤
+                </button>
+                <button
+                  title="Catálogo"
+                  aria-label="Abrir catálogo"
+                  onClick={() => setDialog("catalog")}
+                >
+                  ▦
+                </button>
+                <button
+                  title={`Buscar acciones · ${shortcuts.palette}`}
+                  aria-label="Buscar acciones"
+                  onClick={() => setDialog("palette")}
+                >
+                  ⌕
+                </button>
+                <button
+                  title="Exportaciones"
+                  aria-label="Ver exportaciones"
+                  onClick={() => setDialog("outputs")}
+                >
+                  ↗
+                </button>
+              </nav>
+              <aside
+                className="hierarchy"
+                style={{
+                  width: leftWidth,
+                  display: hierarchyOpen ? undefined : "none",
+                }}
+              >
                 <div className="panel-heading">
                   <button
                     className="scene-root"
@@ -2773,21 +3050,94 @@ export function App() {
                     <h2>Estancias</h2>
                   </button>
                   <span>{rooms.length}</span>
-                  <button
-                    aria-label="Añadir estancia"
-                    title="Añadir estancia"
-                    onClick={() => {
-                      setRoomEditId(null);
-                      setRoom(defaultRoom);
-                      setDialog("room");
-                    }}
+                  <CommandMenu
+                    label="+"
+                    title="Añadir al proyecto"
+                    closeOnAction
                   >
-                    +
-                  </button>
+                    <strong>
+                      {activeRoom
+                        ? `Añadir a ${activeRoom.name}`
+                        : "Añadir al proyecto"}
+                    </strong>
+                    <button
+                      onClick={() => {
+                        setReplaceId(null);
+                        setDialog("catalog");
+                      }}
+                    >
+                      Mueble del catálogo…
+                    </button>
+                    <button
+                      onClick={() => {
+                        setDrawer(true);
+                        setDialog(null);
+                      }}
+                    >
+                      Recurso de mi biblioteca
+                    </button>
+                    <button
+                      onClick={() => {
+                        setImportMode(activeRoom ? "furniture" : "scene");
+                        void run("Importando…", choose);
+                      }}
+                    >
+                      Importar modelo GLB / glTF / IFC…
+                    </button>
+                    <hr />
+                    <button
+                      onClick={() => {
+                        setRoomEditId(null);
+                        setRoom(defaultRoom);
+                        setDialog("room");
+                      }}
+                    >
+                      Nueva estancia…
+                    </button>
+                    <button onClick={() => setDialog("plan-import")}>
+                      Crear espacios desde un plano…
+                    </button>
+                  </CommandMenu>
                 </div>
                 <div className="tree" role="tree" aria-label="Jerarquía">
                   {doc.nodes.length ? (
-                    tree(null)
+                    <SceneTree
+                      doc={doc}
+                      rooms={rooms}
+                      hidden={hiddenArchitecture}
+                      selection={state.selection}
+                      expanded={expanded}
+                      expand={(id, open) =>
+                        setExpanded((e) => ({ ...e, [id]: open }))
+                      }
+                      renaming={renaming}
+                      rename={setRenaming}
+                      finishRename={finishRename}
+                      select={selectTreeNode}
+                      context={context}
+                      disabled={!!busy || !!compare}
+                      toggle={(id, key) =>
+                        updateNode(id, (n) => {
+                          n[key] = !n[key];
+                        })
+                      }
+                      add={(id, kind) => {
+                        setActiveRoomId(id);
+                        state.select(id);
+                        setReplaceId(null);
+                        if (kind === "library") setDrawer(true);
+                        else if (kind === "catalog") setDialog("catalog");
+                        else {
+                          setImportMode("furniture");
+                          void run("Importando…", choose);
+                        }
+                      }}
+                      move={(id, room) =>
+                        void run("Moviendo a estancia…", () =>
+                          moveToRoom(id, room),
+                        )
+                      }
+                    />
                   ) : (
                     <p className="empty">
                       Añade una estancia, un mueble o un archivo GLB.
@@ -2800,11 +3150,13 @@ export function App() {
                   </button>
                 </div>
               </aside>
-              <PanelResize
-                value={leftWidth}
-                onChange={setLeftWidth}
-                side="left"
-              />
+              {hierarchyOpen && (
+                <PanelResize
+                  value={leftWidth}
+                  onChange={setLeftWidth}
+                  side="left"
+                />
+              )}
               <main className="viewport">
                 {(pending || drawWall) && (
                   <div className="placement-bar" role="status">
@@ -2867,6 +3219,22 @@ export function App() {
                   </div>
                 )}
                 <Viewport
+                  measureMode={
+                    measuring && (doc.measurements?.length ?? 0) < 100
+                  }
+                  onMeasure={(a, b) =>
+                    state.commit((d) => {
+                      d.measurements ??= [];
+                      if (d.measurements.length >= 100) return;
+                      d.measurements.push({
+                        id: crypto.randomUUID(),
+                        name: `Medida ${d.measurements.length + 1}`,
+                        a,
+                        b,
+                        visible: true,
+                      });
+                    })
+                  }
                   navigationSettings={navigationSettings}
                   onNavigationSettings={changeNavigation}
                   inputDisabled={
@@ -2974,7 +3342,7 @@ export function App() {
                       className="primary"
                       onClick={() => void run("Importando…", choose)}
                     >
-                      Importar GLB
+                      Importar modelo
                     </button>
                     <button onClick={() => void run("Cargando demo…", demo)}>
                       Abrir salón de ejemplo
@@ -3294,6 +3662,24 @@ export function App() {
                         </label>
                       </details>
                     </section>
+                    {!selected.roomConfig && !selected.surfaceRole && (
+                      <>
+                        <ModelMetadataPanel
+                          key={selected.id}
+                          node={selected}
+                          commit={state.commit}
+                        />
+                        <BehaviorPanel
+                          node={selected}
+                          doc={doc}
+                          commit={state.commit}
+                        />
+                        <ReflectionPanel
+                          node={selected}
+                          commit={state.commit}
+                        />
+                      </>
+                    )}
                     {(!hiddenArchitecture.has(selected.id) ||
                       selected.surfaceRole === "wall") && (
                       <section>
@@ -3670,7 +4056,7 @@ export function App() {
                           setDialog("option");
                         }}
                       >
-                        + Opción para el cliente
+                        + Crear variante
                       </button>
                     </section>
                     <section>
@@ -4093,6 +4479,9 @@ export function App() {
         open={dialog === "catalog-manager"}
         onClose={() => setDialog(null)}
       >
+        <button onClick={() => setDialog("resource-packs")}>
+          Paquetes de recursos…
+        </button>
         <CatalogManager
           items={catalogItems}
           library={library.filter((a) =>
@@ -4113,6 +4502,14 @@ export function App() {
           }
           onInsert={page === "editor" ? useCatalogKey : undefined}
         />
+      </DialogBox>
+      <DialogBox
+        title="Paquetes de recursos"
+        description="Importa y comparte bibliotecas con modelos y metadatos."
+        open={dialog === "resource-packs"}
+        onClose={() => setDialog(null)}
+      >
+        <ResourcePacks library={library} onRefresh={refresh} />
       </DialogBox>
       <DialogBox
         title="Exportaciones"
@@ -4222,6 +4619,8 @@ export function App() {
           />
           Sonidos de edición, pasos y exportación
         </label>
+        <AudioPreferences disabled={!sounds} />
+        <LegalNotices />
         {page === "editor" && (
           <section className="layout-settings">
             <h3>Área de trabajo</h3>
@@ -4285,10 +4684,124 @@ export function App() {
           <button onClick={() => setDialog("outputs")}>
             Ver todas las exportaciones
           </button>
+          <button onClick={() => setDialog("recovery")}>
+            Recuperar proyectos…
+          </button>
           <button onClick={() => setDialog("shortcuts")}>
             Atajos y navegación
           </button>
         </div>
+      </DialogBox>
+      <DialogBox
+        title="Buscar acciones"
+        description="Acciones disponibles en el contexto actual."
+        open={dialog === "palette"}
+        onClose={() => setDialog(null)}
+      >
+        <ActionPalette
+          actions={actionList}
+          onClose={() => setDialog(null)}
+          onError={setError}
+        />
+      </DialogBox>
+      <DialogBox
+        title="Medir y seccionar"
+        description="Cotas y cortes del proyecto, conservados al guardar."
+        open={dialog === "precision"}
+        onClose={() => setDialog(null)}
+      >
+        {doc && (
+          <PrecisionPanel
+            doc={doc}
+            commit={state.commit}
+            measuring={measuring}
+            setMeasuring={(v) => {
+              setMeasuring(v);
+              useEditor.setState({ tool: "select" });
+              if (v) {
+                setDialog(null);
+                setNotice(
+                  "Marca dos puntos sobre la geometría. Esc termina la medición.",
+                );
+              }
+            }}
+          />
+        )}
+      </DialogBox>
+      <DialogBox
+        title="Enlace publicado y QR"
+        description="Código QR generado localmente para una dirección HTTPS."
+        open={dialog === "published-link"}
+        onClose={() => setDialog(null)}
+      >
+        {doc && <PublishedLinkPanel doc={doc} />}
+      </DialogBox>
+      <DialogBox
+        title="Presupuesto"
+        description="Cantidades y precios del proyecto, con captura de la vista actual."
+        open={dialog === "budget"}
+        onClose={() => setDialog(null)}
+      >
+        {doc && (
+          <BudgetPanel
+            doc={doc}
+            commit={state.commit}
+            capture={() =>
+              renderImage(
+                { ...doc, camera: cameraRef.current ?? doc.camera },
+                1400,
+                900,
+              )
+            }
+          />
+        )}
+      </DialogBox>
+      <DialogBox
+        title="Crear espacios desde un plano"
+        description="Calibra una imagen con una medida conocida y marca las zonas interiores."
+        open={dialog === "plan-import"}
+        onClose={() => setDialog(null)}
+      >
+        <PlanImportPanel
+          onCreate={(nodes, resources) => {
+            if (!doc) return;
+            const roots = nodes.filter((n) => !n.parentId);
+            if (built && doc.nodes.length) {
+              const existing = new Box3().setFromObject(built.group);
+              const left = Math.min(
+                ...roots.map(
+                  (n) => n.matrix[12] - (n.roomConfig?.width ?? 0) / 2,
+                ),
+              );
+              if (!existing.isEmpty())
+                for (const n of roots)
+                  n.matrix[12] += existing.max.x + 1 - left;
+            }
+            state.commit((d) => {
+              d.nodes.push(...nodes);
+              Object.assign(d.resources, resources);
+            });
+            state.select(roots[0]?.id ?? null);
+            setDialog(null);
+            setNotice(
+              "Espacios creados junto al contenido existente. Puedes moverlos y conectarlos desde el inspector.",
+            );
+          }}
+        />
+      </DialogBox>
+      <DialogBox
+        title="Recuperación de proyectos"
+        description="Abre una copia de recuperación sin sustituir el proyecto original."
+        open={dialog === "recovery"}
+        onClose={() => setDialog(null)}
+      >
+        <RecoveryPanel
+          onOpen={(d) => {
+            openDoc(d);
+            setDialog(null);
+            void refresh();
+          }}
+        />
       </DialogBox>
       <DialogBox
         title="Atajos y navegación"
@@ -4299,7 +4812,7 @@ export function App() {
         <ShortcutHelp />
       </DialogBox>
       <DialogBox
-        title="Importar habitación"
+        title="Importar modelo"
         description="Revisa la estructura real del archivo antes de incorporarlo."
         open={dialog === "import"}
         footer={
@@ -4592,7 +5105,7 @@ export function App() {
             }
             onChange={(shots) =>
               state.commit((d) => {
-                d.film = { shots };
+                d.film = { ...d.film, shots };
               })
             }
             onExport={() => {
@@ -4628,7 +5141,7 @@ export function App() {
         )}
       </DialogBox>
       <DialogBox
-        title="Exportar tu proyecto"
+        title="Exportar proyecto"
         description="Cada salida genera archivos reales en la carpeta local de exportaciones."
         open={dialog === "export"}
         onClose={() => {
@@ -4639,12 +5152,20 @@ export function App() {
           Historial de exportaciones…
         </button>
         <div className="export-grid">
+          <button disabled={!!busy} onClick={() => setDialog("published-link")}>
+            <strong>Enlace publicado y QR</strong>
+            <small>Abrir una publicación desde otro dispositivo</small>
+          </button>
+          <button disabled={!!busy} onClick={() => setDialog("budget")}>
+            <strong>Presupuesto PDF</strong>
+            <small>Piezas, superficies, precios y vista actual</small>
+          </button>
           <button
             disabled={!!busy}
             onClick={() => void run("Ensamblando publicación…", exportWeb)}
           >
             <strong>Configurador web ↗</strong>
-            <small>Paquete estático + preview real + Framer</small>
+            <small>Visor interactivo para alojar en una web</small>
           </button>
           <button
             disabled={!!busy || !selected}
@@ -4673,6 +5194,7 @@ export function App() {
             Resolución
             <select
               value={resolution}
+              aria-label="Resolución"
               disabled={videoActive}
               onChange={(e) => setResolution(e.target.value)}
             >
@@ -4740,6 +5262,7 @@ export function App() {
             FPS
             <select
               value={fps}
+              aria-label="FPS"
               disabled={videoActive}
               onChange={(e) => setFps(Number(e.target.value))}
             >
@@ -4778,6 +5301,51 @@ export function App() {
             </option>
           </select>
         </label>
+        {doc && (
+          <fieldset disabled={videoActive}>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={doc.film?.soundtrack ?? false}
+                onChange={(e) =>
+                  state.commit((d) => {
+                    d.film = {
+                      shots: [],
+                      ...d.film,
+                      soundtrack: e.target.checked,
+                    };
+                  })
+                }
+              />
+              Ambiente sonoro suave en MP4
+            </label>
+            {doc.film?.soundtrack && (
+              <label>
+                Volumen · {Math.round((doc.film.volume ?? 0.3) * 100)}%
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step=".05"
+                  value={doc.film.volume ?? 0.3}
+                  onChange={(e) =>
+                    state.commit((d) => {
+                      d.film = {
+                        shots: [],
+                        ...d.film,
+                        volume: Number(e.target.value),
+                      };
+                    })
+                  }
+                />
+              </label>
+            )}
+            <small>
+              Sonido sintetizado de Atelier con entrada y salida gradual. Se
+              añade al archivo MP4.
+            </small>
+          </fieldset>
+        )}
         <small className="encoder-state">
           {encoder || "Comprobando encoder…"}
         </small>

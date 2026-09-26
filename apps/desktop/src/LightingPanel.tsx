@@ -6,6 +6,7 @@ import {
 } from "../../../packages/document";
 import {
   environments,
+  environmentAtHour,
   type Environment,
   type SceneLight,
 } from "../../../packages/document/environment";
@@ -79,6 +80,28 @@ export function LightingPanel({
           <option value="evening">Tarde</option>
           <option value="night">Noche</option>
         </select>
+      </label>
+      <label>
+        Hora visual · {env.hour ?? 12}:00
+        <input
+          type="range"
+          min="0"
+          max="24"
+          step=".25"
+          aria-label="Hora visual"
+          value={env.hour ?? 12}
+          onChange={(e) =>
+            environment(environmentAtHour(Number(e.target.value)))
+          }
+        />
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={env.sky ?? false}
+          onChange={(e) => environment({ sky: e.target.checked })}
+        />
+        Fondo de cielo según la luz
       </label>
       <div className="double">
         {(

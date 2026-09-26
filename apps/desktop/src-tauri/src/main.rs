@@ -4,6 +4,7 @@ mod license_platform;
 mod license_protocol;
 mod licensing;
 mod outputs;
+mod recovery;
 mod storage;
 mod video;
 use serde_json::{json, Value};
@@ -17,7 +18,7 @@ use std::{
     },
 };
 use storage::{err, Result};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 struct AppState {
     root: PathBuf,
     jobs: Mutex<HashMap<String, Arc<video::Job>>>,
@@ -26,6 +27,7 @@ struct AppState {
     preview_url: Mutex<Option<String>>,
     external_preview: Mutex<Option<Arc<AtomicBool>>>,
     license_lock: Mutex<()>,
+    dropped: Mutex<Option<PathBuf>>,
 }
 impl AppState {
     fn require_license(&self) -> Result<()> {
@@ -171,6 +173,16 @@ fn appearance_save(
     }
     if let Some(window) = app.get_webview_window("main") {
         window.set_theme(native_theme).map_err(err)?;
+        #[cfg(windows)]
+        {
+            use tauri::window::{Effect, EffectsBuilder};
+            let effect = match native_theme {
+                Some(tauri::Theme::Dark) => Effect::MicaDark,
+                Some(tauri::Theme::Light) => Effect::MicaLight,
+                _ => Effect::Mica,
+            };
+            let _ = window.set_effects(EffectsBuilder::new().effect(effect).build());
+        }
     }
     storage::atomic(
         &s.root.join("appearance.json"),
@@ -199,18 +211,41 @@ fn read_project(s: State<AppState>, id: String) -> Result<Value> {
     Ok(doc)
 }
 #[tauri::command]
-fn save_project(s: State<AppState>, document: Value, thumbnail: Option<String>) -> Result<()> {
-    storage::save(&s.root, &document)?;
-    if let Some(data) = thumbnail {
-        let bytes = storage::decode(&data, 4 * 1024 * 1024)?;
-        storage::atomic(
-            &s.root
-                .join("projects")
-                .join(format!("{}.png", document["id"].as_str().unwrap())),
-            &bytes,
-        )?;
-    }
-    Ok(())
+async fn save_project(
+    s: State<'_, AppState>,
+    document: Value,
+    thumbnail: Option<String>,
+) -> Result<()> {
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        storage::save(&root, &document)?;
+        if let Some(data) = thumbnail {
+            let bytes = storage::decode(&data, 4 * 1024 * 1024)?;
+            storage::atomic(
+                &root
+                    .join("projects")
+                    .join(format!("{}.png", document["id"].as_str().unwrap())),
+                &bytes,
+            )?;
+        }
+        Ok(())
+    })
+    .await
+    .map_err(err)?
+}
+#[tauri::command]
+async fn recovery_list(s: State<'_, AppState>) -> Result<Vec<Value>> {
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || recovery::list(&root))
+        .await
+        .map_err(err)?
+}
+#[tauri::command]
+async fn recovery_restore(s: State<'_, AppState>, id: String, key: String) -> Result<Value> {
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || recovery::restore_copy(&root, &id, &key))
+        .await
+        .map_err(err)?
 }
 #[tauri::command]
 fn save_thumbnail(s: State<AppState>, id: String, data: String) -> Result<()> {
@@ -238,7 +273,7 @@ fn read_asset(s: State<AppState>, hash: String) -> Result<tauri::ipc::Response> 
 async fn choose_import() -> Result<Option<Value>> {
     tauri::async_runtime::spawn_blocking(|| {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter("Modelo GLB / glTF", &["glb", "gltf"])
+            .add_filter("Modelo GLB / glTF / IFC", &["glb", "gltf", "ifc"])
             .pick_file()
         else {
             return Ok(None);
@@ -247,6 +282,19 @@ async fn choose_import() -> Result<Option<Value>> {
     })
     .await
     .map_err(err)?
+}
+#[tauri::command]
+async fn consume_drop(s: State<'_, AppState>) -> Result<Value> {
+    s.require_license()?;
+    let path = s
+        .dropped
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or("No hay un archivo soltado pendiente")?;
+    tauri::async_runtime::spawn_blocking(move || importer::read_selected(&path))
+        .await
+        .map_err(err)?
 }
 #[tauri::command]
 fn library_list(s: State<AppState>) -> Result<Vec<Value>> {
@@ -336,13 +384,68 @@ fn save_output(s: State<AppState>, kind: String, data: String) -> Result<Value> 
     let ext = match kind.as_str() {
         "png" => "png",
         "glb" => "glb",
+        "pdf" => "pdf",
         _ => return Err("Formato no permitido".into()),
     };
     let bytes = storage::decode(&data, 200 * 1024 * 1024)?;
+    let valid = match ext {
+        "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "pdf" => bytes.starts_with(b"%PDF-"),
+        "glb" => {
+            bytes.len() >= 12
+                && bytes.starts_with(b"glTF")
+                && u32::from_le_bytes(bytes[8..12].try_into().map_err(err)?) as usize == bytes.len()
+        }
+        _ => false,
+    };
+    if !valid {
+        return Err("El contenido no corresponde al formato de salida".into());
+    }
     let id = format!("imagen-{}.{}", uuid::Uuid::new_v4(), ext);
     let path = s.root.join("exports").join(&id);
     storage::atomic(&path, &bytes)?;
     Ok(json!({"id":id,"path":path}))
+}
+#[tauri::command]
+async fn resource_pack_save(s: State<'_, AppState>, document: Value) -> Result<Option<String>> {
+    s.require_license()?;
+    let root = s.root.clone();
+    if document["resourcePack"]["version"] != 1 {
+        return Err("Paquete de recursos inválido".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Recursos Atelier", &["atelierpack"])
+            .set_file_name("recursos.atelierpack")
+            .save_file()
+        else {
+            return Ok(None);
+        };
+        storage::write_portable(&root, &document, &path)?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(err)?
+}
+#[tauri::command]
+async fn resource_pack_open(s: State<'_, AppState>) -> Result<Option<Value>> {
+    s.require_license()?;
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Recursos Atelier", &["atelierpack"])
+            .pick_file()
+        else {
+            return Ok(None);
+        };
+        let doc = storage::read_portable(&root, &path)?;
+        if doc["resourcePack"]["version"] != 1 {
+            return Err("El archivo no contiene un paquete de recursos".into());
+        }
+        Ok(Some(doc))
+    })
+    .await
+    .map_err(err)?
 }
 #[tauri::command]
 fn export_web(
@@ -611,9 +714,31 @@ async fn video_finish(s: State<'_, AppState>, id: String) -> Result<Value> {
 }
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .on_page_load(|webview, _| {
             if let Err(error) = webview.set_zoom(1.0) {
                 eprintln!("No se pudo restablecer la escala de WebView: {error}");
+            }
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                if let Some(state) = window.try_state::<AppState>() {
+                    if paths.len() == 1 {
+                        *state.dropped.lock().unwrap() = Some(paths[0].clone());
+                        let _ = window.emit("atelier-file-drop", ());
+                    } else {
+                        let _ = window.emit(
+                            "atelier-drop-error",
+                            "Suelta un modelo cada vez para revisar su importación",
+                        );
+                    }
+                }
             }
         })
         .setup(|app| {
@@ -634,11 +759,14 @@ fn main() {
                 preview_url: Mutex::new(None),
                 external_preview: Mutex::new(None),
                 license_lock: Mutex::new(()),
+                dropped: Mutex::new(None),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             license_status,
+            recovery_list,
+            recovery_restore,
             license_activate,
             license_choose,
             output_list,
@@ -661,11 +789,14 @@ fn main() {
             store_asset,
             read_asset,
             choose_import,
+            consume_drop,
             library_list,
             library_save,
             portable_save,
             portable_open,
             save_output,
+            resource_pack_open,
+            resource_pack_save,
             export_web,
             preview_web,
             preview_open_browser,

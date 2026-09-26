@@ -46,6 +46,7 @@ export interface NavigationSettings {
   smoothZoom: boolean;
   zoomToCursor: boolean;
   walkSpeed: number;
+  organicWalk: boolean;
   xrMove: "teleport" | "continuous";
   xrTurn: "snap" | "smooth";
   xrAngle: number;
@@ -62,6 +63,7 @@ export const defaultNavigation: NavigationSettings = {
   smoothZoom: true,
   zoomToCursor: true,
   walkSpeed: 1.3,
+  organicWalk: false,
   xrMove: "teleport",
   xrTurn: "snap",
   xrAngle: 30,
@@ -87,6 +89,7 @@ export function readNavigation(): NavigationSettings {
       smoothZoom: v.smoothZoom !== false,
       zoomToCursor: v.zoomToCursor !== false,
       walkSpeed: [0.7, 1, 1.3, 1.8].includes(v.walkSpeed) ? v.walkSpeed : 1.3,
+      organicWalk: v.organicWalk === true,
       xrMove: v.xrMove === "continuous" ? "continuous" : "teleport",
       xrTurn: v.xrTurn === "smooth" ? "smooth" : "snap",
       xrAngle: [15, 30, 45].includes(v.xrAngle) ? v.xrAngle : 30,

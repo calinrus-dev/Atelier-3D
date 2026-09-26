@@ -1,14 +1,10 @@
 # Dependencias verificadas
 
-## Adiciones 0.6
-
-Rust: ed25519-dalek **2.2.0** (BSD-3-Clause), getrandom **0.3.4** (MIT/Apache-2.0; solo feature license-issuer), windows-sys **0.61.2** (MIT/Apache-2.0; Registro de Windows y DPAPI). Versiones exactas y transitivas en Cargo.lock; avisos regenerados (710 entradas en conjunto). No se añade una dependencia JavaScript para atajos ni un servicio remoto de licencias.
-
-
 Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones directas exactas en package.json, Cargo.toml y lockfiles.
 
 - @gltf-transform/core 4.5.0 — MIT
 - @gltf-transform/extensions 4.5.0 — MIT
+- @pdf-lib/fontkit 1.1.1 — MIT
 - @playwright/test 1.63.0 — Apache-2.0 (desarrollo)
 - @radix-ui/react-dialog 1.1.23 — MIT
 - @react-three/drei 10.7.8 — MIT
@@ -16,13 +12,16 @@ Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones dire
 - @tauri-apps/api 2.11.1 — Apache-2.0 OR MIT
 - @tauri-apps/cli 2.11.5 — Apache-2.0 OR MIT (desarrollo)
 - @types/node 26.6.2 — MIT (desarrollo)
+- @types/qrcode 1.5.6 — MIT (desarrollo)
 - @types/react 19.3.0 — MIT (desarrollo)
 - @types/react-dom 19.3.0 — MIT (desarrollo)
 - @types/three 0.186.0 — MIT (desarrollo)
 - @vitejs/plugin-react 6.1.1 — MIT (desarrollo)
 - eslint 10.11.0 — MIT (desarrollo)
 - gltf-validator 2.0.0-dev.3.10 — Apache-2.0 (desarrollo)
+- pdf-lib 1.17.1 — MIT
 - prettier 3.9.9 — MIT (desarrollo)
+- qrcode 1.5.4 — MIT
 - react 19.3.0 — MIT
 - react-dom 19.3.0 — MIT
 - three 0.170.0 — MIT
@@ -35,6 +34,7 @@ Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones dire
 - typescript-eslint 8.70.1 — MIT (desarrollo)
 - vite 8.3.1 — MIT (desarrollo)
 - vitest 5.0.2 — MIT (desarrollo)
+- web-ifc 0.0.78 — MPL-2.0
 - zod 4.6.5 — MIT
 - zustand 4.5.7 — MIT
 - zustand 5.0.15 — MIT
@@ -45,4 +45,10 @@ Compatibilidad: Fiber 9.8.1 declara React >=19 <19.4; Drei 10.7.8 declara React 
 
 FFmpeg externo detectado: 2025-06-28-git-cfd1f81e7d-full_build-www.gyan.dev, --enable-gpl --enable-version3 --enable-libx264. FFprobe del mismo build. Encoder libx264 probado y clip validado. No se incluye este binario en el ejecutable; puede elegirse una instalación local desde Exportar.
 
-Avisos y textos de licencias: THIRD_PARTY_NOTICES.txt. Comprobación npm audit: 0 vulnerabilidades reportadas el 25/09/2026 tras actualizar tsx/esbuild. Eso no constituye una auditoría de seguridad completa.
+Avisos y textos de licencias: THIRD_PARTY_NOTICES.txt. Comprobación npm audit: 0 vulnerabilidades reportadas el 26/09/2026 tras instalar las dependencias 0.9.5. Eso no constituye una auditoría de seguridad completa.
+
+## 0.9.5
+
+Se añaden pdf-lib 1.17.1, @pdf-lib/fontkit 1.1.1, qrcode 1.5.4 y @types/qrcode 1.5.6 (MIT); web-ifc 0.0.78 (MPL-2.0) con WASM monohilo local; tauri-plugin-single-instance 2.4.5 (MIT/Apache-2.0). Los lockfiles fijan dependencias transitivas. Los avisos incluyen 790 paquetes/crates; no todos se cargan en producción.
+
+Fuente de web-ifc, sin modificar: https://github.com/ThatOpen/engine_web-ifc y https://www.npmjs.com/package/web-ifc/v/0.0.78. Su JavaScript y WASM se distribuyen como módulos identificables; el texto MPL se consulta dentro de la aplicación. Fuente PDF y procedencia en ASSET_LICENSES.md. qrcode genera imágenes localmente; no publica ni contacta un servidor.

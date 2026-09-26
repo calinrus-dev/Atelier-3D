@@ -4,6 +4,7 @@ import { filmDuration, type Shot } from "../document/film";
 import { type buildScene } from "../scene-core";
 import { fitCamera, ImageRenderer } from "./render";
 import { tourCamera, validateTour } from "./tour";
+import { applyBehaviors } from "../scene-core/behaviors";
 export type FilmScene = Awaited<ReturnType<typeof buildScene>>;
 export interface CompiledShot {
   shot: Shot;
@@ -171,6 +172,8 @@ export class FilmRenderer {
     await this.image.warm(this.plan[0].camera(0));
   }
   draw(time: number) {
+    this.image.time = time;
+    applyBehaviors(this.built.group, time);
     const sample = sampleFilm(this.plan, time),
       ctx = this.canvas.getContext("2d")!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);

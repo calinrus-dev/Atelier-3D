@@ -16,6 +16,9 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import type { Project, SceneNode, MaterialEdit } from "../document";
+import { commercialSchema, sourceInfoSchema } from "../document/commercial";
+import { behaviorSchema } from "../document/behavior";
+import { mirrorSchema } from "../document/mirror";
 import { applySurface } from "./surfaces";
 import { roomGeometry } from "./room-geometry";
 import { accelerateScene } from "./spatial-index";
@@ -141,6 +144,10 @@ export function importNodes(
       asset,
       path: o.userData.atelierPath ?? "",
       sourceNode: o.userData.sourceNode,
+      behavior: behaviorSchema.safeParse(o.userData.atelierBehavior).data,
+      mirror: mirrorSchema.safeParse(o.userData.atelierMirror).data,
+      commercial: commercialSchema.safeParse(o.userData.commercial).data,
+      sourceInfo: sourceInfoSchema.safeParse(o.userData.sourceInfo).data,
       matrix: o.matrix.toArray(),
       visible: o.visible,
       published: true,
@@ -226,6 +233,7 @@ export async function buildScene(
   applyOptions = true,
 ) {
   const group = new Group();
+  group.userData.measurements = doc.measurements ?? [];
   const map = new Map<string, Object3D>();
   const owned: import("three").Material[] = [];
   const ownedTextures: Texture[] = [];
@@ -241,6 +249,12 @@ export async function buildScene(
       atelierId: n.id,
       surfaceRole: n.surfaceRole,
       roomConfig: n.roomConfig,
+      commercial: n.commercial,
+      sourceInfo: n.sourceInfo,
+      atelierBehavior: n.behavior,
+      atelierMirror: n.mirror,
+      atelierBaseMatrix: n.matrix,
+      atelierLight: source.userData.atelierLight,
     };
     o.matrix.fromArray(n.matrix);
     o.matrixAutoUpdate = false;
@@ -382,6 +396,7 @@ export function syncSceneState(
   doc: Project,
   built: { map: Map<string, Object3D>; group: Group },
 ) {
+  built.group.userData.measurements = doc.measurements ?? [];
   for (const n of doc.nodes) {
     const o = built.map.get(n.id);
     if (!o) continue;
@@ -391,6 +406,11 @@ export function syncSceneState(
     o.visible = n.visible;
     o.userData.roomConfig = n.roomConfig;
     o.userData.surfaceRole = n.surfaceRole;
+    o.userData.commercial = n.commercial;
+    o.userData.sourceInfo = n.sourceInfo;
+    o.userData.atelierBehavior = n.behavior;
+    o.userData.atelierMirror = n.mirror;
+    o.userData.atelierBaseMatrix = n.matrix;
   }
   for (const op of doc.options) {
     const val = op.values.find(
@@ -447,7 +467,7 @@ export function extractWorld(root: Group, ids: Set<string>) {
       if (ids.has(p.userData.atelierId)) return;
       p = p.parent;
     }
-    const clone = o.clone(true);
+    const clone = cloneWithoutRuntime(o);
     clone.matrix.copy(o.matrixWorld);
     clone.matrixAutoUpdate = false;
     result.add(clone);
@@ -456,7 +476,8 @@ export function extractWorld(root: Group, ids: Set<string>) {
   return result;
 }
 export async function exportGLB(root: Object3D, onlyVisible = false) {
-  const result = await new GLTFExporter().parseAsync(root, {
+  const clone = cloneWithoutRuntime(root);
+  const result = await new GLTFExporter().parseAsync(clone, {
     binary: true,
     onlyVisible,
     trs: false,
@@ -464,6 +485,12 @@ export async function exportGLB(root: Object3D, onlyVisible = false) {
   if (!(result instanceof ArrayBuffer)) throw Error("Exportación GLB inválida");
   inspectGLB(result);
   return result;
+}
+export function cloneWithoutRuntime(root: Object3D): Object3D {
+  const clone = root.clone(false);
+  for (const child of root.children)
+    if (!child.userData.atelierRuntime) clone.add(cloneWithoutRuntime(child));
+  return clone;
 }
 export function localDimensions(object: Object3D) {
   const clone = object.clone(true);

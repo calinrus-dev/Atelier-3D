@@ -80,6 +80,7 @@ export async function publication(
       snapshots: [],
       camera: doc.camera,
       lighting: doc.lighting,
+      measurements: doc.measurements,
       modified: "",
     };
     for (const o of scene.options)
@@ -88,7 +89,7 @@ export async function publication(
       manifest: {
         format: "atelier-publication",
         version: 1,
-        runtimeVersion: "0.6.0",
+        runtimeVersion: "0.9.5",
         title: doc.name,
         scene: validateProject(scene),
       },

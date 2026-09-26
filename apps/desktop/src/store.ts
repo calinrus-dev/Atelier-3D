@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { type Project, validateProject } from "../../../packages/document";
+import { boundedHistory } from "./history";
 interface EditorState {
   document: Project | null;
   saved: string;
@@ -43,7 +44,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     validateProject(next);
     set({
       document: next,
-      past: [...get().past.slice(-79), current],
+      past: boundedHistory([...get().past, current]),
       future: [],
     });
   },
@@ -63,7 +64,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!s.future.length || !s.document) return;
     set({
       document: s.future[0],
-      past: [...s.past, s.document],
+      past: boundedHistory([...s.past, s.document]),
       future: s.future.slice(1),
       selected: null,
       selection: [],

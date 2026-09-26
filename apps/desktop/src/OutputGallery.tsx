@@ -4,9 +4,9 @@ export interface OutputEntry {
   id: string;
   projectId: string;
   name: string;
-  kind: "mp4" | "png" | "glb" | "web" | "frames";
+  kind: "mp4" | "png" | "glb" | "web" | "frames" | "pdf";
   path: string;
-  created: string;
+  created: string | number;
   room: string;
   exportId: string;
 }
@@ -63,7 +63,7 @@ export function OutputGallery({
           Formato
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">Todos</option>
-            {["mp4", "png", "glb", "web", "frames"].map((k) => (
+            {["mp4", "png", "glb", "web", "frames", "pdf"].map((k) => (
               <option key={k} value={k}>
                 {k.toUpperCase()}
               </option>
@@ -88,6 +88,12 @@ export function OutputGallery({
         <div className="output-media">
           {media.entry.kind === "mp4" ? (
             <video controls autoPlay src={media.url} />
+          ) : media.entry.kind === "pdf" ? (
+            <iframe
+              title={media.entry.name}
+              src={media.url}
+              className="output-pdf"
+            />
           ) : (
             <img src={media.url} alt={media.entry.name} />
           )}
@@ -136,7 +142,7 @@ export function OutputGallery({
                 </small>
               </div>
               <div className="row">
-                {["mp4", "png", "web"].includes(e.kind) && (
+                {["mp4", "png", "web", "pdf"].includes(e.kind) && (
                   <button
                     disabled={busy}
                     onClick={() =>

@@ -20,6 +20,10 @@ pub struct VideoSpec {
     pub frames: u32,
     pub mp4: bool,
     pub quality: Option<String>,
+    #[serde(default)]
+    pub soundtrack: bool,
+    #[serde(default)]
+    pub volume: Option<f64>,
 }
 pub struct Job {
     pub id: String,
@@ -111,6 +115,9 @@ pub fn start(root: &Path, spec: VideoSpec) -> Result<Arc<Job>> {
         || spec.frames == 0
         || spec.frames > spec.fps * 180
         || spec
+            .volume
+            .is_some_and(|v| !v.is_finite() || !(0.0..=1.0).contains(&v))
+        || spec
             .quality
             .as_ref()
             .is_some_and(|q| !["draft", "balanced", "high"].contains(&q.as_str()))
@@ -188,7 +195,8 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
         let (f, p) = paths(explicit.as_deref());
         let partial = job.dir.join("video.partial.mp4");
         let log = fs::File::create(job.dir.join("ffmpeg.log")).map_err(err)?;
-        let mut child = command(&f)
+        let mut encoder = command(&f);
+        encoder
             .args([
                 "-hide_banner",
                 "-nostdin",
@@ -197,7 +205,37 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
                 &job.spec.fps.to_string(),
                 "-i",
             ])
-            .arg(job.dir.join("frame-%06d.png"))
+            .arg(job.dir.join("frame-%06d.png"));
+        if job.spec.soundtrack {
+            let duration = job.spec.frames as f64 / job.spec.fps as f64;
+            // Original synthesized C major pad. No downloaded or licensed recording.
+            let audio=format!("aevalsrc=0.055*(sin(2*PI*130.8128*t)+0.55*sin(2*PI*164.8138*t)+0.4*sin(2*PI*195.9977*t))*(0.75+0.25*sin(2*PI*t/8)):s=48000:d={duration}");
+            encoder.args([
+                "-f",
+                "lavfi",
+                "-i",
+                &audio,
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "160k",
+                "-af",
+                &format!(
+                    "volume={},afade=t=in:d=0.5,afade=t=out:st={}:d=0.5",
+                    job.spec.volume.unwrap_or(0.3),
+                    (duration - 0.5).max(0.0)
+                ),
+                "-t",
+                &duration.to_string(),
+            ]);
+        } else {
+            encoder.arg("-an");
+        }
+        let mut child = encoder
             .args([
                 "-frames:v",
                 &job.spec.frames.to_string(),
@@ -263,6 +301,26 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
             return Err("El vídeo no coincide con los ajustes solicitados".into());
         }
         fs::create_dir(&dest).map_err(err)?;
+        if job.spec.soundtrack {
+            let audio = command(&p)
+                .args([
+                    "-v",
+                    "error",
+                    "-select_streams",
+                    "a:0",
+                    "-show_entries",
+                    "stream=codec_name,duration",
+                    "-of",
+                    "json",
+                ])
+                .arg(&partial)
+                .output()
+                .map_err(err)?;
+            let track: Value = serde_json::from_slice(&audio.stdout).map_err(err)?;
+            if !audio.status.success() || track["streams"][0]["codec_name"] != "aac" {
+                return Err("No se pudo validar el audio del vídeo".into());
+            }
+        }
         fs::rename(&partial, dest.join("recorrido.mp4")).map_err(err)?;
         fs::copy(job.dir.join("frame-000000.png"), dest.join("poster.png")).map_err(err)?;
         fs::write(
@@ -299,6 +357,8 @@ mod tests {
                 frames: 150,
                 mp4: false,
                 quality: None,
+                soundtrack: false,
+                volume: None,
             }
         )
         .is_err());
@@ -316,6 +376,8 @@ mod tests {
                 frames: 1,
                 mp4: false,
                 quality: None,
+                soundtrack: false,
+                volume: None,
             },
         )
         .unwrap();
@@ -333,6 +395,8 @@ mod tests {
             frames: 5400,
             mp4: false,
             quality: Some("draft".into()),
+            soundtrack: false,
+            volume: None,
         };
         let job = start(d.path(), spec).unwrap();
         cancel(&job).unwrap();
@@ -343,6 +407,8 @@ mod tests {
             frames: 5401,
             mp4: false,
             quality: Some("draft".into()),
+            soundtrack: false,
+            volume: None,
         };
         assert!(start(d.path(), invalid).is_err());
         let quality = VideoSpec {
@@ -352,6 +418,8 @@ mod tests {
             frames: 1,
             mp4: false,
             quality: Some("unknown".into()),
+            soundtrack: false,
+            volume: None,
         };
         assert!(start(d.path(), quality).is_err());
     }

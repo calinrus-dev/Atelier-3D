@@ -36,6 +36,10 @@ export function NumberField({
             return;
           }
           try {
+            if (text === String(+value.toFixed(3))) {
+              setInvalid(false);
+              return;
+            }
             const n = parseMeasure(text);
             onChange(n);
             setInvalid(false);

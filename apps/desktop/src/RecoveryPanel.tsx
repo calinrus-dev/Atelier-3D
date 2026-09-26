@@ -1,0 +1,74 @@
+import { useEffect, useState } from "react";
+import { invoke, native } from "./backend";
+import { validateProject, type Project } from "../../../packages/document";
+type Entry = {
+  id: string;
+  key: string;
+  name: string;
+  modified: string;
+  time: number;
+};
+export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
+  const [entries, setEntries] = useState<Entry[]>([]),
+    [query, setQuery] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (native)
+      void invoke<Entry[]>("recovery_list")
+        .then(setEntries)
+        .catch((e) => setError(String(e)));
+  }, []);
+  if (!native)
+    return (
+      <p>
+        Las copias de recuperación están disponibles en la aplicación de
+        escritorio.
+      </p>
+    );
+  return (
+    <div className="recovery-panel">
+      <p>
+        El autoguardado conserva hasta diez puntos de recuperación por proyecto,
+        separados al menos cinco minutos, y la copia del último guardado.
+        Recuperar abre un proyecto nuevo y conserva el original.
+      </p>
+      <label>
+        Buscar proyecto
+        <input value={query} onChange={(e) => setQuery(e.target.value)} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      {entries
+        .filter((e) =>
+          e.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+        )
+        .map((e) => (
+          <article className="recovery-item" key={e.id + e.key}>
+            <div>
+              <strong>{e.name}</strong>
+              <small>
+                {e.key === "backup"
+                  ? "Último guardado anterior"
+                  : new Date(e.time * 1000).toLocaleString()}
+              </small>
+            </div>
+            <button
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                void invoke("recovery_restore", { id: e.id, key: e.key })
+                  .then((d) => onOpen(validateProject(d)))
+                  .catch((e) => setError(String(e)))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Recuperar como copia
+            </button>
+          </article>
+        ))}
+      {entries.length === 0 && (
+        <p>Todavía no hay copias. Se crean al guardar proyectos.</p>
+      )}
+    </div>
+  );
+}

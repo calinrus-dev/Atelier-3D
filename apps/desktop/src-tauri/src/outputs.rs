@@ -33,11 +33,16 @@ fn save(root: &Path, items: &[Value]) -> Result<()> {
 pub fn record(root: &Path, mut item: Value) -> Result<Value> {
     confined(root, item["path"].as_str().ok_or("Falta archivo")?)?;
     if !item["projectId"].as_str().is_some_and(valid_id)
-        || !["mp4", "png", "glb", "web", "frames"].contains(&item["kind"].as_str().unwrap_or(""))
+        || !["mp4", "png", "glb", "web", "frames", "pdf"]
+            .contains(&item["kind"].as_str().unwrap_or(""))
     {
         return Err("Registro de exportación inválido".into());
     }
     item["id"] = json!(uuid::Uuid::new_v4().to_string());
+    item["created"] = json!(std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(err)?
+        .as_millis() as u64);
     let mut items = list(root)?;
     items.insert(0, item.clone());
     save(root, &items)?;
@@ -79,6 +84,7 @@ pub fn preview(root: &Path, id: &str) -> Result<(String, Arc<AtomicBool>)> {
     let mime = match file.extension().and_then(|s| s.to_str()) {
         Some("mp4") => "video/mp4",
         Some("png") => "image/png",
+        Some("pdf") => "application/pdf",
         Some("glb") => "model/gltf-binary",
         _ => return Err("Usa Abrir carpeta para esta salida".into()),
     };

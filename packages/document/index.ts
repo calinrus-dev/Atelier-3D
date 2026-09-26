@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { sectionSchema, measurementSchema } from "./precision";
+import { behaviorSchema } from "./behavior";
+import { mirrorSchema } from "./mirror";
+import { commercialSchema, budgetSchema, sourceInfoSchema } from "./commercial";
 import { filmSchema } from "./film";
 import { cameraSchema } from "./camera";
 import { openingSchema, cellSchema, validateRoomShape } from "./spatial";
-import {
-  lightSchema,
-  environmentSchema,
-} from "./environment";
+import { lightSchema, environmentSchema } from "./environment";
 
 const id = z
   .string()
@@ -79,6 +80,10 @@ export const materialSchema = z.object({
   metalness: z.number().min(0).max(1).optional(),
 });
 export const nodeSchema = z.object({
+  mirror: mirrorSchema.optional(),
+  behavior: behaviorSchema.optional(),
+  commercial: commercialSchema.optional(),
+  sourceInfo: sourceInfoSchema.optional(),
   id,
   parentId: id.nullable(),
   name: z.string().min(1).max(180),
@@ -130,6 +135,7 @@ export const optionSchema = z.object({
   published: z.boolean(),
 });
 export const lightingSchema = z.object({
+  section: sectionSchema.optional(),
   background: z.union([
     z.literal("auto"),
     z.string().regex(/^#[a-fA-F0-9]{6}$/),
@@ -155,6 +161,35 @@ export const catalogCollectionSchema = z.object({
 });
 export type CatalogCollection = z.infer<typeof catalogCollectionSchema>;
 export const projectSchema = z.object({
+  resourcePack: z
+    .object({
+      version: z.literal(1),
+      entries: z
+        .array(
+          z.object({
+            name: z.string().min(1).max(180),
+            nodeIds: z.array(id).min(1).max(10000),
+            category: z.string().max(100),
+            tags: z.array(z.string().max(100)).max(100),
+            thumbnail: z
+              .string()
+              .max(1500000)
+              .refine(
+                (s) =>
+                  !s ||
+                  /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(
+                    s,
+                  ),
+              ),
+            revision: z.string().max(180),
+          }),
+        )
+        .min(1)
+        .max(100),
+    })
+    .optional(),
+  budget: budgetSchema.optional(),
+  measurements: z.array(measurementSchema).max(100).optional(),
   format: z.literal("atelier-project"),
   version: z.literal(1),
   id,

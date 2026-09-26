@@ -29,6 +29,7 @@ Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones dire
 - qrcode 1.5.4 — MIT
 - react 19.3.0 — MIT
 - react-dom 19.3.0 — MIT
+- regenerator-runtime 0.14.1 — MIT
 - three 0.170.0 — MIT
 - three 0.186.1 — MIT
 - three-gpu-pathtracer 0.0.24 — MIT

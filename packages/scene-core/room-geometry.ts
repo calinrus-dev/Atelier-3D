@@ -50,6 +50,7 @@ export function roomGeometry(
       (s) => s.edge === e.id && u >= s.start - 1e-6 && u <= s.end + 1e-6,
     );
     const half = interval && depth === t;
+    // Keep glass and trim centred on the wall independently of their thickness.
     const cross = (outward * (interval?.gap ?? t)) / (half ? 4 : 2),
       d = half ? interval.gap / 2 : depth;
     return e.horizontal
@@ -186,14 +187,7 @@ export function roomGeometry(
         if (o.frame) {
           for (const u of [o.offset - trim / 2, o.offset + o.width + trim / 2])
             make(
-              edgeBlock(
-                e,
-                u,
-                o.sill + o.height / 2,
-                trim,
-                o.height + trim,
-                t + 0.02,
-              ),
+              edgeBlock(e, u, o.sill + o.height / 2, trim, o.height, t + 0.02),
             );
           make(
             edgeBlock(

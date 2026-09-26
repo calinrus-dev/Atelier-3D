@@ -18,6 +18,14 @@ try {
   });
   if (await back.isVisible()) await back.click();
   await page.keyboard.press("Escape");
+  await page
+    .locator(".scene-viewport .view-switch")
+    .getByRole("button", { name: "Escena", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Encuadrar toda la escena", exact: true })
+    .click();
+  await page.waitForTimeout(700);
   await page.getByRole("button", { name: "Exportar ↗", exact: true }).click();
   await page.getByRole("button", { name: /Foto HD/ }).click();
   const dialog = page.getByRole("dialog", { name: "Foto HD", exact: true });

@@ -65,9 +65,17 @@ export function WalkControls({
             (p) => p?.connected && p.mapping !== "xr-standard",
           ) ?? null;
       } catch {}
+      // Walking owns the controller while its window is active. Toolbar
+      // buttons must not require a second click on the canvas to resume.
+      const viewport = gl.domElement.closest(".scene-viewport");
       const focused =
-        document.activeElement === gl.domElement.closest(".scene-viewport") ||
-        document.pointerLockElement === gl.domElement;
+        !!viewport?.getClientRects().length &&
+        !inputOwnsKeyboard(document.activeElement) &&
+        !Array.from(
+          document.querySelectorAll(
+            '[role="dialog"], .command-popover, .context-menu',
+          ),
+        ).some((element) => element.getClientRects().length > 0);
       const sample = reader.read(
         current,
         gamepad,

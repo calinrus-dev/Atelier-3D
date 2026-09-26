@@ -46,6 +46,9 @@ export function useAppearance(props: Input) {
     const update = () => {
       document.documentElement.dataset.theme =
         theme === "system" ? (media.matches ? "dark" : "light") : theme;
+      document.documentElement.style.backgroundColor = "var(--app)";
+      document.documentElement.style.colorScheme =
+        document.documentElement.dataset.theme;
       const colors = accessibleAccent(
         accent,
         document.documentElement.dataset.theme === "dark",

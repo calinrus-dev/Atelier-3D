@@ -66,6 +66,10 @@ jobs:
         with:
           toolchain: "1.96.0"
           components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2, pinned
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          shared-key: windows-native
       - run: npm ci
       - run: npm run build
       - run: node scripts/build-native-video.mjs

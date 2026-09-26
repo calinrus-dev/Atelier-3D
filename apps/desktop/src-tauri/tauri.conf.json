@@ -17,7 +17,8 @@
         "height": 940,
         "minWidth": 1000,
         "minHeight": 680,
-        "transparent": true,
+        "transparent": false,
+        "backgroundColor": "#e5e4dd",
         "zoomHotkeysEnabled": true
       }
     ],

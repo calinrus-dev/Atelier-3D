@@ -89,12 +89,14 @@ export function PhotoPanel({
               ),
         );
     } catch (error) {
-      if (mounted.current)
+      if (mounted.current) {
+        setSamples(0);
         setMessage(
           abort.signal.aborted
             ? uiText("Preparación cancelada. Puedes iniciar una nueva captura.")
             : String(error),
         );
+      }
       release();
     } finally {
       running.current = false;

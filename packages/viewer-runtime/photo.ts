@@ -56,7 +56,7 @@ export class PhotoRenderer {
   readonly camera!: PerspectiveCamera | OrthographicCamera;
   readonly warnings: string[] = [];
   private tracer!: WebGLPathTracer;
-  private worker!: GenerateMeshBVHWorker;
+  private worker?: GenerateMeshBVHWorker;
   private environment!: Texture;
   private releases: (() => void)[] = [];
   private disposed = false;
@@ -230,6 +230,12 @@ export class PhotoRenderer {
         ),
       );
   }
+  private releaseWorker() {
+    // WorkerBase.dispose is not idempotent. Cancellation and teardown can race.
+    const worker = this.worker;
+    this.worker = undefined;
+    worker?.dispose();
+  }
   private prepareGeometry() {
     const instances: InstancedMesh[] = [],
       unsupported = new Set<string>();
@@ -398,12 +404,12 @@ export class PhotoRenderer {
         }),
         new Promise<never>((_, reject) => {
           cancel = () => {
-            this.worker.dispose();
+            this.releaseWorker();
             reject(new DOMException("Preparación cancelada", "AbortError"));
           };
           signal.addEventListener("abort", cancel, { once: true });
           timer = setTimeout(() => {
-            this.worker.dispose();
+            this.releaseWorker();
             reject(Error(uiText("No se pudo preparar la geometría a tiempo.")));
           }, 120000);
         }),
@@ -479,7 +485,7 @@ export class PhotoRenderer {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.worker?.dispose();
+    this.releaseWorker();
     this.tracer?.dispose();
     this.environment?.dispose();
     this.releases.forEach((fn) => fn());

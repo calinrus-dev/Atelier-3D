@@ -248,16 +248,16 @@ fn appearance_save(
     }
     if let Some(window) = app.get_webview_window("main") {
         window.set_theme(native_theme).map_err(err)?;
-        #[cfg(windows)]
-        {
-            use tauri::window::{Effect, EffectsBuilder};
-            let effect = match native_theme {
-                Some(tauri::Theme::Dark) => Effect::MicaDark,
-                Some(tauri::Theme::Light) => Effect::MicaLight,
-                _ => Effect::Mica,
-            };
-            let _ = window.set_effects(EffectsBuilder::new().effect(effect).build());
-        }
+        // Keep WebView and window opaque: transparent Mica composition can
+        // flash black/white when resizing or recreating a WebGL surface.
+        let dark = window.theme().map_err(err)? == tauri::Theme::Dark;
+        window
+            .set_background_color(Some(if dark {
+                tauri::utils::config::Color(21, 25, 23, 255)
+            } else {
+                tauri::utils::config::Color(229, 228, 221, 255)
+            }))
+            .map_err(err)?;
     }
     storage::atomic(
         &s.root.join("appearance.json"),

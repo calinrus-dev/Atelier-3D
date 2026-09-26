@@ -26,6 +26,60 @@ import { roomGeometry } from "../packages/scene-core/room-geometry";
 import { applyBehaviors } from "../packages/scene-core/behaviors";
 import { capsuleClear } from "../packages/scene-core/spatial-index";
 const hash = "a".repeat(64);
+it("window trim has no overlapping corner faces and glass remains inside the wall", () => {
+  const d = newProject(),
+    r = add(d);
+  const edge = roomTiles(r.roomConfig!).edges.find((e) => e.side === "north")!;
+  configureRoom(d.nodes, r.id, {
+    ...r.roomConfig!,
+    openings: [
+      {
+        id: "window",
+        wall: edge.id,
+        kind: "window",
+        offset: 1,
+        width: 1.2,
+        height: 1,
+        sill: 1,
+        frame: true,
+        glass: true,
+      },
+    ],
+  });
+  const node = d.nodes.find(
+    (n) => n.parentId === r.id && n.surfaceRole === "north",
+  )!;
+  const result = roomGeometry(r.roomConfig!, node);
+  const boxes = result.decorations
+    .filter((m) => m.name === "Marco")
+    .map((m) => {
+      m.matrixAutoUpdate = false;
+      m.matrix.fromArray(node.matrix);
+      m.updateMatrixWorld(true);
+      return new Box3().setFromObject(m);
+    });
+  expect(boxes).toHaveLength(4);
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const overlap = boxes[i]
+        .clone()
+        .intersect(boxes[j])
+        .getSize(new Vector3());
+      expect(Math.min(overlap.x, overlap.y, overlap.z)).toBeLessThan(1e-5);
+    }
+  const glass = result.decorations.find((m) => m.name === "Vidrio")!;
+  glass.matrixAutoUpdate = false;
+  glass.matrix.fromArray(node.matrix);
+  glass.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(glass);
+  expect(box.getCenter(new Vector3()).z).toBeCloseTo(
+    -(r.roomConfig!.depth + r.roomConfig!.thickness) / 2,
+    5,
+  );
+  expect(box.getSize(new Vector3()).z).toBeCloseTo(0.012, 5);
+  result.geometry.dispose();
+  result.decorations.forEach(disposeSource);
+});
 it("a corridor with two joined rooms has no invisible solid across its second doorway", () => {
   const d = newProject(),
     hall = add(d),

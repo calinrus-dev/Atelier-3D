@@ -18,7 +18,8 @@ const snapshot = (page: Page) =>
 test("workspace: selección actual, atajos, bloqueo y diálogos exclusivos", async ({
   page,
 }) => {
-  page.setDefaultTimeout(15000);
+  // First WebGL shader compilation on CI's software renderer can exceed 15s.
+  page.setDefaultTimeout(60000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1200, height: 760 });

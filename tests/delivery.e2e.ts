@@ -1,6 +1,23 @@
 import { test, expect } from "@playwright/test";
 import { writeFile, mkdir } from "node:fs/promises";
 const root = "/@fs/" + process.cwd().replaceAll("\\", "/") + "/";
+test("foto progresiva: refinar, PNG y cancelar antes de cerrar", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("http://127.0.0.1:1420/qa.html");
+  const result = await page.evaluate(
+    async (root) =>
+      (await import(root + "tests/acceptance-photo.ts")).photoAcceptance(),
+    root,
+  );
+  expect(result.samples).toBeGreaterThanOrEqual(1);
+  expect(result.refined).toBeGreaterThan(result.samples);
+  expect(result.pngBytes).toBeGreaterThan(1000);
+  expect(result.aborted).toBe(true);
+  expect(errors).toEqual([]);
+});
 test("publicación real: PBR, HDR, audio, luz indirecta y dos escenarios", async ({
   page,
 }) => {

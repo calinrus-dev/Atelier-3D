@@ -13,6 +13,7 @@ export function WalkControls({
   onCamera,
   gesture,
   sensitivity,
+  speed = 1.3,
   disabled,
 }: {
   built: BuiltScene | null;
@@ -21,6 +22,7 @@ export function WalkControls({
   onCamera?: (c: CameraState) => void;
   gesture: GestureSession;
   sensitivity: number;
+  speed?: number;
   disabled?: boolean;
 }) {
   const { camera, gl, invalidate } = useThree();
@@ -31,6 +33,7 @@ export function WalkControls({
   const initializedRoom = useRef<string | undefined>(undefined);
   const last = useRef(0),
     stride = useRef(0);
+  const velocity = useRef(new Vector3());
   const latestCamera = useRef(onCamera);
   latestCamera.current = onCamera;
   const publish = useCallback(() => {
@@ -141,15 +144,22 @@ export function WalkControls({
       blur = () => {
         if (keys.current.size || dragging) publish();
         keys.current.clear();
+        velocity.current.set(0, 0, 0);
         dragging = false;
       };
     const press = (e: PointerEvent) => {
-      if (disabled || e.button !== 0) return;
+      if (
+        disabled ||
+        ![0, 2].includes(e.button) ||
+        document.pointerLockElement === canvas
+      )
+        return;
       dragging = true;
       previous = { x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
     };
     const move = (e: PointerEvent) => {
+      if (document.pointerLockElement === canvas) return;
       if (!dragging) return;
       if (!gesture.move(e) || !gesture.claim("walk")) return;
       look.current.y -= (e.clientX - previous.x) * 0.003 * sensitivity;
@@ -164,6 +174,22 @@ export function WalkControls({
       camera.quaternion.setFromEuler(look.current);
       invalidate();
     };
+    const lockedMove = (e: MouseEvent) => {
+      if (disabled || document.pointerLockElement !== canvas) return;
+      look.current.y -= e.movementX * 0.002 * sensitivity;
+      look.current.x = Math.max(
+        -1.45,
+        Math.min(1.45, look.current.x - e.movementY * 0.002 * sensitivity),
+      );
+      camera.quaternion.setFromEuler(look.current);
+      invalidate();
+    };
+    const lockChanged = () => {
+      blur();
+      canvas
+        .closest<HTMLElement>(".scene-viewport")
+        ?.focus({ preventScroll: true });
+    };
     const release = () => {
       if (dragging) publish();
       dragging = false;
@@ -177,6 +203,8 @@ export function WalkControls({
     window.addEventListener("keydown", down, true);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", blur);
+    document.addEventListener("mousemove", lockedMove);
+    document.addEventListener("pointerlockchange", lockChanged);
     document.addEventListener("focusin", focusChanged);
     document.addEventListener("visibilitychange", visibilityChanged);
     canvas.addEventListener("pointerdown", press);
@@ -188,6 +216,9 @@ export function WalkControls({
       window.removeEventListener("keydown", down, true);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
+      document.removeEventListener("mousemove", lockedMove);
+      document.removeEventListener("pointerlockchange", lockChanged);
+      if (document.pointerLockElement === canvas) document.exitPointerLock();
       document.removeEventListener("focusin", focusChanged);
       document.removeEventListener("visibilitychange", visibilityChanged);
       canvas.removeEventListener("pointerdown", press);
@@ -213,12 +244,17 @@ export function WalkControls({
           .applyAxisAngle(new Vector3(0, 1, 0), look.current.y),
         distance =
           Math.min(delta, 0.05) *
-          (k.has("ShiftLeft") || k.has("ShiftRight") ? 2.2 : 1.3);
+          speed *
+          (k.has("ShiftLeft") || k.has("ShiftRight") ? 1.7 : 1);
+      velocity.current.lerp(
+        direction,
+        1 - Math.exp(-18 * Math.min(delta, 0.05)),
+      );
       if (built) {
         const next = walkStep(
           built.group,
           camera.position,
-          direction.multiplyScalar(distance),
+          velocity.current.clone().multiplyScalar(distance),
           baseY.current,
           height,
         );
@@ -230,7 +266,7 @@ export function WalkControls({
         }
       }
       invalidate();
-    }
+    } else velocity.current.set(0, 0, 0);
     if (
       onCamera &&
       camera instanceof PerspectiveCamera &&

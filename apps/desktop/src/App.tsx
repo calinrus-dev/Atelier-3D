@@ -1,3 +1,10 @@
+import { ShortcutHelp } from "./ShortcutHelp";
+import { LicensePanel } from "./LicenseGate";
+import {
+  matches,
+  useShortcuts,
+  shortcutLabel,
+} from "../../../packages/viewer-runtime/shortcuts";
 import {
   readNavigation,
   type NavigationSettings,
@@ -248,6 +255,7 @@ export function App() {
     setContextMenu({ x, y });
   }, []);
   const [isolated, setIsolated] = useState<string[] | null>(null);
+  const shortcuts = useShortcuts();
   const [navigationSettings, setNavigationSettings] = useState(readNavigation);
   const [snap, setSnap] = useState(
     () => localStorage.getItem("atelier-snap") === "true",
@@ -719,10 +727,20 @@ export function App() {
         ["+", "=", "-", "0"].includes(key)
       )
         e.preventDefault();
-      if ((e.ctrlKey || e.metaKey) && key === "s") {
+      if (matches(e, "save", shortcuts)) {
         e.preventDefault();
         if (doc && !busy && !videoActive && !interacting)
           void run("Guardando…", save);
+        return;
+      }
+      if (
+        matches(e, "help", shortcuts) &&
+        !dialog &&
+        !(e.target instanceof HTMLInputElement) &&
+        !(e.target instanceof HTMLTextAreaElement)
+      ) {
+        e.preventDefault();
+        setDialog("shortcuts");
         return;
       }
       if (
@@ -810,59 +828,69 @@ export function App() {
         return;
       }
       if (drawWall) return;
-      if (key === "v" && !e.ctrlKey && !e.metaKey) {
+      if (matches(e, "walk", shortcuts)) {
         setViewMode((v) => (v === "walk" ? "scene" : "walk"));
         e.preventDefault();
         return;
       }
       if (viewMode === "walk") return;
-      if (key === "f2" && selected && !compare) {
+      if (matches(e, "rename", shortcuts) && selected && !compare) {
         e.preventDefault();
         setRenaming({ id: selected.id, value: selected.name });
         return;
       }
       if (
         compare &&
-        (e.ctrlKey ||
-          e.metaKey ||
-          ["delete", "backspace", "m", "r", "e"].includes(key))
+        (
+          [
+            "undo",
+            "redo",
+            "duplicate",
+            "delete",
+            "move",
+            "rotate",
+            "scale",
+          ] as const
+        ).some((id) => matches(e, id, shortcuts))
       )
         return;
-      if ((e.ctrlKey || e.metaKey) && key === "z") {
+      const action = (id: Parameters<typeof matches>[1]) =>
+        matches(e, id, shortcuts);
+      if (action("undo")) {
         e.preventDefault();
-        if (e.shiftKey) state.redo();
-        else state.undo();
-      }
-      if ((e.ctrlKey || e.metaKey) && key === "y") {
+        state.undo();
+      } else if (action("redo")) {
         e.preventDefault();
         state.redo();
-      }
-      if ((e.ctrlKey || e.metaKey) && key === "d") {
+      } else if (action("duplicate")) {
         e.preventDefault();
         duplicate();
-        return;
-      }
-      if (key === "delete" || key === "backspace") {
+      } else if (action("delete")) {
         e.preventDefault();
         removeSelection();
-        return;
-      }
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (key === "f") {
+      } else if (action("focus")) {
         e.preventDefault();
-        if (e.shiftKey) setFocus((value) => !value);
-        else navigationRef.current?.frame?.(state.selection);
-      }
-      if (key === "b") {
+        setFocus((value) => !value);
+      } else if (action("frame")) {
+        e.preventDefault();
+        navigationRef.current?.frame?.(state.selection);
+      } else if (action("library")) {
         e.preventDefault();
         setFocus(false);
         setDrawer((value) => !value);
-      }
-      if (key === "q") useEditor.setState({ tool: "select" });
-      if (key === "m") useEditor.setState({ tool: "translate" });
-      if (key === "r") useEditor.setState({ tool: "rotate" });
-      if (key === "e") useEditor.setState({ tool: "scale" });
-      if (key === "f1" || key === "?") {
+      } else if (action("select")) {
+        e.preventDefault();
+        useEditor.setState({ tool: "select" });
+      } else if (action("move")) {
+        e.preventDefault();
+        useEditor.setState({ tool: "translate" });
+      } else if (action("rotate")) {
+        e.preventDefault();
+        useEditor.setState({ tool: "rotate" });
+      } else if (action("scale")) {
+        e.preventDefault();
+        useEditor.setState({ tool: "scale" });
+      } else if (action("help")) {
         e.preventDefault();
         setDialog("shortcuts");
       }
@@ -870,6 +898,7 @@ export function App() {
     window.addEventListener("keydown", keys);
     return () => window.removeEventListener("keydown", keys);
   }, [
+    shortcuts,
     state,
     object,
     selectionObject,
@@ -2260,7 +2289,7 @@ export function App() {
                 <button
                   aria-label="Biblioteca de modelos"
                   aria-pressed={drawer && !focus}
-                  title="Abrir o cerrar biblioteca · B"
+                  title={`Abrir o cerrar biblioteca · ${shortcutLabel(shortcuts.library)}`}
                   onClick={() => {
                     setFocus(false);
                     setDrawer(!drawer || focus);
@@ -2271,21 +2300,21 @@ export function App() {
                 </button>
                 <button
                   onClick={() => setDialog("shortcuts")}
-                  title="Atajos y navegación · F1"
+                  title={`Atajos y navegación · ${shortcutLabel(shortcuts.help)}`}
                 >
                   Ayuda
                 </button>
               </nav>
               <div className="top-actions">
                 <button
-                  title="Deshacer · Ctrl+Z"
+                  title={`Deshacer · ${shortcutLabel(shortcuts.undo)}`}
                   disabled={!state.past.length || !!busy}
                   onClick={state.undo}
                 >
                   ↶
                 </button>
                 <button
-                  title="Rehacer · Ctrl+Y"
+                  title={`Rehacer · ${shortcutLabel(shortcuts.redo)}`}
                   disabled={!state.future.length || !!busy}
                   onClick={state.redo}
                 >
@@ -2521,7 +2550,7 @@ export function App() {
                     (m, i) => (
                       <button
                         key={m}
-                        title={`${["Seleccionar · Q", "Mover · M", "Girar · R", "Tamaño · E"][i]}`}
+                        title={`${["Seleccionar", "Mover", "Girar", "Tamaño"][i]} · ${shortcutLabel(shortcuts[(["select", "move", "rotate", "scale"] as const)[i]])}`}
                         aria-pressed={state.tool === m}
                         onClick={() => useEditor.setState({ tool: m })}
                       >
@@ -2557,7 +2586,7 @@ export function App() {
                       navigationRef.current?.frame?.(state.selection);
                     }}
                   >
-                    Centrar <kbd>F</kbd>
+                    Centrar <kbd>{shortcutLabel(shortcuts.frame)}</kbd>
                   </button>
                   <button onClick={() => setFocus(!focus)}>
                     {focus ? "Mostrar paneles" : "Concentración"}
@@ -2839,6 +2868,7 @@ export function App() {
                 )}
                 <Viewport
                   navigationSettings={navigationSettings}
+                  onNavigationSettings={changeNavigation}
                   inputDisabled={
                     !!dialog || !!contextMenu || !!busy || videoActive
                   }
@@ -3927,7 +3957,7 @@ export function App() {
                   setContextMenu(null);
                 }}
               >
-                Renombrar <kbd>F2</kbd>
+                Renombrar <kbd>{shortcutLabel(shortcuts.rename)}</kbd>
               </button>
             )}
             <button
@@ -3937,7 +3967,7 @@ export function App() {
                 setContextMenu(null);
               }}
             >
-              Centrar pieza <kbd>F</kbd>
+              Centrar pieza <kbd>{shortcutLabel(shortcuts.frame)}</kbd>
             </button>
             {!multiple &&
               !selected.roomConfig &&
@@ -4173,6 +4203,10 @@ export function App() {
           <h3>Apariencia</h3>
           {themeControl}
         </section>
+        <details>
+          <summary>Licencia</summary>
+          <LicensePanel />
+        </details>
         <NavigationPreferences
           value={navigationSettings}
           onChange={changeNavigation}
@@ -4262,124 +4296,7 @@ export function App() {
         open={dialog === "shortcuts"}
         onClose={() => setDialog(null)}
       >
-        <div className="shortcut-groups">
-          <section>
-            <h3>En la escena</h3>
-            <p>
-              <kbd>Alt + flechas</kbd> mueve la pieza 10 cm según la vista; con
-              Mayús, 1 cm. <kbd>Alt + RePág / AvPág</kbd> cambia la altura de la
-              pieza. <kbd>[ / ]</kbd> gira 15°; con Mayús, 90°. «Límites» evita
-              salir de la estancia y solaparse con otros muebles mediante cajas
-              aproximadas.
-            </p>
-            <p>
-              <kbd>V</kbd> primera persona · <kbd>W A S D</kbd> o flechas para
-              caminar · arrastrar para mirar · <kbd>Esc</kbd> salir. Al colocar:{" "}
-              <kbd>R</kbd> gira 90° y <kbd>Esc</kbd> cancela.
-            </p>
-            <p>
-              Clic selecciona. Alt + arrastre o rueda pulsada gira la vista;
-              Espacio + arrastre o Mayús + rueda pulsada desplaza. La rueda
-              acerca hacia el cursor. En el perfil Touchpad, dos dedos desplazan
-              y pinch acerca. El clic derecho abre las acciones de la pieza.
-            </p>
-            <dl>
-              <div>
-                <dt>Seleccionar una pieza</dt>
-                <dd>Clic en la escena o en el árbol</dd>
-              </div>
-              <div>
-                <dt>Añadir o quitar de la selección</dt>
-                <dd>
-                  <kbd>Ctrl / Mayús + clic</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Duplicar / quitar selección</dt>
-                <dd>
-                  <kbd>Ctrl + D</kbd> / <kbd>Supr</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Seleccionar / mover / girar / tamaño</dt>
-                <dd>
-                  <kbd>Q</kbd> <kbd>M</kbd> <kbd>R</kbd> <kbd>E</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Centrar selección o escena</dt>
-                <dd>
-                  <kbd>F</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Acercar / alejar cámara</dt>
-                <dd>
-                  <kbd>+</kbd> <kbd>−</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Encuadrar toda la escena</dt>
-                <dd>
-                  <kbd>0</kbd> / <kbd>Inicio</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Cámara · con el visor enfocado</dt>
-                <dd>
-                  <kbd>Flechas</kbd> desplazan · <kbd>Mayús + flechas</kbd>{" "}
-                  giran. Mantén para continuar y suelta para detener. En Planta
-                  ambas desplazan.
-                </dd>
-              </div>
-              <div>
-                <dt>Cancelar una transformación</dt>
-                <dd>
-                  <kbd>Esc</kbd>
-                </dd>
-              </div>
-            </dl>
-          </section>
-          <section>
-            <h3>Tu trabajo</h3>
-            <dl>
-              <div>
-                <dt>Guardar</dt>
-                <dd>
-                  <kbd>Ctrl + S</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Deshacer / rehacer</dt>
-                <dd>
-                  <kbd>Ctrl + Z</kbd> <kbd>Ctrl + Y</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Abrir o cerrar biblioteca</dt>
-                <dd>
-                  <kbd>B</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Modo concentración</dt>
-                <dd>
-                  <kbd>Mayús + F</kbd>
-                </dd>
-              </div>
-              <div>
-                <dt>Esta ayuda</dt>
-                <dd>
-                  <kbd>F1</kbd>
-                </dd>
-              </div>
-            </dl>
-          </section>
-        </div>
-        <p className="help-route">
-          Importa una habitación → selecciona una pieza → edita o guarda un
-          recurso → presenta y exporta.
-        </p>
+        <ShortcutHelp />
       </DialogBox>
       <DialogBox
         title="Importar habitación"

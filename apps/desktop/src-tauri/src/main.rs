@@ -1,5 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod importer;
+mod license_platform;
+mod license_protocol;
+mod licensing;
 mod outputs;
 mod storage;
 mod video;
@@ -22,8 +25,13 @@ struct AppState {
     preview: Mutex<Option<Arc<AtomicBool>>>,
     preview_url: Mutex<Option<String>>,
     external_preview: Mutex<Option<Arc<AtomicBool>>>,
+    license_lock: Mutex<()>,
 }
 impl AppState {
+    fn require_license(&self) -> Result<()> {
+        let _guard = self.license_lock.lock().unwrap();
+        licensing::require(&self.root)
+    }
     fn release_preview(&self, flag: Arc<AtomicBool>) {
         let retained = self.external_preview.lock().unwrap();
         if !retained
@@ -33,6 +41,35 @@ impl AppState {
             flag.store(true, Ordering::SeqCst);
         }
     }
+}
+#[tauri::command]
+fn license_status(s: State<AppState>) -> Result<licensing::LicenseStatus> {
+    let _guard = s.license_lock.lock().unwrap();
+    licensing::status(&s.root)
+}
+#[tauri::command]
+fn license_activate(s: State<AppState>, text: String) -> Result<licensing::LicenseStatus> {
+    let _guard = s.license_lock.lock().unwrap();
+    licensing::activate(&s.root, &text)
+}
+#[tauri::command]
+async fn license_choose(s: State<'_, AppState>) -> Result<Option<licensing::LicenseStatus>> {
+    let text = tauri::async_runtime::spawn_blocking(|| -> Result<Option<String>> {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Licencia Atelier", &["atelier-license"])
+            .pick_file()
+        else {
+            return Ok(None);
+        };
+        if fs::metadata(&path).map_err(err)?.len() > 16384 {
+            return Err("Archivo de licencia demasiado grande".into());
+        }
+        Ok(Some(fs::read_to_string(path).map_err(err)?))
+    })
+    .await
+    .map_err(err)??;
+    let _guard = s.license_lock.lock().unwrap();
+    text.map(|t| licensing::activate(&s.root, &t)).transpose()
 }
 #[tauri::command]
 fn output_list(s: State<AppState>) -> Result<Vec<Value>> {
@@ -76,6 +113,7 @@ fn catalogs_read(s: State<AppState>) -> Result<Value> {
 }
 #[tauri::command]
 fn catalogs_save(s: State<AppState>, catalogs: Value) -> Result<()> {
+    s.require_license()?;
     let items = catalogs.as_array().ok_or("Catálogos inválidos")?;
     if items.len() > 200
         || items.iter().any(|c| {
@@ -145,6 +183,7 @@ fn recent_projects(s: State<AppState>) -> Result<Vec<Value>> {
 }
 #[tauri::command]
 fn project_delete(s: State<AppState>, id: String) -> Result<()> {
+    s.require_license()?;
     storage::remove_project(&s.root, &id)
 }
 #[tauri::command]
@@ -186,6 +225,7 @@ fn save_thumbnail(s: State<AppState>, id: String, data: String) -> Result<()> {
 }
 #[tauri::command]
 fn store_asset(s: State<AppState>, data: String) -> Result<String> {
+    s.require_license()?;
     storage::put_asset(&s.root, &storage::decode(&data, 200 * 1024 * 1024)?)
 }
 #[tauri::command]
@@ -225,6 +265,7 @@ fn library_list(s: State<AppState>) -> Result<Vec<Value>> {
 }
 #[tauri::command]
 fn library_save(s: State<AppState>, asset: Value) -> Result<()> {
+    s.require_license()?;
     let id = asset["id"].as_str().ok_or("ID ausente")?;
     if !storage::valid_id(id) {
         return Err("ID inválido".into());
@@ -291,6 +332,7 @@ async fn portable_open(s: State<'_, AppState>) -> Result<Option<Value>> {
 }
 #[tauri::command]
 fn save_output(s: State<AppState>, kind: String, data: String) -> Result<Value> {
+    s.require_license()?;
     let ext = match kind.as_str() {
         "png" => "png",
         "glb" => "glb",
@@ -310,6 +352,7 @@ fn export_web(
     poster: String,
     wrapper: String,
 ) -> Result<Value> {
+    s.require_license()?;
     storage::validate(&manifest["scene"])?;
     let bytes = storage::decode(&data, 200 * 1024 * 1024)?;
     let hash = storage::hash(&bytes);
@@ -508,6 +551,7 @@ async fn encoder_choose(s: State<'_, AppState>) -> Result<Value> {
 }
 #[tauri::command]
 fn video_start(s: State<AppState>, spec: video::VideoSpec) -> Result<String> {
+    s.require_license()?;
     let job = video::start(&s.root, spec)?;
     let id = job.id.clone();
     let mut jobs = s.jobs.lock().unwrap();
@@ -589,10 +633,14 @@ fn main() {
                 preview: Mutex::new(None),
                 preview_url: Mutex::new(None),
                 external_preview: Mutex::new(None),
+                license_lock: Mutex::new(()),
             });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            license_status,
+            license_activate,
+            license_choose,
             output_list,
             output_record,
             output_rename,

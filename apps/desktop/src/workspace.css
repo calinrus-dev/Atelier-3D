@@ -637,17 +637,135 @@ select {
   font-size: 0.78rem;
 }
 
-.architecture-panel > summary { display:flex; align-items:center; gap:.5rem; cursor:pointer; font-weight:600; padding:.45rem 0; }
-.architecture-panel > summary small { margin-left:auto; color:var(--muted); font-weight:400; }
-.architecture-panel[open] > :not(summary) { margin-top:.65rem; }
-.architecture-panel > label, .opening-item label { display:flex; flex-direction:column; gap:.35rem; }
-.architecture-panel .check { flex-direction:row; }
-.architecture-panel select, .architecture-panel > button { width:100%; }
-.apartment-plan { width:100%; max-height:150px; background:var(--app); border:1px solid var(--border); border-radius:8px; }
-.apartment-plan rect { cursor:pointer; }
-.opening-item { border-top:1px solid var(--border); padding:.5rem 0; }
-.opening-item summary { cursor:pointer; font-size:.9rem; }
-.field-error { color:var(--error); font-size:.85rem; }
-.tour-point { display:flex; gap:.2rem; align-items:center; }
-.tour-point span { flex:1; min-width:0; font-size:.8rem; color:var(--muted); }
-.triple { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35rem; }
+.architecture-panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.45rem 0;
+}
+.architecture-panel > summary small {
+  margin-left: auto;
+  color: var(--muted);
+  font-weight: 400;
+}
+.architecture-panel[open] > :not(summary) {
+  margin-top: 0.65rem;
+}
+.architecture-panel > label,
+.opening-item label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.architecture-panel .check {
+  flex-direction: row;
+}
+.architecture-panel select,
+.architecture-panel > button {
+  width: 100%;
+}
+.apartment-plan {
+  width: 100%;
+  max-height: 150px;
+  background: var(--app);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.apartment-plan rect {
+  cursor: pointer;
+}
+.opening-item {
+  border-top: 1px solid var(--border);
+  padding: 0.5rem 0;
+}
+.opening-item summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.field-error {
+  color: var(--error);
+  font-size: 0.85rem;
+}
+.tour-point {
+  display: flex;
+  gap: 0.2rem;
+  align-items: center;
+}
+.tour-point span {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+/* Preferences remain usable in short windows; help reflects the actual bindings. */
+.shortcut-help {
+  display: grid;
+  gap: 16px;
+}
+.shortcut-help p {
+  line-height: 1.55;
+}
+.shortcut-list {
+  display: grid;
+  gap: 6px;
+}
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+}
+.shortcut-row span {
+  display: grid;
+  gap: 3px;
+}
+.shortcut-row small {
+  opacity: 0.7;
+}
+.shortcut-row button {
+  min-width: 130px;
+}
+.license-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--app);
+  color: var(--text, #e6e9e4);
+  overflow: auto;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.license-gate main {
+  width: min(620px, 100%);
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+}
+.license-panel {
+  display: grid;
+  gap: 12px;
+}
+.license-panel label {
+  display: grid;
+  gap: 6px;
+}
+.license-panel input {
+  width: 100%;
+  font-family: monospace;
+  font-size: 0.85em;
+}
+.license-panel textarea {
+  width: 100%;
+  resize: vertical;
+}

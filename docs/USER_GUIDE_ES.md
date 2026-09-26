@@ -1,5 +1,18 @@
 # Guía de uso · Atelier 3D 0.5.0
 
+## Novedades 0.6 · Navegación y licencia
+
+**Ayuda** permite buscar acciones y cambiar sus atajos: pulsa la combinación actual y después la nueva. Avisa si está ocupada; Esc cancela. **Restablecer todos los atajos** recupera los originales. Los cambios se guardan en este equipo y las pistas se actualizan.
+
+En el visor, arrastra con el botón derecho para girar; Mayús+derecho desplaza. Clic derecho sin mover abre el menú. La rueda acerca/aleja. Configuración → Navegación permite elegir gesto, sensibilidad, velocidad de zoom, suavizado y zoom hacia el cursor. El perfil touchpad conserva desplazamiento con dos dedos y pinch.
+
+En **Recorrer**, WASD/flechas caminan y arrastrar con cualquier botón mira. Mayús acelera. Ajustes de recorrido permite cambiar velocidad y locomoción XR. En navegador hay **Mirada libre** para capturar el ratón y Esc para liberarlo; en escritorio utiliza arrastre. Las teclas actúan cuando el visor tiene el foco.
+
+En XR, el modo predeterminado apunta con el gatillo izquierdo y teletransporta al soltar solo si aparece un destino válido. La palanca derecha gira por pasos. Puedes elegir caminar con la izquierda y giro continuo. La altura procede del seguimiento físico. Estos controles están implementados; falta validarlos con un dispositivo real.
+
+La activación se consulta en **Configuración → Licencia**. Abre un archivo firmado para este equipo. Instrucciones del generador y renovación: [Licencias](LICENSES_ES.md).
+
+
 ## Piso completo
 
 Abre `piso.atelierproj` con **Abrir proyecto portable** en Inicio. Incluye salón, cocina, pasillo, dormitorio y baño, con un recorrido de vídeo editable. Es un ejemplo de escala y funcionamiento, no un levantamiento de una vivienda real.

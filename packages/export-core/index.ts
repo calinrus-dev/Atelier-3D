@@ -88,7 +88,7 @@ export async function publication(
       manifest: {
         format: "atelier-publication",
         version: 1,
-        runtimeVersion: "0.5.0",
+        runtimeVersion: "0.6.0",
         title: doc.name,
         scene: validateProject(scene),
       },

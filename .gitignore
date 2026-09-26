@@ -16,3 +16,6 @@ examples/
 .env.*
 *.pfx
 *.p12
+*.atelier-license
+issuer-key.dpapi
+manager-url.txt

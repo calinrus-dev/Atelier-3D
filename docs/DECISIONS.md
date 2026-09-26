@@ -1,5 +1,14 @@
 # Decisiones y límites
 
+## 0.6 · Navegación y licencias
+
+- Un registro de comandos gobierna ejecución, editor de atajos y tooltips. Los gestos continuos del visor permanecen fijos para evitar conflictos de contexto.
+- Derecho arrastrado orbita por defecto; el usuario puede conservar menú exclusivamente. El umbral de arrastre evita abrir menús después de navegar.
+- El escritorio WebView2 rechaza Pointer Lock en la prueba real. Se usa mirada por arrastre; la captura se ofrece solo en navegador, donde se ha probado.
+- XR conserva local-floor, altura física y rotación alrededor del usuario; teletransporte por defecto y continuo opcional. Validación física pendiente.
+- Ed25519 para licencias, DPAPI para la clave privada local. Emisor como binario Cargo con feature opcional, fuera del paquete distribuible. Duración de 30 días desde emisión, un código de instalación por licencia. Sin activación online ni promesas de DRM invulnerable.
+
+
 - Edición múltiple mediante un pivote común y delta de matriz en espacio mundo. Se capturan matrices locales y de los padres al empezar; se previsualiza sin cambiar la jerarquía y se confirma un comando al soltar. Esc restaura las matrices originales, sin decomponerlas a TRS. Los descendientes de otra raíz seleccionada se excluyen de la operación para evitar transformaciones dobles.
 - El límite de recuperación gráfica rodea solo el Canvas. El documento, la selección y el historial viven fuera, permitiendo reconstruir WebGL sin descartar cambios en memoria. Se validó una pérdida inducida de contexto en la release Windows; no un reinicio real del driver.
 - Los guardados del documento son FIFO y la miniatura usa un comando aparte. Los respaldos conservan la extensión original para que JSON y PNG no compartan destino. La escritura de una miniatura no modifica el respaldo del documento; no hay restauración automática de copias antiguas.

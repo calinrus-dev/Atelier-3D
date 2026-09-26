@@ -2,6 +2,7 @@ import {
   defaultNavigation,
   type NavigationSettings,
 } from "../../../packages/viewer-runtime/interaction";
+import { WalkPreferences } from "../../../packages/viewer-runtime/WalkPreferences";
 
 export function NavigationPreferences({
   value,
@@ -77,6 +78,54 @@ export function NavigationPreferences({
           </select>
         </label>
       </div>
+      <div className="settings-fields">
+        <label>
+          Arrastre con botón derecho
+          <select
+            aria-label="Arrastre con botón derecho"
+            value={value.rightDrag}
+            onChange={(e) =>
+              onChange({
+                rightDrag: e.target.value as NavigationSettings["rightDrag"],
+              })
+            }
+          >
+            <option value="orbit">Girar vista</option>
+            <option value="pan">Desplazar vista</option>
+            <option value="menu">Solo menú contextual</option>
+          </select>
+        </label>
+        <label>
+          Velocidad del zoom
+          <select
+            aria-label="Velocidad del zoom"
+            value={value.zoomSpeed}
+            onChange={(e) => onChange({ zoomSpeed: Number(e.target.value) })}
+          >
+            {[0.5, 0.75, 1, 1.5, 2].map((n) => (
+              <option key={n} value={n}>
+                {n}×
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.smoothZoom}
+          onChange={(e) => onChange({ smoothZoom: e.target.checked })}
+        />
+        Zoom suave
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.zoomToCursor}
+          onChange={(e) => onChange({ zoomToCursor: e.target.checked })}
+        />
+        Acercar hacia el cursor
+      </label>
       <label className="check">
         <input
           type="checkbox"
@@ -101,6 +150,8 @@ export function NavigationPreferences({
       <button onClick={() => onChange(defaultNavigation)}>
         Restablecer navegación
       </button>
+      <h3>Recorrido y XR</h3>
+      <WalkPreferences value={value} onChange={onChange} />
     </section>
   );
 }

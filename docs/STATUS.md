@@ -1,5 +1,20 @@
 # Estado real · 0.5.0 · 26/09/2026
 
+## Entrega 0.6 · Controles y activación local
+
+Implementado: ayuda con búsqueda y 21 atajos reasignables, detección de conflictos, restauración y persistencia; tooltips vinculados a los atajos elegidos. Las teclas continuas WASD/flechas y modificadores de transformación mantienen su función y no se reasignan.
+
+Ratón: botón derecho arrastrado orbita; Mayús+derecho desplaza; clic derecho sin arrastre conserva el menú. Configuración permite elegir otro comportamiento, sensibilidad, velocidad e inversión del zoom, suavizado y zoom al cursor. Se mantienen rueda pulsada, Alt, Espacio, touchpad y foco exclusivo del visor. Primera persona añade velocidad configurable, entrada gradual y mirada con ambos botones. En navegador funciona captura continua del ratón con salida Esc. **WebView2 la rechaza con WrongDocumentError en este equipo**: el escritorio utiliza arrastre y no ofrece un botón de captura inoperante.
+
+XR: teletransporte por arco con destino validado, movimiento continuo opcional, giro por pasos de 15/30/45° o continuo, alineación inicial con la vista y giro alrededor de la posición física del usuario. Suspender la sesión o perder el mando detiene la entrada. Se conserva la altura física; navegación en un nivel, sin escaleras ni locomoción física completa. Geometría y amortiguación tienen pruebas unitarias; **sesión con dispositivo y mandos físicos pendiente**, sin certificación universal.
+
+Licencias: verificación Ed25519 en Rust, duración exacta de 30 días desde emisión y vínculo al código de instalación de Windows. Activación por archivo o texto; caducidad y equipo ajeno se rechazan. Generador separado, sin Node, con clave privada DPAPI fuera del repositorio y de la app distribuible. Registro local de fecha con tolerancia de cinco minutos; no es protección infalible frente a administradores, clonación de Windows o parcheo del binario. Sin servidor de activación/revocación. Firma de licencia y firma Authenticode del ejecutable son distintas: el ejecutable/instalador siguen sin Authenticode.
+
+Pruebas y entrega: consultar el apartado 0.6 de QA_REPORT. La licencia del equipo principal está activada; la segunda se emite desde el gestor al recibir el código del otro equipo. El escritorio contiene accesos separados a la aplicación y al gestor privado. Guía: [LICENSES_ES.md](LICENSES_ES.md).
+
+Los apartados siguientes son históricos; sus limitaciones se sustituyen solo cuando una entrega posterior lo indica explícitamente.
+
+
 ## Continuación 0.5 · Piso, luces y recorridos
 
 - Repositorio registrado en Git local desde la base 0.4.1. No se ha publicado ni modificado Selector Starly. Inspector, marco de diálogos, paneles de piso/huecos/luces/recorrido y lógica espacial separados en módulos; App todavía concentra otras funciones.

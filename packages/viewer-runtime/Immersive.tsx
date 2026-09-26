@@ -1,9 +1,24 @@
 import { useEffect, useRef } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
-import { Box3, Vector3, Quaternion } from "three";
+import {
+  Box3,
+  Vector3,
+  Quaternion,
+  Group,
+  Line,
+  BufferGeometry,
+  LineBasicMaterial,
+  Mesh,
+  RingGeometry,
+  MeshBasicMaterial,
+  DoubleSide,
+  Euler,
+} from "three";
 import { walkStart, walkStep, xrAxes } from "./walking";
 import type { BuiltScene } from "./Viewport";
 import { diagnoseXR, type XRDiagnosis } from "./xr-capability";
+import type { NavigationSettings } from "./interaction";
+import { dampVelocity, teleportArc } from "./locomotion";
 export interface XRAction {
   supported: boolean;
   active: boolean;
@@ -17,13 +32,15 @@ export function Immersive({
   roomId,
   onReady,
   onActive,
+  settings,
 }: {
   built: BuiltScene | null;
   roomId?: string;
   onReady: (api: XRAction | null) => void;
   onActive: (active: boolean) => void;
+  settings: NavigationSettings;
 }) {
-  const { gl, camera, invalidate } = useThree();
+  const { gl, camera, scene, invalidate } = useThree();
   const latest = useRef({ built, roomId });
   latest.current = { built, roomId };
   const movement = useRef<{
@@ -31,27 +48,166 @@ export function Immersive({
     origin: Vector3;
     yaw: number;
     latched: boolean;
+    velocity: Vector3;
+    aiming: boolean;
+    destination: Vector3 | null;
+    calibrate: boolean;
+    entryYaw: number;
   } | null>(null);
-  useFrame((_, delta) => {
+  const pointer = useRef<{
+    group: Group;
+    line: Line<BufferGeometry, LineBasicMaterial>;
+    ring: Mesh<RingGeometry, MeshBasicMaterial>;
+  } | null>(null);
+  useEffect(() => {
+    const group = new Group(),
+      line = new Line(
+        new BufferGeometry(),
+        new LineBasicMaterial({ color: "#93d9a6", depthTest: false }),
+      ),
+      ring = new Mesh(
+        new RingGeometry(0.18, 0.23, 32),
+        new MeshBasicMaterial({
+          color: "#93d9a6",
+          side: DoubleSide,
+          depthTest: false,
+        }),
+      );
+    ring.rotation.x = -Math.PI / 2;
+    line.renderOrder = ring.renderOrder = 100;
+    group.add(line, ring);
+    group.visible = false;
+    scene.add(group);
+    pointer.current = { group, line, ring };
+    return () => {
+      scene.remove(group);
+      line.geometry.dispose();
+      line.material.dispose();
+      ring.geometry.dispose();
+      ring.material.dispose();
+      pointer.current = null;
+    };
+  }, [scene]);
+  useFrame((_, delta, frame) => {
     const m = movement.current,
       s = gl.xr.getSession();
-    if (!m || !s || !built || s.visibilityState !== "visible") return;
-    const viewer = gl.xr.getCamera(),
-      eye = viewer.getWorldPosition(new Vector3());
+    if (pointer.current) pointer.current.group.visible = false;
+    if (!m || !s || !built || s.visibilityState !== "visible") {
+      if (m) {
+        m.velocity.set(0, 0, 0);
+        m.aiming = false;
+        m.destination = null;
+        m.latched = true;
+      }
+      return;
+    }
+    const viewer = gl.xr.getCamera();
+    const worldReference = gl.xr.getReferenceSpace();
+    const viewerPose = worldReference && frame?.getViewerPose(worldReference);
+    const orientation = viewerPose?.transform.orientation;
+    const headRotation = orientation
+      ? new Quaternion(
+          orientation.x,
+          orientation.y,
+          orientation.z,
+          orientation.w,
+        )
+      : viewer.getWorldQuaternion(new Quaternion());
+    const head = viewerPose?.transform.position;
+    const eye = head
+      ? new Vector3(head.x, head.y, head.z)
+      : viewer.getWorldPosition(new Vector3());
     let changed = false;
+    if (m.calibrate && frame) {
+      const raw = frame.getViewerPose(m.reference);
+      if (raw) {
+        const p = raw.transform.position,
+          q = raw.transform.orientation;
+        m.yaw =
+          m.entryYaw -
+          new Euler().setFromQuaternion(
+            new Quaternion(q.x, q.y, q.z, q.w),
+            "YXZ",
+          ).y;
+        const horizontal = new Vector3(p.x, 0, p.z).applyAxisAngle(
+          new Vector3(0, 1, 0),
+          m.yaw,
+        );
+        m.origin.sub(horizontal);
+        m.calibrate = false;
+        changed = true;
+        eye
+          .copy(m.origin)
+          .add(
+            new Vector3(p.x, p.y, p.z).applyAxisAngle(
+              new Vector3(0, 1, 0),
+              m.yaw,
+            ),
+          );
+      }
+    }
+    let leftPresent = false;
     for (const source of s.inputSources) {
       if (source.gamepad?.mapping !== "xr-standard") continue;
       const [x, z] = xrAxes(source);
-      if (source.handedness === "left" && (x || z)) {
-        const forward = viewer.getWorldDirection(new Vector3());
+      if (source.handedness === "left") leftPresent = true;
+      if (source.handedness === "left" && settings.xrMove === "teleport") {
+        const pressed = source.gamepad.buttons[0]?.pressed === true;
+        const reference = gl.xr.getReferenceSpace();
+        const pose =
+          reference && frame?.getPose(source.targetRaySpace, reference);
+        if (pressed && pose && pointer.current) {
+          const p = pose.transform.position,
+            q = pose.transform.orientation;
+          const arc = teleportArc(
+            built.group,
+            new Vector3(p.x, p.y, p.z),
+            new Vector3(0, 0, -1).applyQuaternion(
+              new Quaternion(q.x, q.y, q.z, q.w),
+            ),
+            m.origin.y,
+            Math.max(0.8, eye.y - m.origin.y),
+          );
+          m.destination = arc.target;
+          m.aiming = true;
+          pointer.current.group.visible = true;
+          pointer.current.line.geometry.setFromPoints(arc.points);
+          pointer.current.line.material.color.set(
+            arc.target ? "#93d9a6" : "#de977d",
+          );
+          pointer.current.ring.visible = !!arc.target;
+          if (arc.target)
+            pointer.current.ring.position
+              .copy(arc.target)
+              .add(new Vector3(0, 0.015, 0));
+        } else if (!pressed && m.aiming) {
+          if (m.destination) {
+            m.origin.x += m.destination.x - eye.x;
+            m.origin.z += m.destination.z - eye.z;
+            eye.x = m.destination.x;
+            eye.z = m.destination.z;
+            changed = true;
+          }
+          m.aiming = false;
+          m.destination = null;
+        } else if (!pose) {
+          m.aiming = false;
+          m.destination = null;
+        }
+      }
+      if (source.handedness === "left" && settings.xrMove === "continuous") {
+        const forward = new Vector3(0, 0, -1).applyQuaternion(headRotation);
         forward.y = 0;
         forward.normalize();
         const right = new Vector3(-forward.z, 0, forward.x);
-        const offset = forward
+        const desired = forward
           .multiplyScalar(-z)
           .addScaledVector(right, x)
           .clampLength(0, 1)
-          .multiplyScalar(Math.min(delta, 0.05) * 1.1);
+          .multiplyScalar(settings.walkSpeed);
+        if (!x && !z) m.velocity.set(0, 0, 0);
+        else dampVelocity(m.velocity, desired, delta);
+        const offset = m.velocity.clone().multiplyScalar(Math.min(delta, 0.05));
         const next = walkStep(
           built.group,
           eye,
@@ -65,8 +221,14 @@ export function Immersive({
       }
       if (source.handedness === "right") {
         if (Math.abs(x) < 0.25) m.latched = false;
-        if (Math.abs(x) > 0.65 && !m.latched) {
-          const turn = (-Math.sign(x) * Math.PI) / 4;
+        if (
+          (settings.xrTurn === "snap" && Math.abs(x) > 0.65 && !m.latched) ||
+          (settings.xrTurn === "smooth" && x)
+        ) {
+          const turn =
+            settings.xrTurn === "snap"
+              ? (-Math.sign(x) * settings.xrAngle * Math.PI) / 180
+              : (-x * Math.min(delta, 0.05) * Math.PI) / 3;
           // Rotate around the headset, preserving the user's physical offset.
           m.origin
             .sub(eye)
@@ -77,6 +239,11 @@ export function Immersive({
           changed = true;
         }
       }
+    }
+    if (!leftPresent) {
+      m.aiming = false;
+      m.destination = null;
+      m.velocity.set(0, 0, 0);
     }
     if (changed) {
       const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), m.yaw);
@@ -172,6 +339,11 @@ export function Immersive({
             origin: center.clone(),
             yaw: 0,
             latched: false,
+            velocity: new Vector3(),
+            aiming: false,
+            destination: null,
+            calibrate: true,
+            entryYaw: new Euler().setFromQuaternion(rot, "YXZ").y,
           };
           gl.xr.setReferenceSpace(
             reference.getOffsetReferenceSpace(

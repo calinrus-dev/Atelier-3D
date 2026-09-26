@@ -1,10 +1,12 @@
 # Atelier 3D · primera versión de escritorio
 
-Editor local para importar escenas GLB/glTF, construir estancias conectadas, editar piezas y materiales, guardar recursos, preparar variantes y exportar presentaciones, imágenes y vídeo. Windows x64, versión 0.5.0. El alcance real y las pruebas están en [STATUS](docs/STATUS.md) y [QA_REPORT](docs/QA_REPORT.md).
+Editor local para importar escenas GLB/glTF, construir estancias conectadas, editar piezas y materiales, guardar recursos, preparar variantes y exportar presentaciones, imágenes y vídeo. Windows x64, versión 0.6.0. El alcance real y las pruebas están en [STATUS](docs/STATUS.md) y [QA_REPORT](docs/QA_REPORT.md).
+
+La entrega 0.6 añade atajos configurables, navegación con botón derecho, ajustes de zoom/recorrido, locomoción XR seleccionable y licencias firmadas de 30 días por equipo. [Controles y límites](docs/CONTROLS_0_6_PLAN_ES.md) · [Generar y activar licencias](docs/LICENSES_ES.md).
 
 ## Abrir la aplicación
 
-Abre `release/Atelier 3D.exe` con doble clic o utiliza `release/Atelier 3D_0.5.0_x64-setup.exe`. Necesita Windows con WebView2 y GPU compatible con WebGL 2. No necesita Node, npm, Rust ni terminal. El instalador NSIS no está firmado; instalación limpia pendiente de prueba.
+Abre `release/Atelier 3D.exe` con doble clic o utiliza `release/Atelier 3D_0.6.0_x64-setup.exe`. Necesita Windows con WebView2 y GPU compatible con WebGL 2. No necesita Node, npm, Rust ni terminal. El instalador NSIS no está firmado; instalación limpia pendiente de prueba.
 
 En 0.5 puedes añadir estancias contiguas, conectarlas por puertas reales o combinarlas, editar ventanas, colocar luces y capturar puntos de cámara para un recorrido de vídeo. Abre `release/piso.atelierproj` desde **+ Nuevo proyecto → Abrir proyecto portable**. La [investigación y el plan de evolución](docs/COMPETITIVE_RESEARCH_ES.md) separan esta entrega de las funciones todavía pendientes; la [guía de intercambio](docs/INTEROPERABILITY_ES.md) distingue GLB de los formatos nativos no implementados.
 
@@ -22,7 +24,7 @@ Consulta [la guía en español](docs/USER_GUIDE_ES.md). Para MP4 se usa una inst
 
 - `release/piso.atelierproj`: cinco estancias conectadas, muebles, huecos, luces y recorrido editable de 0.5.
 - `release/recorrido-piso.mp4`: 6 s, 30 FPS, 180 fotogramas, 1280×720, generado por el ejecutable.
-- `release/publicacion/`: visor independiente de 0.5; servir por HTTP/HTTPS.
+- `release/publicacion/`: visor independiente de 0.6; servir por HTTP/HTTPS.
 - Los siguientes archivos son ejemplos históricos conservados con su versión de prueba.
 
 - `examples/salon.glb`: salón procedural con piezas separadas.
@@ -62,7 +64,7 @@ cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- 
 npm run desktop:build
 ```
 
-La build genera `apps/desktop/src-tauri/target/release/atelier-3d.exe`. `npx tauri bundle --config apps/desktop/src-tauri/tauri.conf.json --bundles nsis` genera el instalador. `node scripts/package-release-0.5.mjs` exige los informes de QA de esta entrega antes de empaquetar. El visor se precompila y se incluye en la aplicación; al exportar no se ejecuta Vite ni se instala software.
+La build genera `apps/desktop/src-tauri/target/release/atelier-3d.exe`. `npx tauri bundle --config apps/desktop/src-tauri/tauri.conf.json --bundles nsis` genera el instalador. `node scripts/package-release-0.6.mjs` exige los informes de QA de esta entrega antes de empaquetar. El visor se precompila y se incluye en la aplicación; al exportar no se ejecuta Vite ni se instala software.
 
 ## Código y procedencia
 

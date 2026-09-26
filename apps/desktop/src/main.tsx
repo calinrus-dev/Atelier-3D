@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { Component, type ReactNode } from "react";
 import { App } from "./App";
+import { LicenseGate } from "./LicenseGate";
 import "../../../packages/ui/style.css";
 import "../../../packages/ui/studio.css";
 import "./workspace.css";
@@ -24,6 +25,8 @@ class Boundary extends Component<{ children: ReactNode }, { error: string }> {
 }
 createRoot(document.getElementById("root")!).render(
   <Boundary>
-    <App />
+    <LicenseGate>
+      <App />
+    </LicenseGate>
   </Boundary>,
 );

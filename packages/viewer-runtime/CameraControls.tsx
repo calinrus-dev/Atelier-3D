@@ -255,6 +255,7 @@ export function CameraControls(props: {
       kind: "orbit" | "pan";
       x: number;
       y: number;
+      deferred?: boolean;
     } = null;
     let space = false;
     const touches = new Map<number, Vector2>();
@@ -324,9 +325,10 @@ export function CameraControls(props: {
       frame,
       fit: () => frame(),
       zoom: (amount) => {
+        amount *= latest.current.settings.zoomSpeed;
         transition.current = null;
         zoom.current.anchor.copy(controls.target);
-        if (reduced.current) {
+        if (reduced.current || !latest.current.settings.smoothZoom) {
           zoomAt(camera, controls.target, amount, zoom.current.anchor);
           emit();
         } else {
@@ -406,7 +408,11 @@ export function CameraControls(props: {
                 : latest.current.mouseMode !== "select"
                   ? latest.current.mouseMode
                   : null
-            : null;
+            : e.button === 2 && latest.current.settings.rightDrag !== "menu"
+              ? e.shiftKey
+                ? "pan"
+                : latest.current.settings.rightDrag
+              : null;
       stop();
       if (e.pointerType === "touch") {
         touches.set(e.pointerId, new Vector2(e.clientX, e.clientY));
@@ -419,7 +425,20 @@ export function CameraControls(props: {
         }
         return;
       }
-      if (!kind || !latest.current.gesture.claim(kind)) return;
+      if (!kind) return;
+      if (e.button === 2) {
+        // Keep a stationary right click available to the object menu.
+        drag = {
+          id: e.pointerId,
+          kind,
+          x: e.clientX,
+          y: e.clientY,
+          deferred: true,
+        };
+        canvas.setPointerCapture(e.pointerId);
+        return;
+      }
+      if (!latest.current.gesture.claim(kind)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       canvas.setPointerCapture(e.pointerId);
@@ -480,6 +499,11 @@ export function CameraControls(props: {
         return;
       }
       if (!drag || drag.id !== e.pointerId) return;
+      if (drag.deferred) {
+        if (!latest.current.gesture.move(e)) return;
+        if (!latest.current.gesture.claim(drag.kind)) return;
+        drag.deferred = false;
+      }
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!latest.current.gesture.move(e)) return;
@@ -494,8 +518,8 @@ export function CameraControls(props: {
         api.pan(x, y);
       else
         api.turn(
-          (-x / Math.max(canvas.clientHeight, 200)) * Math.PI * 2,
-          (-y / Math.max(canvas.clientHeight, 200)) * Math.PI * 2,
+          (-x / Math.max(canvas.clientHeight, 200)) * Math.PI,
+          (-y / Math.max(canvas.clientHeight, 200)) * Math.PI,
         );
       latest.current.onHint(
         drag.kind === "pan" ? "Desplazando vista" : "Girando vista",
@@ -625,18 +649,22 @@ export function CameraControls(props: {
           }
           return true;
         });
-      zoom.current.anchor.copy(hit ? hit.point : anchor);
+      zoom.current.anchor.copy(
+        settings.zoomToCursor ? (hit ? hit.point : anchor) : controls.target,
+      );
       const amount =
         wheelZoom(e.deltaY, e.deltaMode, e.ctrlKey, canvas.clientHeight) *
-        settings.sensitivity *
+        settings.zoomSpeed *
         (settings.invertZoom ? -1 : 1);
-      if (reduced.current) {
+      if (reduced.current || !settings.smoothZoom) {
         zoomAt(camera, controls.target, amount, zoom.current.anchor);
         emit();
       } else {
+        if (Math.sign(amount) !== Math.sign(zoom.current.amount))
+          zoom.current.amount = 0;
         zoom.current.amount = Math.max(
-          -2,
-          Math.min(2, zoom.current.amount + amount),
+          -0.75,
+          Math.min(0.75, zoom.current.amount + amount),
         );
         invalidate();
       }

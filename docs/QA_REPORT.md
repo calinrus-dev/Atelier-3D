@@ -1,4 +1,19 @@
-# Informe de pruebas · Atelier 3D 0.5.0
+# Informe de pruebas · Atelier 3D 0.6.0
+
+## Pruebas 0.6 · 26/09/2026
+
+- Typecheck y lint correctos. 68 pruebas TypeScript en 13 archivos; 15 pruebas Rust, dos pruebas históricas de portable excluidas en la ejecución ordinaria. Clippy con feature license-issuer y warnings como errores pasa. Playwright E2E: un recorrido web completo pasa.
+- Controles web: conflictos, reasignación real M→G y zoom→Y, persistencia/reinicio, giro derecho sin mover muebles, Mayús+derecho, rueda en ambos sentidos, opciones de recorrido y Pointer Lock/Esc. controls-web-0.6-qa.json.
+- Controles nativos: la primera ejecución detectó WrongDocumentError de WebView2 al capturar el ratón. Se conserva controls-native-pointer-lock-limitation-0.6.json. Se corrigió la oferta de controles: arrastre en escritorio, captura en navegador. La repetición completa pasó (incluyendo persistencia), pero una comprobación posterior de la instalación fue interrumpida al cerrarse la conexión CDP; controls-native-0.6-qa.json conserva ese último intento parcial y no se presenta como pasado.
+- Regresión de teclado nativa/web: foco, flechas continuas, giro, planta, separación pieza/cámara y detención al cambiar de foco. keyboard-*-0.6.0-qa.json. Interacción nativa/web: 100 clics, arrastre directo, cancelación exacta, un undo por gesto, ratón/touchpad/táctil emulados y ausencia de reconstrucción por transformaciones: navigation-*-0.6.0-qa.json. Sin validación física de todos los drivers.
+- Licencias con IPC real: rechazo sin activar, firma manipulada, licencia válida exacta de 30 días, equipo equivocado conserva licencia anterior, descarga firmada desde gestor, rechazo de otro Origin y persistencia. license-native-0.6-qa.json. Las pruebas criptográficas incluyen caducidad y duración inválida. No es una auditoría de DRM ni una prueba de revocación remota.
+- apartment-native-0.6-qa.json: estancias, unión/deshacer, puertas enlazadas, iluminación, puntos de recorrido, guardado/reapertura, preview, historial y publicación. MP4 H.264 real de 1280×720, 180 frames, 30 FPS y 6 s; FFprobe, decodificación FFmpeg y reproducción verificadas. CDP necesitó reconexión durante la codificación. Este ensayo se realizó antes de sincronizar la autoridad de licencia creada después por el usuario; no se ha repetido toda la matriz con la clave final.
+- apartment-publication-0.6-qa.json: visor 0.6 independiente, caminar/altura, tamaños móviles sin desbordamiento, reproducción del MP4, cero errores y solicitudes remotas. El primer intento se lanzó antes de generar la carpeta y devolvió 404; se repitió tras exportar.
+- Instalación final: el primer NSIS se ejecutó dentro del contexto MSIX de Codex y quedó virtualizado. Se repitió desde el Explorador normal y se sincronizó el instalador con el ejecutable y la clave pública actuales. NSIS terminó con código 0, la app instalada mostró Inicio y licencia activa. installed-normal-0.6-qa.json registra versión y hash del ejecutable. Acceso directo dirigido a la instalación normal; gestor y licencia propia separados en el escritorio. Esto prueba instalación en este equipo, no una máquina limpia.
+- La clave privada creada en la sesión normal de Windows se conserva. Se emitió una nueva licencia propia para esa autoridad, válida hasta 26/10/2026 a las 00:11:38 UTC. La autoridad anterior de la sesión aislada no se borró. El paquete distribuible excluye emisores, claves y archivos .atelier-license.
+
+Pendiente: sesión física XR/mandos, experiencia real con otros dispositivos y sistemas, instalación limpia, Authenticode. Geometría de teletransporte y amortiguación tienen pruebas unitarias; no equivalen a validar comodidad o inmersión física. La imagen general del piso conserva el render 0.5 del mismo fixture.
+
 
 ## Pruebas 0.5 · 25–26/09/2026
 

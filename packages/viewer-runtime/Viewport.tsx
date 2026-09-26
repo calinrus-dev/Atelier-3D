@@ -1,3 +1,4 @@
+import { WalkPreferences } from "./WalkPreferences";
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   Canvas,
@@ -35,6 +36,7 @@ import { CameraControls } from "./CameraControls";
 import {
   GestureSession,
   defaultNavigation,
+  readNavigation,
   inputOwnsKeyboard,
   type NavigationSettings,
 } from "./interaction";
@@ -42,6 +44,7 @@ import { pickSceneNode } from "./picking";
 import { roomCells } from "../document/spatial";
 import { furnitureSelection } from "../document/organization";
 import { navigationKey, type CameraNavigation } from "./navigation";
+import { matches, useShortcuts, shortcutLabel } from "./shortcuts";
 export type BuiltScene = Awaited<ReturnType<typeof buildScene>>;
 export type ViewMode = "scene" | "product" | "plan" | "walk";
 export interface ViewportProps {
@@ -60,6 +63,7 @@ export interface ViewportProps {
   canSelect?: () => boolean;
   gesture?: GestureSession;
   navigationSettings?: NavigationSettings;
+  onNavigationSettings?: (patch: Partial<NavigationSettings>) => void;
   onHint?: (message: string) => void;
   inputDisabled?: boolean;
   onReady?: (scene: BuiltScene) => void;
@@ -387,6 +391,7 @@ function Contents(props: ViewportProps) {
           onCamera={props.onCamera}
           gesture={props.gesture!}
           sensitivity={props.navigationSettings?.sensitivity ?? 1}
+          speed={props.navigationSettings?.walkSpeed ?? 1.3}
           disabled={props.inputDisabled}
         />
       )}
@@ -407,6 +412,7 @@ function Contents(props: ViewportProps) {
         <Immersive
           built={built}
           roomId={props.roomId}
+          settings={props.navigationSettings ?? defaultNavigation}
           onReady={props.onXRReady}
           onActive={props.onXRActive}
         />
@@ -415,6 +421,27 @@ function Contents(props: ViewportProps) {
   );
 }
 export function Viewport(props: ViewportProps) {
+  const shortcuts = useShortcuts();
+  const [localNavigation, setLocalNavigation] = useState(readNavigation);
+  const settings = props.navigationSettings ?? localNavigation;
+  const changeSettings = (patch: Partial<NavigationSettings>) => {
+    const next = { ...settings, ...patch };
+    setLocalNavigation(next);
+    localStorage.setItem("atelier-navigation", JSON.stringify(next));
+    props.onNavigationSettings?.(patch);
+  };
+  const [lockedLook, setLockedLook] = useState(false);
+  const viewportElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const changed = () =>
+      setLockedLook(
+        !!document.pointerLockElement &&
+          document.pointerLockElement ===
+            viewportElement.current?.querySelector("canvas"),
+      );
+    document.addEventListener("pointerlockchange", changed);
+    return () => document.removeEventListener("pointerlockchange", changed);
+  }, []);
   const gesture = useMemo(() => new GestureSession(), []);
   const [hint, setHint] = useState("");
   const [localView, setLocalView] = useState<ViewMode>(
@@ -484,9 +511,10 @@ export function Viewport(props: ViewportProps) {
   return (
     <div
       className="scene-viewport"
+      ref={viewportElement}
       tabIndex={0}
       aria-label="Navegación 3D"
-      title="Flechas: desplazar cámara · Mayús + flechas: girar cámara · Alt + flechas: mover pieza · F: centrar"
+      title={`Flechas: desplazar cámara · Mayús + flechas: girar cámara · Alt + flechas: mover pieza · ${shortcutLabel(shortcuts.frame)}: centrar`}
       onPointerDownCapture={(e) => {
         if (!(e.target instanceof HTMLCanvasElement)) return;
         gesture.begin(e);
@@ -509,25 +537,29 @@ export function Viewport(props: ViewportProps) {
           e.target !== e.currentTarget
         )
           return;
-        if (e.key.toLowerCase() === "q") setMode("select");
+        if (matches(e, "select", shortcuts)) setMode("select");
         if (e.key === "Escape" && viewMode === "walk") {
-          setView("scene");
+          if (document.pointerLockElement) document.exitPointerLock();
+          else setView("scene");
           e.stopPropagation();
           return;
         }
-        if (e.key.toLowerCase() === "v" && !e.ctrlKey && !e.metaKey) {
+        if (matches(e, "walk", shortcuts)) {
           setView(viewMode === "walk" ? "scene" : "walk");
           e.preventDefault();
           e.stopPropagation();
           return;
         }
-        if (e.key === "7") setView("plan");
-        else if (e.key === "3" || e.key === "0" || e.key === "Home")
+        if (matches(e, "top", shortcuts)) setView("plan");
+        else if (
+          matches(e, "perspective", shortcuts) ||
+          matches(e, "fit", shortcuts)
+        )
           setView("scene");
         if (
           viewMode !== "walk" &&
           navigation.current &&
-          navigationKey(e, navigation.current)
+          navigationKey(e, navigation.current, shortcuts)
         )
           e.stopPropagation();
       }}
@@ -568,6 +600,7 @@ export function Viewport(props: ViewportProps) {
         >
           <Contents
             {...props}
+            navigationSettings={settings}
             viewMode={viewMode}
             onViewMode={setView}
             gesture={gesture}
@@ -599,10 +632,10 @@ export function Viewport(props: ViewportProps) {
               }}
               title={
                 [
-                  "Escena completa · 3",
+                  `Escena completa · ${shortcutLabel(shortcuts.perspective)}`,
                   "Aislar selección",
-                  "Planta · 7",
-                  "Primera persona · V",
+                  `Planta · ${shortcutLabel(shortcuts.top)}`,
+                  `Primera persona · ${shortcutLabel(shortcuts.walk)}`,
                 ][i]
               }
             >
@@ -685,6 +718,37 @@ export function Viewport(props: ViewportProps) {
             Vista abierta
           </button>
         )}
+        {viewMode === "walk" && !xrActive && (
+          <>
+            {!("__TAURI_INTERNALS__" in window) && (
+              <button
+                aria-pressed={lockedLook}
+                onClick={() => {
+                  if (document.pointerLockElement) document.exitPointerLock();
+                  else {
+                    const c = viewportElement.current?.querySelector("canvas");
+                    c?.closest<HTMLElement>(".scene-viewport")?.focus();
+                    void c
+                      ?.requestPointerLock()
+                      ?.catch(() =>
+                        setHint(
+                          "No se pudo capturar el ratón. Puedes arrastrar para mirar.",
+                        ),
+                      );
+                  }
+                }}
+              >
+                {lockedLook ? "Liberar ratón · Esc" : "Mirada libre"}
+              </button>
+            )}
+            <details className="walk-preferences">
+              <summary>Ajustes de recorrido</summary>
+              <div>
+                <WalkPreferences value={settings} onChange={changeSettings} />
+              </div>
+            </details>
+          </>
+        )}
         {(viewMode === "walk" || xrActive) && (
           <button
             title={xrApi?.message ?? "Iniciar sesión VR"}
@@ -714,8 +778,12 @@ export function Viewport(props: ViewportProps) {
       {viewMode === "walk" && !xrActive && (
         <div className="walk-hint">
           Clic para seleccionar · arrastra para mirar · WASD / flechas para
-          caminar · Mayús más rápido · Esc para salir · VR: palanca izquierda
-          para caminar, derecha para girar 45°
+          caminar · Mayús más rápido · Esc para salir. XR:{" "}
+          {settings.xrMove === "teleport"
+            ? "mantén el gatillo izquierdo, apunta al suelo y suelta"
+            : "palanca izquierda para caminar"}
+          ; derecha para girar
+          {settings.xrTurn === "snap" ? ` ${settings.xrAngle}°` : ""}.
         </div>
       )}
       {xrMessage && viewMode === "walk" && (

@@ -41,6 +41,14 @@ export interface NavigationSettings {
   treeSelection: "keep" | "frame" | "isolate";
   snapStep: number;
   advancedAxes: boolean;
+  rightDrag: "orbit" | "pan" | "menu";
+  zoomSpeed: number;
+  smoothZoom: boolean;
+  zoomToCursor: boolean;
+  walkSpeed: number;
+  xrMove: "teleport" | "continuous";
+  xrTurn: "snap" | "smooth";
+  xrAngle: number;
 }
 export const defaultNavigation: NavigationSettings = {
   device: "mouse",
@@ -49,6 +57,14 @@ export const defaultNavigation: NavigationSettings = {
   treeSelection: "frame",
   snapStep: 0.05,
   advancedAxes: false,
+  rightDrag: "orbit",
+  zoomSpeed: 1,
+  smoothZoom: true,
+  zoomToCursor: true,
+  walkSpeed: 1.3,
+  xrMove: "teleport",
+  xrTurn: "snap",
+  xrAngle: 30,
 };
 export function readNavigation(): NavigationSettings {
   try {
@@ -64,6 +80,16 @@ export function readNavigation(): NavigationSettings {
         : "frame",
       snapStep: [0.01, 0.05, 0.1].includes(v.snapStep) ? v.snapStep : 0.05,
       advancedAxes: v.advancedAxes === true,
+      rightDrag: ["orbit", "pan", "menu"].includes(v.rightDrag)
+        ? v.rightDrag
+        : "orbit",
+      zoomSpeed: [0.5, 0.75, 1, 1.5, 2].includes(v.zoomSpeed) ? v.zoomSpeed : 1,
+      smoothZoom: v.smoothZoom !== false,
+      zoomToCursor: v.zoomToCursor !== false,
+      walkSpeed: [0.7, 1, 1.3, 1.8].includes(v.walkSpeed) ? v.walkSpeed : 1.3,
+      xrMove: v.xrMove === "continuous" ? "continuous" : "teleport",
+      xrTurn: v.xrTurn === "smooth" ? "smooth" : "snap",
+      xrAngle: [15, 30, 45].includes(v.xrAngle) ? v.xrAngle : 30,
     };
   } catch {
     return { ...defaultNavigation };

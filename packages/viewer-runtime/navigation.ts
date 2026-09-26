@@ -9,6 +9,7 @@ import {
 } from "three";
 import type { OrbitControls } from "three-stdlib";
 import type { CameraState } from "../document";
+import { matches, defaultBindings, type Bindings } from "./shortcuts";
 
 export function cameraState(
   camera: PerspectiveCamera | OrthographicCamera,
@@ -127,16 +128,14 @@ export function cursorOnTargetPlane(
 export function navigationKey(
   event: KeyboardEvent | React.KeyboardEvent,
   nav: CameraNavigation,
+  bindings: Bindings = defaultBindings,
 ) {
-  if (event.altKey || event.metaKey || event.ctrlKey) return false;
-  if (["+", "="].includes(event.key) || event.code === "NumpadAdd")
-    nav.zoom(0.16);
-  else if (["-", "_"].includes(event.key) || event.code === "NumpadSubtract")
-    nav.zoom(-0.16);
-  else if (event.key === "0" || event.key === "Home") nav.fit();
-  else if (event.key === "7") nav.view("top");
-  else if (event.key === "1") nav.view("front");
-  else if (event.key === "3") nav.view("perspective");
+  if (matches(event, "zoomIn", bindings)) nav.zoom(0.16);
+  else if (matches(event, "zoomOut", bindings)) nav.zoom(-0.16);
+  else if (matches(event, "fit", bindings)) nav.fit();
+  else if (matches(event, "top", bindings)) nav.view("top");
+  else if (matches(event, "front", bindings)) nav.view("front");
+  else if (matches(event, "perspective", bindings)) nav.view("perspective");
   else return false;
   event.preventDefault();
   return true;

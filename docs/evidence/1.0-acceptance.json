@@ -1,0 +1,178 @@
+{
+  "version": "1.0.0",
+  "date": "2026-09-26T23:20:55.529Z",
+  "buildSourceCommit": "72ca96c2664e902482fc7a7b7b890e74aebd3f9a",
+  "unit": {
+    "passed": 156,
+    "files": 41
+  },
+  "browser": {
+    "passed": 15,
+    "gamepad": "API simulation; includes software-GPU regression; physical device not verified"
+  },
+  "rust": {
+    "app": 26,
+    "issuer": 4,
+    "ignored": 2
+  },
+  "photo": {
+    "pass": true,
+    "render": {
+      "bounces": 8,
+      "engine": "path-tracing",
+      "height": 1080,
+      "samples": 8,
+      "textureSize": 1024,
+      "width": 1920
+    },
+    "first": "Acumulando luz · 4 muestras · 5.9 s",
+    "refined": "Acumulando luz · 8 muestras · 5.0 s",
+    "cancelAndRelease": true,
+    "errors": []
+  },
+  "video": {
+    "pass": true,
+    "width": 1920,
+    "height": 1080,
+    "frames": 216,
+    "fps": "24/1",
+    "audio": "aac",
+    "duration": 9.041667,
+    "pausedFrame": 6,
+    "restartedQueue": true,
+    "snapshotSurvivedProjectEdit": true,
+    "automationReconnect": true,
+    "verifiedSourceCommit": "29415fbff1ac766aae1479641128fb38fac43203"
+  },
+  "issuer": {
+    "version": "1.0.0",
+    "errors": [],
+    "signature": true,
+    "singleDevice": true,
+    "days": 30,
+    "automaticSave": true,
+    "renewal": true,
+    "encryptedBackup": {
+      "automaticFolder": "Copias",
+      "verifiedBeforeWrite": true,
+      "licenses": 3
+    },
+    "archive": true,
+    "pass": true
+  },
+  "delivery": {
+    "version": "1.0.0",
+    "zipSHA256": "FB4C8D736CEA7D3C83F5E8849F806CC3251F5EAA21472CEE65BF8777236404B6",
+    "installerSHA256": "AB015F34BBA2A1A5C835ADCCC753649388B3708539DB37399665E2DC2265F184",
+    "installedSHA256": "3A7CA5D35CF0BAF2ADE145DC7D2B613B97D7D72FB6F1F690901824C84AB1ACA9",
+    "zipBytes": 92597798,
+    "onlyInstaller": true,
+    "signature": "NotSigned"
+  },
+  "launch": {
+    "pass": true,
+    "version": "1.0.0",
+    "responding": true,
+    "debugEnvironmentRemoved": true
+  },
+  "userData": "Three user projects and activation preserved; only the independent QA project/output records archived",
+  "limitations": [
+    "Physical XR/AR/gamepad sessions and other GPUs not verified",
+    "No code-signing certificate; Authenticode integration prepared",
+    "Photo grain depends on samples and GPU",
+    "Video: maximum 1920px per side and 180 seconds",
+    "Interchange formats; no universal native SKP/Unity import"
+  ],
+  "ci": {
+    "runs": [
+      {
+        "id": 36278237898,
+        "sha": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+        "name": "CI",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278237898",
+        "jobs": [
+          {
+            "id": 108504999690,
+            "name": "Windows native checks",
+            "status": "completed",
+            "conclusion": "success",
+            "started": "2026-09-26T23:03:28Z",
+            "completed": "2026-09-26T23:06:49Z",
+            "failed": []
+          },
+          {
+            "id": 108504999759,
+            "name": "Editor, documents and browser",
+            "status": "completed",
+            "conclusion": "success",
+            "started": "2026-09-26T23:03:29Z",
+            "completed": "2026-09-26T23:13:52Z",
+            "failed": []
+          }
+        ]
+      },
+      {
+        "id": 36278238207,
+        "sha": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+        "name": "Windows distribution",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278238207",
+        "jobs": [
+          {
+            "id": 108505003384,
+            "name": "checks / Windows native checks",
+            "status": "completed",
+            "conclusion": "success",
+            "started": "2026-09-26T23:03:30Z",
+            "completed": "2026-09-26T23:07:18Z",
+            "failed": []
+          },
+          {
+            "id": 108505003526,
+            "name": "checks / Editor, documents and browser",
+            "status": "completed",
+            "conclusion": "success",
+            "started": "2026-09-26T23:03:30Z",
+            "completed": "2026-09-26T23:11:32Z",
+            "failed": []
+          },
+          {
+            "id": 108506182508,
+            "name": "package",
+            "status": "completed",
+            "conclusion": "success",
+            "started": "2026-09-26T23:11:37Z",
+            "completed": "2026-09-26T23:20:09Z",
+            "failed": []
+          },
+          {
+            "id": 108507434078,
+            "name": "draft-release",
+            "status": "completed",
+            "conclusion": "skipped",
+            "started": "2026-09-26T23:20:10Z",
+            "completed": "2026-09-26T23:20:10Z",
+            "failed": []
+          }
+        ]
+      }
+    ],
+    "installer": {
+      "pass": true,
+      "version": "1.0.0",
+      "activationVisible": true,
+      "nativeRuntimeInstalled": true,
+      "errors": []
+    },
+    "artifact": {
+      "pass": true,
+      "commit": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+      "zipSHA256": "5153f2ae497280c31dc3ac24e2914981e7cd3b1aa498ba05c22a30d9f5fa9430",
+      "installerSHA256": "12ca8781eaa090f75bc8d2f3390006cc5ea12f3225bba300a9e229ab7b744e00",
+      "onlyInstaller": true
+    }
+  }
+}

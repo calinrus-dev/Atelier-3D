@@ -2,7 +2,7 @@
 
 La implementación y pruebas actuales están en [Verificación de entrega](VERIFICACION_ENTREGA_1_0_ES.md) y el [registro por tarea](RELEASE_1_0_PROGRESS.json). El registro diferencia funciones verificadas, validación limitada y pruebas físicas pendientes. Los datos siguientes de 0.9.5 son históricos.
 
-La 1.0 final está instalada en Windows normal, abierta desde el acceso directo y con el ZIP de un único instalador en el escritorio. Hashes y pruebas constan en el registro de entrega; el pipeline remoto de distribución está en ejecución. App.tsx está modularizado (33 líneas), hay 109 modelos locales, 156 pruebas unitarias y 15 recorridos de navegador aprobados. El generador privado 1.0 está instalado y verificado, separado del instalador.
+La 1.0 final está instalada en Windows normal, abierta desde el acceso directo y con el ZIP de un único instalador en el escritorio. Hashes y pruebas constan en el registro de entrega; CI y el pipeline remoto de distribución han pasado, incluida la instalación/activación en un Windows limpio. App.tsx está modularizado (33 líneas), hay 109 modelos locales, 156 pruebas unitarias y 15 recorridos de navegador aprobados. El generador privado 1.0 está instalado y verificado, separado del instalador.
 
 ## Registro histórico de entrega 0.9.5
 

@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "phase": "delivered_ci_verification",
+  "phase": "delivered",
   "installedBaseline": "1.0.0",
   "started": "2026-09-26T14:47:23.709Z",
   "tasks": [
@@ -786,12 +786,13 @@
       "title": "Instalación limpia y actualización",
       "status": "verified",
       "evidence": [
-        "C:/Users/calin/.codex/atelier-install-delivery.json"
+        "C:/Users/calin/.codex/atelier-install-delivery.json",
+        "docs/evidence/1.0-acceptance.json"
       ],
       "condition": "Aplicar Authenticode cuando se disponga del certificado/servicio; no afirmar que elimina cualquier aviso de Windows.",
       "closureReview": {
         "implementation": "verified",
-        "remaining": "Instalación final, acceso directo sin flags de depuración, versión/hash, licencia y tres proyectos conservados. Prueba en otras máquinas y matriz WebView2 pendiente.",
+        "remaining": "Instalación actualizada en Windows normal; código/hash, accesos, licencia y tres proyectos preservados. Instalación/arranque/activación y runtime nativo en Windows limpio de GitHub. Matriz de otras GPU/WebView2 y desinstalación en equipos de usuario pendiente.",
         "acceptance": "Instalar, abrir portable, activar, exportar, actualizar y desinstalar sin perder proyectos/autoridad. Ensayar paquete exacto en máquina limpia con WebView2/FFmpeg ausentes y rutas Unicode.",
         "reviewed": "2026-09-27"
       }
@@ -816,24 +817,27 @@
     {
       "id": "Q05",
       "title": "Release candidata basada en evidencia",
-      "status": "in_progress",
+      "status": "verified",
       "evidence": [
         "scripts/package-distribution.mjs",
         "scripts/check-installer.mjs",
         "C:/Users/calin/.codex/atelier-final-delivery.json",
-        "C:/Users/calin/.codex/atelier-final-launch.json"
+        "C:/Users/calin/.codex/atelier-final-launch.json",
+        "docs/evidence/1.0-acceptance.json",
+        "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278237898",
+        "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278238207"
       ],
       "closureReview": {
-        "implementation": "in_progress",
-        "remaining": "Entrega local verificada: EXE instalado, accesos y ZIP de un instalador. Workflow remoto final de distribución en ejecución.",
+        "implementation": "verified",
+        "remaining": "Entrega local y pipeline de distribución verificados. Se conservan explícitamente las condiciones y validaciones físicas de las otras tareas.",
         "acceptance": "Cada P0/P1 aceptado o condición resuelta antes de etiquetar; ninguna función solo visual se marca terminada. Instalador y ZIP sin claves, generador, documentos internos o puertos de QA, con avisos legales necesarios. Foto HD, cortina, calco PDF, pasos, secciones y AR de piezas cuentan con evidencia específica.",
         "reviewed": "2026-09-27"
       }
     }
   ],
   "externalValidation": [
-    "Sesiones físicas XR y AR",
-    "Máquinas limpias y otras GPU",
+    "Sesiones físicas XR, AR y mando",
+    "Matriz de otras GPU y configuraciones de Windows",
     "Certificado Authenticode pendiente de aportar"
   ],
   "distribution": {
@@ -844,18 +848,18 @@
     "version": "1.0.0",
     "keysFolder": "C:\\Users\\calin\\Desktop\\Atelier 3D Licencias\\Llaves",
     "pass": true,
-    "installedSHA256": "44410E7E41781572287ECE8F18ABD2E77D607844DD00E7B2F3DBD9CA1AC45A3C",
+    "installedSHA256": "3A7CA5D35CF0BAF2ADE145DC7D2B613B97D7D72FB6F1F690901824C84AB1ACA9",
     "issuer": "C:\\Users\\calin\\Desktop\\Atelier 3D Licencias\\Licencias Atelier 3D.exe",
     "zip": "C:\\Users\\calin\\Desktop\\Atelier-3D-v1.0.0.zip",
-    "installerSHA256": "C75FDDA806B0B74E05EC78A82BBC61E5CBA3C66753C516A332F73682F1300EF8",
+    "installerSHA256": "AB015F34BBA2A1A5C835ADCCC753649388B3708539DB37399665E2DC2265F184",
     "appShortcut": "C:\\Users\\calin\\Desktop\\Atelier 3D.lnk",
     "signature": "NotSigned",
-    "zipSHA256": "989F0D68188DE5114C92AFF27B3829637158A2C536A37316541BDF22799A6B65",
+    "zipSHA256": "FB4C8D736CEA7D3C83F5E8849F806CC3251F5EAA21472CEE65BF8777236404B6",
     "issuerShortcut": "C:\\Users\\calin\\Desktop\\Licencias Atelier 3D.lnk",
-    "zipBytes": 92595320,
+    "zipBytes": 92597798,
     "launch": {
-      "started": "2026-09-27T00:25:04.4526294+02:00",
-      "pid": 24504,
+      "started": "2026-09-27T00:51:33.4062964+02:00",
+      "pid": 23588,
       "pass": true,
       "title": "Atelier 3D",
       "responding": true,
@@ -863,11 +867,25 @@
       "debugEnvironmentRemoved": true,
       "shortcut": "C:\\Users\\calin\\Desktop\\Atelier 3D.lnk"
     },
-    "buildSourceCommit": "29415fbff1ac766aae1479641128fb38fac43203",
-    "checksSourceCommit": "64318fd",
-    "ciDistribution": "running"
+    "buildSourceCommit": "72ca96c2664e902482fc7a7b7b890e74aebd3f9a",
+    "checksSourceCommit": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+    "ciDistribution": "success",
+    "ciRuns": [
+      {
+        "name": "CI",
+        "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278237898",
+        "sha": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+        "conclusion": "success"
+      },
+      {
+        "name": "Windows distribution",
+        "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278238207",
+        "sha": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+        "conclusion": "success"
+      }
+    ]
   },
-  "updated": "2026-09-26T22:26:24.813Z",
+  "updated": "2026-09-26T23:20:55.513Z",
   "additions": {
     "gamepad": {
       "status": "implemented_simulation_tested_physical_pending",
@@ -890,7 +908,7 @@
       "evidence": ".local-test/tutorial-1.0.json"
     },
     "cicd": {
-      "status": "release_workflow_running",
+      "status": "verified",
       "repository": "https://github.com/calinrus-dev/Atelier-3D",
       "private": true,
       "evidence": [
@@ -898,7 +916,8 @@
         "Publicación/instalación de release todavía no ejecutada.",
         "CI del código auditado a8b845a completada: Linux y Windows correctos. https://github.com/calinrus-dev/Atelier-3D/actions/runs/36267129578. Workflow de distribución final aún pendiente.",
         "CI y Windows distribution despachados sobre 3663911. Caché Rust fijada por SHA: https://github.com/Swatinem/rust-cache",
-        "El pipeline Windows de 3663911 pasó las pruebas nativas. El primer test de mando en Linux necesitaba esperar frames reales para rearme neutro; corregido en 64318fd."
+        "El pipeline Windows de 3663911 pasó las pruebas nativas. El primer test de mando en Linux necesitaba esperar frames reales para rearme neutro; corregido en 64318fd.",
+        "CI y distribución sobre c35a47547e2c6a4ce8dd18badfcd228a701732c1: Linux, Windows nativo, compilación NSIS, ZIP e instalación/activación en runner limpio aprobados. https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278237898 https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278238207"
       ]
     }
   },
@@ -996,7 +1015,7 @@
     "in_progress": "Aún en ejecución; no se cuenta como terminado."
   },
   "verification": {
-    "sourceCommit": "64318fd",
+    "sourceCommit": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
     "unit": {
       "passed": 156,
       "files": 41
@@ -1020,6 +1039,36 @@
     "production": {
       "files": 311,
       "models": 109
+    },
+    "ci": {
+      "runs": [
+        {
+          "name": "CI",
+          "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278237898",
+          "sha": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+          "conclusion": "success"
+        },
+        {
+          "name": "Windows distribution",
+          "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36278238207",
+          "sha": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+          "conclusion": "success"
+        }
+      ],
+      "cleanWindowsInstaller": {
+        "pass": true,
+        "version": "1.0.0",
+        "activationVisible": true,
+        "nativeRuntimeInstalled": true,
+        "errors": []
+      },
+      "artifact": {
+        "pass": true,
+        "commit": "c35a47547e2c6a4ce8dd18badfcd228a701732c1",
+        "zipSHA256": "5153f2ae497280c31dc3ac24e2914981e7cd3b1aa498ba05c22a30d9f5fa9430",
+        "installerSHA256": "12ca8781eaa090f75bc8d2f3390006cc5ea12f3225bba300a9e229ab7b744e00",
+        "onlyInstaller": true
+      }
     }
   }
 }

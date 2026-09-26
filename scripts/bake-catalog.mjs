@@ -10,6 +10,7 @@ try {
   await p.goto("http://127.0.0.1:1420/qa.html");
   await p.waitForFunction(() => !!window.qa);
   for (const item of manifest.items) {
+    if (process.argv.includes("--new-only") && item.baked) continue;
     const result = await p.evaluate(async (item) => {
       const q = window.qa;
       const bytes = await (await fetch("/catalog/" + item.file)).arrayBuffer();

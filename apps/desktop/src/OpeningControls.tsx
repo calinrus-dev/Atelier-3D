@@ -65,7 +65,7 @@ export function OpeningControls({
           value={kind}
           onChange={(e) => setKind(e.target.value as Opening["kind"])}
         >
-          <option value="door">Puerta · paso abierto</option>
+          <option value="door">Puerta</option>
           <option value="window">Ventana</option>
           <option value="passage">Paso sin marco</option>
         </select>
@@ -137,6 +137,78 @@ export function OpeningControls({
             />
             Marco
           </label>
+          {o.kind === "door" && (
+            <>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={o.leaf?.enabled ?? false}
+                  onChange={(e) =>
+                    act(() =>
+                      edit(o.id, {
+                        leaf: {
+                          angle: 0,
+                          hinge: "start",
+                          color: "#c8b99e",
+                          ...o.leaf,
+                          enabled: e.target.checked,
+                        },
+                      }),
+                    )
+                  }
+                />
+                Añadir hoja abatible
+              </label>
+              {o.leaf?.enabled && (
+                <>
+                  <NumberField
+                    label="Apertura de la puerta"
+                    unit="°"
+                    value={o.leaf.angle}
+                    onChange={(angle) =>
+                      edit(o.id, { leaf: { ...o.leaf!, angle } })
+                    }
+                  />
+                  <label>
+                    Bisagra
+                    <select
+                      value={o.leaf.hinge}
+                      onChange={(e) =>
+                        act(() =>
+                          edit(o.id, {
+                            leaf: {
+                              ...o.leaf!,
+                              hinge: e.target.value as "start" | "end",
+                            },
+                          }),
+                        )
+                      }
+                    >
+                      <option value="start">Al inicio del tramo</option>
+                      <option value="end">Al final del tramo</option>
+                    </select>
+                  </label>
+                  <label>
+                    Acabado de hoja
+                    <input
+                      type="color"
+                      value={o.leaf.color}
+                      onChange={(e) =>
+                        act(() =>
+                          edit(o.id, {
+                            leaf: { ...o.leaf!, color: e.target.value },
+                          }),
+                        )
+                      }
+                    />
+                  </label>
+                  <p className="field-help">
+                    Durante el recorrido, pulsa la hoja para abrir o cerrar.
+                  </p>
+                </>
+              )}
+            </>
+          )}
           {o.kind === "window" && (
             <label className="check">
               <input

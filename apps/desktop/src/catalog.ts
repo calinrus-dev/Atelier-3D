@@ -13,7 +13,7 @@ export interface CatalogItem {
   id: string;
   name: string;
   category: string;
-  mount: "floor" | "wall" | "ceiling";
+  mount: "floor" | "surface" | "wall" | "ceiling";
   dimensions: [number, number, number];
   scaleBasis: "source" | "reference";
   style: string;
@@ -51,6 +51,7 @@ export async function catalogNodes(item: CatalogItem): Promise<{
   const nodes = importNodes(loaded.root, hash);
   disposeSource(loaded.root);
   nodes[0].catalogId = item.id;
+  nodes[0].support = item.mount;
   nodes[0].name = item.name;
   return {
     nodes,

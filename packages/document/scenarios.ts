@@ -1,0 +1,64 @@
+import { cloneData } from "./clone";
+import { validateProject, type Project } from "./index";
+
+export type Scenario = Project["snapshots"][number];
+export function captureScenario(doc: Project, label: string): Scenario {
+  const name = label.trim().slice(0, 80);
+  if (!name) throw Error("Escribe un nombre para el escenario.");
+  return cloneData({
+    id: crypto.randomUUID(),
+    label: name,
+    created: new Date().toISOString(),
+    nodes: doc.nodes,
+    bake: doc.bake,
+    levels: doc.levels,
+    zones: doc.zones,
+    selections: doc.selections,
+    options: doc.options,
+    resources: doc.resources,
+    lighting: doc.lighting,
+    lights: doc.lights ?? [],
+    camera: doc.camera,
+    measurements: doc.measurements ?? [],
+  });
+}
+export function scenarioDocument(doc: Project, scenario: Scenario): Project {
+  const ids = new Set(scenario.nodes.map((n) => n.id));
+  return validateProject({
+    ...doc,
+    nodes: scenario.nodes,
+    bake: scenario.bake,
+    levels: scenario.levels ?? doc.levels,
+    zones: scenario.zones ?? [],
+    selections: scenario.selections,
+    options:
+      scenario.options ??
+      doc.options.filter(
+        (o) =>
+          ids.has(o.nodeId) &&
+          o.values.every((v) =>
+            [...(v.showNodes ?? []), ...(v.hideNodes ?? [])].every((id) =>
+              ids.has(id),
+            ),
+          ),
+      ),
+    resources: scenario.resources ?? doc.resources,
+    lighting: scenario.lighting ?? doc.lighting,
+    lights: scenario.lights ?? [],
+    measurements: scenario.measurements ?? [],
+    camera: scenario.camera ?? doc.camera,
+    film: undefined,
+    views: doc.views?.filter((v) => !v.roomId || ids.has(v.roomId)),
+    snapshots: [],
+  });
+}
+export function restoreScenario(doc: Project, scenario: Scenario): Project {
+  const restored = scenarioDocument(doc, scenario);
+  // A restore keeps the history and all source resources, including those used by other states.
+  return validateProject({
+    ...restored,
+    resources: { ...doc.resources, ...restored.resources },
+    snapshots: doc.snapshots,
+    modified: new Date().toISOString(),
+  });
+}

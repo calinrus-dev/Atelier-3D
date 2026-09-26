@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import validator from "gltf-validator";
 const manifest = JSON.parse(
@@ -25,6 +25,7 @@ for (const item of manifest.items) {
   if (report.issues.numErrors)
     throw Error(item.id + ": " + JSON.stringify(report.issues));
 }
+await mkdir("examples", { recursive: true });
 await writeFile(
   "examples/catalog-validation.json",
   JSON.stringify(

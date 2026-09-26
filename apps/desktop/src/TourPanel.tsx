@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CameraState, Project } from "../../../packages/document";
 import { makeShot } from "../../../packages/document/film";
+import type { BuiltScene } from "../../../packages/viewer-runtime/Viewport";
+import { connectWalkPoints } from "../../../packages/viewer-runtime/route";
 import { NumberField } from "./Fields";
 export type TourDraft = {
   points: CameraState[];
@@ -12,7 +14,11 @@ export function TourPanel({
   commit,
   draft,
   onDraft,
+  built,
+  views,
 }: {
+  built: BuiltScene | null;
+  views: Project["views"];
   getCamera: () => CameraState;
   commit: (edit: (d: Project) => void) => void;
   draft: TourDraft;
@@ -21,7 +27,11 @@ export function TourPanel({
   const { points, duration } = draft;
   const setPoints = (edit: (points: CameraState[]) => CameraState[]) =>
     onDraft({ ...draft, points: edit(points) });
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(""),
+    [busy, setBusy] = useState(false),
+    [progress, setProgress] = useState(0);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
   return (
     <details className="architecture-panel">
       <summary>
@@ -33,7 +43,7 @@ export function TourPanel({
         obstáculos.
       </p>
       <button
-        disabled={points.length >= 60}
+        disabled={busy || points.length >= 60}
         onClick={() => {
           onDraft({
             ...draft,
@@ -47,6 +57,29 @@ export function TourPanel({
       >
         + Guardar punto desde esta vista
       </button>
+      {!!views?.some((v) => v.mode === "walk") && (
+        <label>
+          Añadir vista guardada
+          <select
+            aria-label="Añadir vista al recorrido"
+            value=""
+            disabled={busy || points.length >= 60}
+            onChange={(e) => {
+              const v = views.find((v) => v.id === e.target.value);
+              if (v) setPoints((p) => [...p, structuredClone(v.camera)]);
+            }}
+          >
+            <option value="">Elegir punto…</option>
+            {views
+              .filter((v) => v.mode === "walk")
+              .map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
       {points.map((p, i) => (
         <div className="tour-point" key={i}>
           <span>
@@ -54,7 +87,7 @@ export function TourPanel({
           </span>
           <button
             aria-label={`Subir punto ${i + 1}`}
-            disabled={i === 0}
+            disabled={busy || i === 0}
             onClick={() =>
               setPoints((v) => {
                 const n = [...v];
@@ -67,12 +100,57 @@ export function TourPanel({
           </button>
           <button
             aria-label={`Eliminar punto ${i + 1}`}
+            disabled={busy}
             onClick={() => setPoints((v) => v.filter((_, j) => i !== j))}
           >
             ×
           </button>
         </div>
       ))}
+      <button
+        disabled={busy || points.length < 2 || !built}
+        onClick={() => {
+          const abort = new AbortController();
+          request.current = abort;
+          setBusy(true);
+          setMessage("");
+          setProgress(0);
+          void connectWalkPoints(
+            built!.group,
+            points,
+            draft.height,
+            abort.signal,
+            setProgress,
+          )
+            .then((route) => {
+              if (!abort.signal.aborted) {
+                onDraft({ ...draft, points: route });
+                setMessage(`Ruta calculada: ${route.length} puntos.`);
+              }
+            })
+            .catch((e) => {
+              if (!abort.signal.aborted) setMessage(String(e));
+            })
+            .finally(() => {
+              if (!abort.signal.aborted) setBusy(false);
+            });
+        }}
+      >
+        Buscar paso entre puntos
+      </button>
+      {busy && (
+        <>
+          <progress value={progress} max={1} aria-label="Cálculo de ruta" />
+          <button
+            onClick={() => {
+              request.current?.abort();
+              setBusy(false);
+            }}
+          >
+            Cancelar cálculo
+          </button>
+        </>
+      )}
       <NumberField
         label="Duración del recorrido"
         unit="s"
@@ -83,7 +161,7 @@ export function TourPanel({
         }}
       />
       <button
-        disabled={points.length < 2}
+        disabled={busy || points.length < 2}
         onClick={() => {
           commit((d) => {
             d.film ??= { shots: [] };

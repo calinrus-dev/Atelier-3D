@@ -1,3 +1,6 @@
+import { AudioPanel } from "./AudioPanel";
+import { FilmTimeline } from "./FilmTimeline";
+import { ShotEvents } from "./ShotEvents";
 import { useEffect, useRef, useState } from "react";
 import type { CameraState, Project } from "../../../packages/document";
 import {
@@ -22,11 +25,17 @@ function FilmPreview({
   document: doc,
   cache,
   aspect,
+  seek,
+  onTime,
 }: {
   document: Project;
   cache: AssetCache;
   aspect: number;
+  seek: { time: number; revision: number };
+  onTime: (time: number) => void;
 }) {
+  const timeCallback = useRef(onTime);
+  timeCallback.current = onTime;
   const canvas = useRef<HTMLCanvasElement>(null),
     renderer = useRef<FilmRenderer | null>(null),
     clock = useRef(0),
@@ -35,6 +44,12 @@ function FilmPreview({
     [active, setActive] = useState(false),
     [error, setError] = useState(""),
     [ready, setReady] = useState(false);
+  useEffect(() => {
+    clock.current = seek.time;
+    setTime(seek.time);
+    playing.current = false;
+    setActive(false);
+  }, [seek]);
   const shots = doc.film?.shots ?? [],
     duration = filmDuration(shots);
   useEffect(() => {
@@ -98,6 +113,7 @@ function FilmPreview({
           }
           if (now - stamp > 100) {
             setTime(clock.current);
+            timeCallback.current(clock.current);
             stamp = now;
           }
           frame = requestAnimationFrame(draw);
@@ -169,6 +185,7 @@ function FilmPreview({
   );
 }
 export function FilmPanel({
+  commit,
   document: doc,
   cache,
   onChange,
@@ -179,6 +196,7 @@ export function FilmPanel({
   document: Project;
   cache: AssetCache;
   onChange: (shots: Shot[]) => void;
+  commit?: (edit: (d: Project) => void) => void;
   camera: CameraState;
   aspect: number;
   onExport: () => void;
@@ -192,6 +210,8 @@ export function FilmPanel({
       n.catalogId ||
       (!architecture.has(n.id) && rooms.some((r) => r.id === n.parentId)),
   );
+  const [time, setTime] = useState(0),
+    [seek, setSeek] = useState({ time: 0, revision: 0 });
   const [ordered, setOrdered] = useState(rooms.map((r) => r.id)),
     [included, setIncluded] = useState(new Set(rooms.map((r) => r.id))),
     [preset, setPreset] = useState<Shot["preset"]>("orbit-left"),
@@ -208,7 +228,19 @@ export function FilmPanel({
   return (
     <div className="film-editor">
       <div className="film-left">
-        <FilmPreview document={doc} cache={cache} aspect={aspect} />
+        <FilmPreview
+          document={doc}
+          cache={cache}
+          aspect={aspect}
+          seek={seek}
+          onTime={setTime}
+        />
+        <FilmTimeline
+          shots={shots}
+          change={onChange}
+          seek={(time) => setSeek((s) => ({ time, revision: s.revision + 1 }))}
+          time={time}
+        />
         <details className="film-recipes">
           <summary>Plantillas de recorrido</summary>
           <p className="field-help">
@@ -425,15 +457,17 @@ export function FilmPanel({
                       edit(s.id, { preset: e.target.value as Shot["preset"] })
                     }
                   >
-                    {shotPresets.filter(p=>p!=="path" || !!s.path).map((p) => (
-                      <option
-                        key={p}
-                        value={p}
-                        disabled={p === "saved" && !s.camera}
-                      >
-                        {shotLabels[p]}
-                      </option>
-                    ))}
+                    {shotPresets
+                      .filter((p) => p !== "path" || !!s.path)
+                      .map((p) => (
+                        <option
+                          key={p}
+                          value={p}
+                          disabled={p === "saved" && !s.camera}
+                        >
+                          {shotLabels[p]}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <NumberField
@@ -463,8 +497,40 @@ export function FilmPanel({
                   </select>
                 </label>
               </div>
+              <ShotEvents
+                doc={doc}
+                shot={s}
+                change={(events) => edit(s.id, { events })}
+              />
               <details className="shot-adjust">
-                <summary>Altura, ángulo y distancia</summary>
+                <summary>Cámara, arquitectura y movimiento</summary>
+                <label>
+                  Paredes en el plano
+                  <select
+                    value={s.architecture ?? "stable"}
+                    onChange={(e) =>
+                      edit(s.id, {
+                        architecture: e.target.value as Shot["architecture"],
+                      })
+                    }
+                  >
+                    <option value="stable">Vista abierta estable</option>
+                    <option value="closed">Arquitectura completa</option>
+                    <option value="dynamic">Ocultación según cámara</option>
+                  </select>
+                </label>
+                {["path", "walk"].includes(s.preset) && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={s.walkBob ?? false}
+                      onChange={(e) =>
+                        edit(s.id, { walkBob: e.target.checked })
+                      }
+                    />
+                    Balanceo muy suave
+                  </label>
+                )}
                 <div className="triple">
                   <NumberField
                     label={`Altura del plano ${i + 1}`}
@@ -504,6 +570,7 @@ export function FilmPanel({
             </li>
           ))}
         </ol>
+        {commit && <AudioPanel doc={doc} cache={cache} commit={commit} />}
         <div className="film-summary">
           <span>
             {shots.filter((s) => s.enabled).length} planos ·{" "}

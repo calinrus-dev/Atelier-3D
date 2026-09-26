@@ -16,6 +16,7 @@ import {
   cameraState,
   cursorOnTargetPlane,
   panCamera,
+  turnCamera,
   wheelZoom,
   zoomAt,
   type CameraNavigation,
@@ -344,8 +345,8 @@ export function CameraControls(props: {
       turn: (x, y) => {
         stop();
         if (camera instanceof OrthographicCamera) return;
-        controls.setAzimuthalAngle(controls.getAzimuthalAngle() + x);
-        controls.setPolarAngle(controls.getPolarAngle() + y);
+        if (camera instanceof PerspectiveCamera)
+          turnCamera(camera, controls.target, x, y);
         emit();
       },
       view: (direction) => {
@@ -507,9 +508,7 @@ export function CameraControls(props: {
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!latest.current.gesture.move(e)) return;
-      const gain =
-        latest.current.settings.sensitivity *
-        (e.shiftKey && drag.kind === "orbit" ? 0.25 : 1);
+      const gain = latest.current.settings.sensitivity;
       const x = (e.clientX - drag.x) * gain,
         y = (e.clientY - drag.y) * gain;
       drag.x = e.clientX;
@@ -599,6 +598,9 @@ export function CameraControls(props: {
     const visibilityChanged = () => {
       if (document.hidden) blur();
     };
+    let lastWheel = 0,
+      wheelX = 0,
+      wheelY = 0;
     const wheel = (e: WheelEvent) => {
       if (
         latest.current.view === "walk" ||
@@ -649,9 +651,19 @@ export function CameraControls(props: {
           }
           return true;
         });
-      zoom.current.anchor.copy(
-        settings.zoomToCursor ? (hit ? hit.point : anchor) : controls.target,
-      );
+      const now = performance.now();
+      if (
+        now - lastWheel > 180 ||
+        Math.hypot(e.clientX - wheelX, e.clientY - wheelY) > 32 ||
+        !zoom.current.amount
+      ) {
+        zoom.current.anchor.copy(
+          settings.zoomToCursor ? (hit ? hit.point : anchor) : controls.target,
+        );
+        wheelX = e.clientX;
+        wheelY = e.clientY;
+      }
+      lastWheel = now;
       const amount =
         wheelZoom(e.deltaY, e.deltaMode, e.ctrlKey, canvas.clientHeight) *
         settings.zoomSpeed *

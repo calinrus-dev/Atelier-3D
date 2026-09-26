@@ -1,5 +1,14 @@
+import { GuidedTutorial, type TutorialAction } from "./GuidedTutorial";
+import { CreatorCredit } from "./CreatorCredit";
+import { PhysicalMaterialPanel } from "./PhysicalMaterialPanel";
 import { ShortcutHelp } from "./ShortcutHelp";
 import { RecoveryPanel } from "./RecoveryPanel";
+import { PhotoPanel } from "./PhotoPanel";
+import { ScenariosPanel } from "./ScenariosPanel";
+import {
+  captureScenario,
+  scenarioDocument,
+} from "../../../packages/document/scenarios";
 import { PrecisionPanel } from "./PrecisionPanel";
 import { PublishedLinkPanel } from "./PublishedLinkPanel";
 import { BudgetPanel } from "./BudgetPanel";
@@ -56,7 +65,6 @@ import {
   defaultRoom,
   type RoomConfig,
   descendants,
-  frameCount,
   libraryVisible,
   validateProject,
   type CameraState,
@@ -76,7 +84,6 @@ import { furnitureNudge } from "../../../packages/viewer-runtime/keyboard";
 import {
   fitCamera,
   ImageRenderer,
-  orbitCamera,
 } from "../../../packages/viewer-runtime/render";
 import {
   publication,
@@ -127,6 +134,14 @@ import {
 } from "../../../packages/scene-core/transform";
 import { SaveQueue } from "./save-queue";
 import { NumberField } from "./Fields";
+import { ArrangementPanel } from "./ArrangementPanel";
+import { StairPanel } from "./StairPanel";
+import { AudioPanel } from "./AudioPanel";
+import { PhysicsPanel } from "./PhysicsPanel";
+import { SourcePanel } from "./SourcePanel";
+import { bindSource } from "../../../packages/document/sources";
+import { useAutomationAPI } from "./automation-api";
+import { duplicateNodes } from "../../../packages/document/selection";
 import { SceneInspector } from "./SceneInspector";
 import { mergeRooms } from "../../../packages/scene-core/apartment";
 import { TourPanel, type TourDraft } from "./TourPanel";
@@ -155,7 +170,9 @@ import {
 } from "../../../packages/document";
 import { FilmPanel } from "./FilmPanel";
 import { ComparisonPanel } from "./ComparisonPanel";
-import { FilmRenderer } from "../../../packages/viewer-runtime/cinema";
+import { useVideoExport } from "./useVideoExport";
+import { VideoProgress } from "./VideoProgress";
+import { VideoJobsPanel } from "./VideoJobsPanel";
 import { filmDuration, makeShot } from "../../../packages/document/film";
 import {
   architectureIds,
@@ -167,6 +184,7 @@ import {
 const cache = new AssetCache(readAsset);
 type ExportResult = { id: string; path: string };
 export function App() {
+  const [tutorialRequest, setTutorialRequest] = useState(0);
   const state = useEditor();
   const doc = state.document;
   const [tourDraft, setTourDraft] = useState<TourDraft>({
@@ -215,6 +233,14 @@ export function App() {
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [drawWall, setDrawWall] = useState(false);
   const [measuring, setMeasuring] = useState(false);
+  const [anchoring, setAnchoring] = useState(false),
+    [anchorNormal, setAnchorNormal] = useState(false);
+  useEffect(() => {
+    setAnchoring(false);
+  }, [state.selected, page]);
+  const [measurementUnit, setMeasurementUnit] = useState<"m" | "cm" | "mm">(
+    "m",
+  );
   const [hierarchyOpen, setHierarchyOpen] = useState(
     () => localStorage.getItem("atelier-tree-open") !== "false",
   );
@@ -341,8 +367,17 @@ export function App() {
     | "palette"
     | "resource-packs"
     | "published-link"
+    | "photo"
+    | "scenarios"
+    | "video-jobs"
   >(null);
   const [importMode, setImportMode] = useState("scene");
+  const [importUnits, setImportUnits] = useState<
+      "m" | "cm" | "mm" | "in" | "ft"
+    >("m"),
+    [importUp, setImportUp] = useState<"Y" | "Z">("Y");
+  const [publishScenarios, setPublishScenarios] = useState(false);
+  const [publishAR, setPublishAR] = useState(false);
   const [staged, setStaged] = useState<{
     name: string;
     hash: string;
@@ -413,11 +448,24 @@ export function App() {
   const [resolution, setResolution] = useState("1280x720");
   const [transparent, setTransparent] = useState(false);
   const [encoder, setEncoder] = useState("");
-  const [progress, setProgress] = useState(0);
-  const [videoActive, setVideoActive] = useState(false);
+  const { videoActive, exportVideo } = useVideoExport({
+    doc,
+    getCamera: () => cameraRef.current,
+    cache,
+    settings: {
+      resolution,
+      fps,
+      seconds: videoSeconds,
+      quality: videoQuality,
+      source: videoSource,
+      orbitDegrees,
+      transparent,
+    },
+    onOutput: setOutput,
+    onNotice: setNotice,
+    onPhase: setBusy,
+  });
   const [interacting, setInteracting] = useState(false);
-  const jobRef = useRef<string | null>(null);
-  const cancelRef = useRef(false);
   const [compare, setCompare] = useState<string | null>(null);
   const [room, setRoom] = useState<RoomConfig>(defaultRoom);
   const [proportions, setProportions] = useState(true);
@@ -447,7 +495,7 @@ export function App() {
     else localStorage.setItem("atelier-catalogs", JSON.stringify(catalogs));
     setGlobalCatalogs(catalogs);
   };
-  const [placementLimits, setPlacementLimits] = useState(true);
+  const placementLimits = true;
   const fileRef = useRef<HTMLInputElement>(null);
   const selected = doc?.nodes.find((n) => n.id === state.selected);
   const rooms = useMemo(() => roomRoots(doc?.nodes ?? []), [doc]);
@@ -734,7 +782,7 @@ export function App() {
       const s = useEditor.getState();
       if (
         s.document &&
-        (JSON.stringify(s.document) !== s.saved || cameraDirty) &&
+        (s.document !== s.saved || cameraDirty) &&
         !busy &&
         !videoActive &&
         !interacting
@@ -998,6 +1046,7 @@ export function App() {
       );
   }, []);
   const openDoc = (d: Project) => {
+    setAnchoring(false);
     setMeasuring(false);
     state.open(d);
     setPage("editor");
@@ -1011,8 +1060,60 @@ export function App() {
     setDrawWall(false);
     setViewMode(d.camera.projection === "orthographic" ? "plan" : "scene");
   };
+  const startTutorial = async (projectId?: string) => {
+    if (doc && (doc !== state.saved || cameraDirty)) await save();
+    const next = projectId
+      ? await readProject(projectId)
+      : newProject("Práctica de Atelier");
+    await saveProject(next);
+    openDoc(next);
+    await refresh();
+    setDialog(null);
+    setFocus(false);
+    setHierarchyOpen(true);
+    setInspectorOpen(true);
+    setToolTab("edit");
+    return next.id;
+  };
+  const tutorialAction = (action: TutorialAction) => {
+    setFocus(false);
+    setHierarchyOpen(true);
+    setInspectorOpen(true);
+    if (action === "room") {
+      setRoomEditId(null);
+      setRoom(defaultRoom);
+      setDialog("room");
+    }
+    if (action === "furniture") {
+      setReplaceId(null);
+      setDialog("catalog");
+    }
+    if (action === "navigate") {
+      setViewMode("scene");
+      navigationRef.current?.fit();
+      document.querySelector<HTMLElement>(".scene-viewport")?.focus();
+    }
+    if (action === "edit") {
+      const node =
+        doc?.nodes.find((n) => n.catalogId) ??
+        doc?.nodes.find(
+          (n) =>
+            !n.surfaceRole &&
+            !n.roomConfig &&
+            doc.nodes.some((r) => r.id === n.parentId && r.roomConfig),
+        );
+      if (node) {
+        selectNode(node.id);
+        useEditor.setState({ tool: "translate" });
+      }
+    }
+    if (action === "save") void run("Guardando proyecto…", save);
+    if (action === "present")
+      void run("Preparando presentación…", showPresentation);
+    if (action === "export") setDialog("export");
+  };
   const makeNew = async () => {
-    if (doc && JSON.stringify(doc) !== state.saved) await save();
+    if (doc && doc !== state.saved) await save();
     openDoc(newProject());
   };
   const stage = async (name: string, buffer: ArrayBuffer) => {
@@ -1029,6 +1130,9 @@ export function App() {
     try {
       const hash = await storeAsset(buffer);
       const nodes = importNodes(loaded.root, hash);
+      bindSource(nodes, name);
+      setImportUnits("m");
+      setImportUp("Y");
       setStaged({
         name,
         hash,
@@ -1117,6 +1221,31 @@ export function App() {
     if (!staged) return;
     const d = doc ?? newProject();
     const imported = structuredClone(staged.nodes);
+    const unitScale = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254, ft: 0.3048 }[
+      importUnits
+    ];
+    for (const root of imported.filter((n) => !n.parentId)) {
+      const conversion = new Matrix4().makeScale(
+        unitScale,
+        unitScale,
+        unitScale,
+      );
+      if (importUp === "Z")
+        conversion.premultiply(new Matrix4().makeRotationX(-Math.PI / 2));
+      root.matrix = conversion
+        .multiply(new Matrix4().fromArray(root.matrix))
+        .toArray();
+      if (root.sourceBinding) {
+        root.sourceBinding.units = importUnits;
+        root.sourceBinding.up = importUp;
+      }
+    }
+    if (importMode === "scene" || importMode === "both") {
+      for (const root of imported.filter((n) => !n.parentId)) {
+        root.collisionMode = "surface";
+        root.walkable = true;
+      }
+    }
     if (importMode === "furniture" && activeRoom) {
       for (const node of imported.filter((n) => !n.parentId))
         node.parentId = activeRoom.id;
@@ -1149,11 +1278,11 @@ export function App() {
         revision: crypto.randomUUID(),
         name: staged.name,
         scope: { kind: "all-projects" },
-        nodes: staged.nodes,
+        nodes: imported,
         resources: {
           [staged.hash]: { name: staged.name, bytes: staged.bytes },
         },
-        thumbnail: `data:image/png;base64,${base64(await renderImage({ ...next, nodes: staged.nodes }, 320, 220))}`,
+        thumbnail: `data:image/png;base64,${base64(await renderImage({ ...next, nodes: imported }, 320, 220))}`,
         category: "Escenas",
         tags: ["Importado"],
         favorite: false,
@@ -1365,7 +1494,7 @@ export function App() {
           }
           if (!found)
             throw Error(
-              "No se encontró un hueco cercano para la copia. Libera espacio o desactiva «Límites».",
+              "No se encontró un hueco cercano para la copia. Libera espacio o elige otra ubicación.",
             );
         } finally {
           candidate.dispose();
@@ -1373,17 +1502,17 @@ export function App() {
         }
       }
       state.commit((d) => {
-        d.nodes.push(...copies);
-        if (d.lights)
-          d.lights.push(
-            ...d.lights
-              .filter((l) => l.roomId && mapping.has(l.roomId))
-              .map((l) => ({
-                ...structuredClone(l),
-                id: crypto.randomUUID(),
-                roomId: mapping.get(l.roomId!)!,
-              })),
-          );
+        duplicateNodes(
+          d,
+          [...roots],
+          Object.fromEntries(
+            [...roots].map((id) => [
+              id,
+              copies.find((n) => n.id === mapping.get(id))!.matrix,
+            ]),
+          ),
+          mapping,
+        );
       });
       state.selectMany([...roots].map((id) => mapping.get(id)!));
     });
@@ -1472,6 +1601,7 @@ export function App() {
       root = nodes.find((n) => !n.parentId)!;
     disposeSource(loaded.root);
     root.name = asset.name;
+    bindSource(nodes, asset.name);
     const resources: Project["resources"] = {
       [hash]: {
         name: asset.name,
@@ -1514,10 +1644,35 @@ export function App() {
         "La publicación con vista previa está disponible en el ejecutable de escritorio.",
       );
     const frozen = { ...doc, camera: cameraRef.current ?? doc.camera };
-    const pub = await publication(frozen, cache);
-    const exportCache = new AssetCache(async () => pub.bytes);
+    const pub = await publication(frozen, cache, {
+      scenarios: publishScenarios,
+    });
+    const exportCache = new AssetCache(
+      async (h) => pub.additionalAssets[h] ?? pub.bytes,
+    );
+    let arFiles: Record<string, ArrayBuffer> = {};
     let poster: Uint8Array;
     try {
+      if (publishAR) {
+        const ids = pub.manifest.scene.nodes
+          .filter(
+            (n) =>
+              n.catalogId &&
+              !n.surfaceRole &&
+              !n.roomConfig &&
+              (!n.support || n.support === "floor"),
+          )
+          .map((n) => n.id);
+        if (!ids.length)
+          throw Error(
+            "La publicación no contiene piezas de catálogo apoyadas en el suelo para AR.",
+          );
+        const { exportARObjects } =
+          await import("../../../packages/export-core/ar");
+        const ar = await exportARObjects(pub.manifest.scene, exportCache, ids);
+        pub.manifest.ar = ar.models;
+        arFiles = ar.files;
+      }
       poster = await renderImage(
         pub.manifest.scene,
         1280,
@@ -1533,6 +1688,15 @@ export function App() {
       data: base64(pub.bytes),
       poster: base64(poster),
       wrapper: framerWrapper,
+      additionalAssets: Object.fromEntries(
+        Object.entries(pub.additionalAssets).map(([h, data]) => [
+          h,
+          base64(data),
+        ]),
+      ),
+      arFiles: Object.fromEntries(
+        Object.entries(arFiles).map(([name, data]) => [name, base64(data)]),
+      ),
     });
     setOutput(result);
     await recordOutput(result, "web");
@@ -1591,96 +1755,6 @@ export function App() {
     await recordOutput(result, "png");
     setNotice("PNG renderizado a la resolución de salida.");
     playSound("complete");
-  };
-  const exportVideo = async (mp4: boolean) => {
-    if (!doc) return;
-    if (!native)
-      throw Error("El vídeo se exporta en el ejecutable de escritorio.");
-    setVideoActive(true);
-    setOutput(null);
-    setProgress(0);
-    cancelRef.current = false;
-    let renderer: ImageRenderer | undefined,
-      scene: BuiltScene | undefined,
-      film: FilmRenderer | undefined;
-    try {
-      if (mp4) await invoke("encoder_probe");
-      const [width, height] = resolution.split("x").map(Number);
-      const frames = frameCount(videoSeconds, fps);
-      const frozen = structuredClone({
-        ...doc,
-        camera: cameraRef.current ?? doc.camera,
-      });
-      scene = await buildScene(frozen, cache);
-      if (videoSource === "sequence") {
-        film = new FilmRenderer(
-          scene,
-          frozen,
-          frozen.film?.shots ?? [],
-          width,
-          height,
-          !mp4 && transparent,
-        );
-        await film.warm();
-      } else {
-        renderer = new ImageRenderer(
-          scene.group,
-          width,
-          height,
-          !mp4 && transparent,
-          frozen.lighting,
-        );
-        await renderer.warm(frozen.camera);
-      }
-      const id = await invoke<string>("video_start", {
-        spec: {
-          width,
-          height,
-          fps,
-          frames,
-          mp4,
-          quality: videoQuality,
-          soundtrack: doc.film?.soundtrack ?? false,
-          volume: doc.film?.volume ?? 0.3,
-        },
-      });
-      jobRef.current = id;
-      for (let i = 0; i < frames; i++) {
-        if (cancelRef.current) throw Error("Exportación cancelada");
-        const png = film
-          ? await film.png(i / fps)
-          : await renderer!.png(
-              orbitCamera(frozen.camera, i, frames, orbitDegrees),
-            );
-        await invoke("video_frame", png, {
-          headers: { "x-job-id": id, "x-frame-index": String(i) },
-        });
-        setProgress(i + 1);
-        await new Promise((r) => setTimeout(r, 0));
-      }
-      setBusy(
-        mp4 ? "Codificando y verificando MP4…" : "Finalizando secuencia…",
-      );
-      const result = await invoke<ExportResult>("video_finish", { id });
-      jobRef.current = null;
-      setOutput(result);
-      await recordOutput(result, mp4 ? "mp4" : "frames");
-      setNotice(
-        mp4
-          ? "MP4 terminado y validado por FFprobe."
-          : "Secuencia PNG terminada.",
-      );
-      playSound("complete");
-    } finally {
-      if (jobRef.current) {
-        await invoke("video_cancel", { id: jobRef.current }).catch(() => {});
-        jobRef.current = null;
-      }
-      renderer?.dispose();
-      film?.dispose();
-      scene?.dispose();
-      setVideoActive(false);
-    }
   };
   const optionCreate = () => {
     if (!selected) return;
@@ -1805,7 +1879,7 @@ export function App() {
     playSound("place");
   };
   const createTemplate = async (template: RoomTemplate) => {
-    if (doc && JSON.stringify(doc) !== state.saved) await save();
+    if (doc && doc !== state.saved) await save();
     setTemplateProgress({ done: 0, total: template.items.length });
     const next = await makeTemplate(template, (done, total) =>
       setTemplateProgress({ done, total }),
@@ -2012,31 +2086,21 @@ export function App() {
   const snapshot = () => {
     if (!doc) return;
     state.commit((d) => {
-      d.snapshots.push({
-        id: crypto.randomUUID(),
-        label: `Propuesta ${String.fromCharCode(65 + d.snapshots.length)}`,
-        created: new Date().toISOString(),
-        nodes: structuredClone(d.nodes),
-        selections: structuredClone(d.selections),
-      });
+      d.snapshots.push(
+        captureScenario(
+          { ...d, camera: cameraRef.current ?? d.camera },
+          `Propuesta ${String.fromCharCode(65 + d.snapshots.length)}`,
+        ),
+      );
     });
   };
   const compareDoc =
     compare && doc ? doc.snapshots.find((s) => s.id === compare) : undefined;
   const displayed = useMemo(
-    () =>
-      compareDoc && doc
-        ? {
-            ...doc,
-            nodes: compareDoc.nodes,
-            selections: compareDoc.selections,
-            lights: compareDoc.lights ?? [],
-            lighting: compareDoc.lighting ?? doc.lighting,
-          }
-        : doc,
+    () => (compareDoc && doc ? scenarioDocument(doc, compareDoc) : doc),
     [doc, compareDoc],
   );
-  const dirty = doc && (JSON.stringify(doc) !== state.saved || cameraDirty);
+  const dirty = doc && (doc !== state.saved || cameraDirty);
   const openFilm = () => {
     if (doc && !doc.film?.shots.length)
       state.commit((d) => {
@@ -2120,6 +2184,9 @@ export function App() {
   const sceneInspector = () =>
     doc && (
       <SceneInspector
+        cache={cache}
+        map={built?.map}
+        selectMany={state.selectMany}
         doc={doc}
         room={activeRoom}
         rooms={rooms}
@@ -2385,6 +2452,7 @@ export function App() {
     },
   ].map((a) => ({ ...a, disabled: a.disabled || !!busy || videoActive }));
   useCommandAPI(actionList);
+  useAutomationAPI(built);
   useEffect(() => {
     localStorage.setItem("atelier-tree-open", String(hierarchyOpen));
   }, [hierarchyOpen]);
@@ -2404,6 +2472,18 @@ export function App() {
   }, [shortcuts, busy, videoActive]);
   return (
     <>
+      <GuidedTutorial
+        request={tutorialRequest}
+        doc={doc}
+        saved={state.saved}
+        cameraDirty={cameraDirty}
+        busy={!!busy}
+        blocked={!!dialog || page !== "editor"}
+        presenting={!!presentation}
+        outputId={output?.id}
+        onStart={startTutorial}
+        onAction={tutorialAction}
+      />
       <input
         ref={fileRef}
         hidden
@@ -2447,6 +2527,10 @@ export function App() {
           onDemo={() => void run("Cargando salón demo…", demo)}
           onCatalog={() => setDialog("catalog-manager")}
           onSettings={() => setDialog("settings")}
+          onTutorial={() => {
+            setDialog(null);
+            setTutorialRequest((n) => n + 1);
+          }}
           onRename={(project) => {
             setProjectName(project.name);
             setProjectAction({ kind: "rename", project });
@@ -2480,7 +2564,7 @@ export function App() {
                     if (dirty) await save();
                     useEditor.setState({
                       document: null,
-                      saved: "",
+                      saved: null,
                       past: [],
                       future: [],
                       selection: [],
@@ -2695,6 +2779,9 @@ export function App() {
                   title="Propuestas"
                 >
                   <div className="proposal-settings">
+                    <button onClick={() => setDialog("scenarios")}>
+                      Comparar y gestionar escenarios…
+                    </button>
                     <button
                       disabled={!selected && !isolated}
                       aria-pressed={!!isolated}
@@ -2795,6 +2882,29 @@ export function App() {
                   )}
                 </RibbonGroup>
                 <RibbonGroup title="Precisión">
+                  <button
+                    disabled={!state.selection.length || selectionLocked}
+                    aria-pressed={anchoring}
+                    onClick={() => {
+                      setAnchoring(!anchoring);
+                      setMeasuring(false);
+                      setDrawWall(false);
+                      setPending(null);
+                      setViewMode("scene");
+                    }}
+                  >
+                    Ajustar por puntos
+                  </button>
+                  {anchoring && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={anchorNormal}
+                        onChange={(e) => setAnchorNormal(e.target.checked)}
+                      />
+                      Alinear caras
+                    </label>
+                  )}
                   <label className="check">
                     <input
                       type="checkbox"
@@ -2803,17 +2913,12 @@ export function App() {
                     />
                     Ajustar
                   </label>
-                  <label
-                    className="check"
-                    title="Evita salir de la estancia y aumentar solapamientos. Cajas de colisión aproximadas."
+                  <span
+                    className="placement-status"
+                    title="Las piezas permanecen dentro de la estancia y no atraviesan los obstáculos."
                   >
-                    <input
-                      type="checkbox"
-                      checked={placementLimits}
-                      onChange={(e) => setPlacementLimits(e.target.checked)}
-                    />
-                    Límites
-                  </label>
+                    Límites activos
+                  </span>
                 </RibbonGroup>
                 <RibbonGroup title="Encuadre">
                   <button
@@ -3219,6 +3324,24 @@ export function App() {
                   </div>
                 )}
                 <Viewport
+                  onVariant={(id, value) =>
+                    state.commit((d) => {
+                      d.selections[id] = value;
+                    })
+                  }
+                  anchor={
+                    anchoring &&
+                    !dialog &&
+                    !pending &&
+                    !drawWall &&
+                    !measuring &&
+                    viewMode !== "walk"
+                      ? {
+                          align: anchorNormal,
+                          onDone: () => setAnchoring(false),
+                        }
+                      : undefined
+                  }
                   measureMode={
                     measuring && (doc.measurements?.length ?? 0) < 100
                   }
@@ -3229,6 +3352,7 @@ export function App() {
                       d.measurements.push({
                         id: crypto.randomUUID(),
                         name: `Medida ${d.measurements.length + 1}`,
+                        unit: measurementUnit,
                         a,
                         b,
                         visible: true,
@@ -3318,6 +3442,36 @@ export function App() {
                   onReady={onReady}
                   camera={camera}
                   onCamera={onCamera}
+                  onSaveView={(name, camera, mode) =>
+                    state.commit((d) => {
+                      d.views ??= [];
+                      d.views.push({
+                        id: crypto.randomUUID(),
+                        name,
+                        camera,
+                        mode,
+                        published: false,
+                        roomId: activeRoom?.id,
+                      });
+                    })
+                  }
+                  onRemoveView={(id) =>
+                    state.commit((d) => {
+                      d.views = d.views?.filter((v) => v.id !== id);
+                    })
+                  }
+                  onRenameView={(id, name) =>
+                    state.commit((d) => {
+                      const v = d.views?.find((v) => v.id === id);
+                      if (v) v.name = name;
+                    })
+                  }
+                  onPublishView={(id, value) =>
+                    state.commit((d) => {
+                      const v = d.views?.find((v) => v.id === id);
+                      if (v) v.published = value;
+                    })
+                  }
                   onNavigationReady={navigationReady}
                   guides={showGrid && !compare}
                   isolated={isolated}
@@ -3407,6 +3561,8 @@ export function App() {
                       Ajusta la altura de los ojos en los controles de la vista.
                     </p>
                     <TourPanel
+                      built={built}
+                      views={doc.views}
                       draft={tourDraft}
                       onDraft={setTourDraft}
                       getCamera={() => cameraRef.current ?? doc.camera}
@@ -3434,6 +3590,17 @@ export function App() {
                         Quitar selección
                       </button>
                     </div>
+                    <ArrangementPanel
+                      doc={doc}
+                      built={built}
+                      ids={state.selection}
+                      primary={selected!.id}
+                      cache={cache}
+                      limits={placementLimits}
+                      transforms={transforms}
+                      commit={state.commit}
+                      onSelect={state.selectMany}
+                    />
                     {selectedRoots.length >= 2 &&
                       selectedRoots.every((n) => n.roomConfig) && (
                         <button
@@ -3662,8 +3829,36 @@ export function App() {
                         </label>
                       </details>
                     </section>
+                    {selected.stairs && (
+                      <StairPanel node={selected} commit={state.commit} />
+                    )}
+                    <PhysicsPanel node={selected} commit={state.commit} />
+                    <AudioPanel
+                      doc={doc}
+                      node={selected}
+                      cache={cache}
+                      commit={state.commit}
+                    />
+                    <SourcePanel
+                      key={selected.id}
+                      doc={doc}
+                      node={selected}
+                      cache={cache}
+                      commit={state.commit}
+                    />
                     {!selected.roomConfig && !selected.surfaceRole && (
                       <>
+                        <ArrangementPanel
+                          doc={doc}
+                          built={built}
+                          ids={state.selection}
+                          primary={selected!.id}
+                          cache={cache}
+                          limits={placementLimits}
+                          transforms={transforms}
+                          commit={state.commit}
+                          onSelect={state.selectMany}
+                        />
                         <ModelMetadataPanel
                           key={selected.id}
                           node={selected}
@@ -3681,7 +3876,8 @@ export function App() {
                       </>
                     )}
                     {(!hiddenArchitecture.has(selected.id) ||
-                      selected.surfaceRole === "wall") && (
+                      selected.surfaceRole === "wall" ||
+                      selected.surfaceRole === "stairs") && (
                       <section>
                         <h3>
                           {selected.surfaceRole ? "Geometría" : "Colocación"}
@@ -4040,6 +4236,17 @@ export function App() {
                                   }
                                 />
                               </label>
+                              <PhysicalMaterialPanel
+                                material={material}
+                                change={(patch) =>
+                                  updateNode(selected.id, (n) => {
+                                    n.materials[String(slot)] = {
+                                      ...n.materials[String(slot)],
+                                      ...patch,
+                                    };
+                                  })
+                                }
+                              />
                             </>
                           )}
                         </>
@@ -4620,6 +4827,7 @@ export function App() {
           Sonidos de edición, pasos y exportación
         </label>
         <AudioPreferences disabled={!sounds} />
+        <CreatorCredit />
         <LegalNotices />
         {page === "editor" && (
           <section className="layout-settings">
@@ -4640,14 +4848,10 @@ export function App() {
               />
               Ajustar movimientos a la distancia elegida
             </label>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={placementLimits}
-                onChange={(e) => setPlacementLimits(e.target.checked)}
-              />
-              Respetar límites y evitar solapamientos
-            </label>
+            <p className="muted">
+              Límites y colisiones activos: las piezas deben caber en la
+              estancia.
+            </p>
             <label className="check">
               <input
                 type="checkbox"
@@ -4712,6 +4916,10 @@ export function App() {
       >
         {doc && (
           <PrecisionPanel
+            unit={measurementUnit}
+            setUnit={setMeasurementUnit}
+            built={built}
+            selected={selected?.id ?? null}
             doc={doc}
             commit={state.commit}
             measuring={measuring}
@@ -4809,6 +5017,14 @@ export function App() {
         open={dialog === "shortcuts"}
         onClose={() => setDialog(null)}
       >
+        <button
+          onClick={() => {
+            setDialog(null);
+            setTutorialRequest((n) => n + 1);
+          }}
+        >
+          Primeros pasos · tutorial guiado
+        </button>
         <ShortcutHelp />
       </DialogBox>
       <DialogBox
@@ -4848,6 +5064,39 @@ export function App() {
                 reconocido muebles independientes.
               </p>
             )}
+            <div className="double">
+              <label>
+                Unidades del archivo
+                <select
+                  value={importUnits}
+                  onChange={(e) =>
+                    setImportUnits(e.target.value as typeof importUnits)
+                  }
+                >
+                  <option value="m">Metros · glTF estándar</option>
+                  <option value="cm">Centímetros</option>
+                  <option value="mm">Milímetros</option>
+                  <option value="in">Pulgadas</option>
+                  <option value="ft">Pies</option>
+                </select>
+              </label>
+              <label>
+                Eje vertical
+                <select
+                  value={importUp}
+                  onChange={(e) =>
+                    setImportUp(e.target.value as typeof importUp)
+                  }
+                >
+                  <option value="Y">Y · glTF estándar</option>
+                  <option value="Z">Z</option>
+                </select>
+              </label>
+            </div>
+            <p className="field-help">
+              Atelier trabaja en metros. Corrige estos valores solo si el
+              archivo se exportó sin convertir sus unidades o ejes.
+            </p>
             {staged.warnings.map((w) => (
               <p className="warning" key={w}>
                 {w}
@@ -5096,6 +5345,7 @@ export function App() {
       >
         {doc && (
           <FilmPanel
+            commit={state.commit}
             document={doc}
             cache={cache}
             camera={cameraRef.current ?? doc.camera}
@@ -5141,6 +5391,50 @@ export function App() {
         )}
       </DialogBox>
       <DialogBox
+        title="Exportaciones pendientes"
+        description="Continuar trabajos guardados"
+        open={dialog === "video-jobs"}
+        onClose={() => setDialog(null)}
+      >
+        <VideoJobsPanel
+          onResume={(id) => {
+            setDialog("export");
+            void run("Recuperando exportación…", () => exportVideo(true, id));
+          }}
+        />
+      </DialogBox>
+      <DialogBox
+        title="Escenarios"
+        description="Compara y recupera estados completos de la escena"
+        open={dialog === "scenarios"}
+        onClose={() => setDialog(null)}
+      >
+        {dialog === "scenarios" && doc && (
+          <ScenariosPanel
+            document={doc}
+            cache={cache}
+            camera={cameraRef.current ?? doc.camera}
+            onChange={state.commit}
+          />
+        )}
+      </DialogBox>
+      <DialogBox
+        title="Foto HD"
+        description="Captura progresiva en este equipo"
+        open={dialog === "photo"}
+        onClose={() => setDialog(null)}
+      >
+        {dialog === "photo" && doc && (
+          <PhotoPanel
+            document={{
+              ...(displayed ?? doc),
+              camera: cameraRef.current ?? doc.camera,
+            }}
+            cache={cache}
+          />
+        )}
+      </DialogBox>
+      <DialogBox
         title="Exportar proyecto"
         description="Cada salida genera archivos reales en la carpeta local de exportaciones."
         open={dialog === "export"}
@@ -5151,7 +5445,17 @@ export function App() {
         <button disabled={videoActive} onClick={() => setDialog("outputs")}>
           Historial de exportaciones…
         </button>
+        <button
+          disabled={videoActive || !native}
+          onClick={() => setDialog("video-jobs")}
+        >
+          Exportaciones pendientes…
+        </button>
         <div className="export-grid">
+          <button disabled={!!busy} onClick={() => setDialog("photo")}>
+            <strong>Foto HD</strong>
+            <small>Luz indirecta y reflejos · captura progresiva local</small>
+          </button>
           <button disabled={!!busy} onClick={() => setDialog("published-link")}>
             <strong>Enlace publicado y QR</strong>
             <small>Abrir una publicación desde otro dispositivo</small>
@@ -5189,6 +5493,24 @@ export function App() {
             <small>Documento editable y recursos</small>
           </button>
         </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={publishScenarios}
+            disabled={!!busy || !doc?.snapshots.length}
+            onChange={(e) => setPublishScenarios(e.target.checked)}
+          />
+          Incluir los escenarios guardados en la publicación web
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={publishAR}
+            disabled={!!busy}
+            onChange={(e) => setPublishAR(e.target.checked)}
+          />
+          Preparar piezas de suelo para AR · GLB y USDZ, hasta 20 piezas
+        </label>
         <div className="row">
           <label>
             Resolución
@@ -5317,7 +5639,7 @@ export function App() {
                   })
                 }
               />
-              Ambiente sonoro suave en MP4
+              Audio en MP4 · pistas y sonido espacial
             </label>
             {doc.film?.soundtrack && (
               <label>
@@ -5341,8 +5663,9 @@ export function App() {
               </label>
             )}
             <small>
-              Sonido sintetizado de Atelier con entrada y salida gradual. Se
-              añade al archivo MP4.
+              Mezcla la pista del montaje y los emisores de la escena según la
+              posición de la cámara. Si no hay pistas, se usa el ambiente
+              integrado.
             </small>
           </fieldset>
         )}
@@ -5390,26 +5713,21 @@ export function App() {
               Elegir FFmpeg
             </button>
           )}
-        </div>
-        {videoActive && (
-          <div className="video-progress">
-            <progress max={Math.round(videoSeconds * fps)} value={progress} />
-            <span>
-              {progress} / {Math.round(videoSeconds * fps)} · {busy}
-            </span>
+          {native && (
             <button
-              onClick={() => {
-                cancelRef.current = true;
-                if (jobRef.current)
-                  void invoke("video_cancel", { id: jobRef.current }).catch(
-                    () => {},
-                  );
-              }}
+              disabled={!!busy}
+              onClick={() =>
+                void run("Comprobando codificador de Windows…", async () => {
+                  const r = await invoke<{ version: string }>("encoder_native");
+                  setEncoder(r.version);
+                })
+              }
             >
-              Cancelar exportación
+              Usar codificador integrado
             </button>
-          </div>
-        )}
+          )}
+        </div>
+        <VideoProgress />
         {output && (
           <div className="output-result">
             <strong>Archivo generado</strong>

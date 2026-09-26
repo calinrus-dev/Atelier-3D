@@ -6,6 +6,6 @@ $atelierSettings=@{bundle=@{windows=@{signCommand=@{cmd='powershell.exe';args=@(
 $atelierSettings | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $atelierConfig -Encoding UTF8
 Push-Location -LiteralPath $atelierRepo
 try{
- & npx tauri build --config apps/desktop/src-tauri/tauri.conf.json --config $atelierConfig
+ & npx tauri build --config apps/desktop/src-tauri/tauri.conf.json --config $atelierConfig --bundles nsis -- --locked
  if($LASTEXITCODE -ne 0){throw 'No se ha completado la compilación firmada'}
 }finally{Pop-Location;Remove-Item -LiteralPath $atelierConfig -Force}

@@ -40,8 +40,9 @@ export function CatalogPanel({
           onChange={(e) => setStyle(e.target.value)}
         >
           <option>Todos</option>
-          <option>Detallado</option>
-          <option>Esquemático</option>
+          {[...new Set(items.map((i) => i.style))].map((style) => (
+            <option key={style}>{style}</option>
+          ))}
         </select>
         <span>{filtered.length} modelos</span>
       </div>

@@ -1,0 +1,432 @@
+{
+  "version": "1.0.0",
+  "phase": "implementation",
+  "installedBaseline": "0.9.5",
+  "started": "2026-09-26T14:47:23.709Z",
+  "tasks": [
+    {
+      "id": "D01",
+      "title": "Contrato de alcance y fixtures",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "D02",
+      "title": "Presupuesto de rendimiento y diagnóstico",
+      "status": "in_progress",
+      "evidence": [
+        "Historial medido: edición de 2.000 nodos y 4 escenarios; mediana local 99,88 ms -> 0,33 ms. benchmark-history.ts y history-performance-1.0.json. No mide FPS del visor."
+      ]
+    },
+    {
+      "id": "D03",
+      "title": "Decidir la ruta XR con hardware real",
+      "status": "not_started",
+      "evidence": [],
+      "condition": "Necesita acceso físico a los dispositivos; los modelos citados son objetivos propuestos, no soporte confirmado."
+    },
+    {
+      "id": "D04",
+      "title": "Prototipo de luz indirecta y materiales",
+      "status": "in_progress",
+      "evidence": [
+        "PoC de GI ejecutada en WebGL2 con mapa de rebote de color; detectado y evitado fallo de overload de constructor upstream."
+      ]
+    },
+    {
+      "id": "B01",
+      "title": "Arranque tolerante a corrupción",
+      "status": "in_progress",
+      "evidence": [
+        "Rust: corrupción SQLite, manifiesto de biblioteca, recuperación desde respaldo; 20 pruebas nativas pasan antes de siguientes cambios.",
+        "Historial de exportación reconstruible desde registros individuales; JSON dañado conservado. Pruebas de corrupción y 16 escrituras concurrentes pasan."
+      ]
+    },
+    {
+      "id": "B02",
+      "title": "Consistencia de proyectos, biblioteca y salidas",
+      "status": "in_progress",
+      "evidence": [
+        "Diario de movimiento a papelera/restauración reconciliado tras interrupción. Metadatos de vídeo escritos antes de eliminar snapshot de trabajo; recibo idempotente."
+      ]
+    },
+    {
+      "id": "B03",
+      "title": "Documento v2 y migraciones reversibles",
+      "status": "in_progress",
+      "evidence": [
+        "Documento v2 abre v1 sin modificar el origen; respaldo previo a la migración recuperable. Prueba Rust de restauración como copia."
+      ]
+    },
+    {
+      "id": "B04",
+      "title": "Comandos, transacciones y límites del editor",
+      "status": "in_progress",
+      "evidence": [
+        "Exportación de vídeo extraída a video-export.ts, con escena congelada, recuperación y limpieza explícita.",
+        "Historial con Immer y ramas compartidas; validación local para atributos sin referencias, completa en cambios estructurales. useVideoExport y progreso aislado del App. Suite 130/130; tutorial real de 7 pasos vuelve a pasar."
+      ]
+    },
+    {
+      "id": "B05",
+      "title": "API de automatización acotada",
+      "status": "in_progress",
+      "evidence": [
+        "API exclusiva de desarrollo: árbol/selección/diagnóstico, JSON Schema estricto, mover con unidades, renombrar, materiales, undo/redo y revisión. QA real demuestra una transacción, rechazo íntegro y restauración; automation-1.0.json."
+      ]
+    },
+    {
+      "id": "U01",
+      "title": "Entrada y atajos por contexto",
+      "status": "in_progress",
+      "evidence": [
+        "Simulación sobre Viewport real: Mayús derecho + botón derecho desplaza sin girar; arrastre derecho orbita sin abrir menú. Giro vertical limitado sin salto de polo. .local-test/navigation-gamepad-1.0.json"
+      ]
+    },
+    {
+      "id": "U02",
+      "title": "Distribución compacta y paneles consistentes",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "U03",
+      "title": "Árbol, búsqueda y ayuda ejecutable",
+      "status": "in_progress",
+      "evidence": [
+        "Tutorial de primer uso, opcional y recuperable desde Ayuda. Flujo real de 7 pasos probado en App: estancia, mueble, navegación, edición, guardado, presentación y descarga PNG. Recarga no repite bienvenida. .local-test/tutorial-1.0.json"
+      ]
+    },
+    {
+      "id": "U04",
+      "title": "Snapping de origen a destino",
+      "status": "in_progress",
+      "evidence": [
+        "Ajuste origen/destino con alineación de caras, previsualización y límites. Transformación afín verificada; QA del gesto pendiente.",
+        "QA de gesto real con ratón: origen, destino, confirmación y Escape; anchors-1.0.json sin errores JS.",
+        "Límites obligatorios de colocación. Prueba de sala importada: interior libre válido, mueble fuera, cruce de cerramiento, solape y movimiento conjunto rechazados sin modificar matrices.",
+        "Límites importados solo se deducen de suelo/cerramiento; regresión de grupo genérico corregida. automation y placement-boundaries pasan."
+      ]
+    },
+    {
+      "id": "U05",
+      "title": "Colocación, alineación y repetición",
+      "status": "in_progress",
+      "evidence": [
+        "Alineación, reparto uniforme y repetición transaccional, variantes internas remapeadas; colisiones también entre piezas transformadas simultáneamente. 3 pruebas unitarias."
+      ]
+    },
+    {
+      "id": "G01",
+      "title": "Modelo canónico de muros y huecos",
+      "status": "in_progress",
+      "evidence": [
+        "IDs estables de tramos sobreviven a redimensionado; intervalos compartidos derivados una vez, cada cara ocupa media pared sin dos sólidos completos superpuestos. 2 pruebas geométricas. La representación persistente sigue basada en estancias y vínculos."
+      ]
+    },
+    {
+      "id": "G02",
+      "title": "Conectar, combinar, agrupar y dividir",
+      "status": "in_progress",
+      "evidence": [
+        "División por tabique con previsualización y asignación por volumen de mobiliario; se rechaza cortar muebles, puertas o huecos. Zonas independientes de geometría y revisión antes de combinar. 3 pruebas nuevas: dividir/recombinar conserva área, ventanas y zonas."
+      ]
+    },
+    {
+      "id": "G03",
+      "title": "Calco a escala PNG/JPG/PDF y contornos",
+      "status": "in_progress",
+      "evidence": [
+        "Lector PNG/JPG/PDF con selección de página: PDF real de 2 páginas rasterizado 1200x1800. Calco de tabiques oblicuos y plano calibrado persistente implementados; QA del flujo pendiente."
+      ]
+    },
+    {
+      "id": "G04",
+      "title": "Niveles sencillos, puertas y techos",
+      "status": "in_progress",
+      "evidence": [
+        "Hoja de puerta como grupo articulado y malla a escala, un único propietario en conexiones, operación por comportamiento en recorrido; prueba colisión cerrada/abierta, proporciones y eliminación. Niveles/escaleras pendientes.",
+        "Plantas y cotas persistentes, escaleras paramétricas y huecos reales. 3 pruebas de geometría/niveles pasan. QA WebGL: subida completa de 3 m y bajada por 18 peldaños; stairs-reimport-1.0.json."
+      ]
+    },
+    {
+      "id": "G05",
+      "title": "Pasos, medidas y superficies fiables",
+      "status": "in_progress",
+      "evidence": [
+        "Muestreo de mallas a 3 alturas y cotas X/Y/Z con unidades y avisos persistidos. Prueba de separación 50 cm, pieza baja y visibilidad pasa."
+      ]
+    },
+    {
+      "id": "G06",
+      "title": "Secciones rellenas y planta técnica",
+      "status": "in_progress",
+      "evidence": [
+        "4 pruebas de cortes sólidos: áreas, hueco interior, atributos y sólido rotado; pendiente de validación visual."
+      ]
+    },
+    {
+      "id": "I01",
+      "title": "Definiciones, instancias y procedencia",
+      "status": "in_progress",
+      "evidence": [
+        "Instancias vinculadas a una revisión inmutable por hash; hacer única y actualizar una/todas."
+      ]
+    },
+    {
+      "id": "I02",
+      "title": "Reimportación con revisión de diferencias",
+      "status": "in_progress",
+      "evidence": [
+        "Reimportación de GLB con comparación de fuente anterior/nueva/local, IDs estables o revisión explícita por jerarquía; variantes/materiales y colocación conservados. 3 pruebas y selector real de archivos en navegador pasan."
+      ]
+    },
+    {
+      "id": "I03",
+      "title": "Catálogo con medidas y anclajes",
+      "status": "in_progress",
+      "evidence": [
+        "Unidades m/cm/mm/in/ft y ejes Y/Z en importación, almacenados en el vínculo."
+      ]
+    },
+    {
+      "id": "I04",
+      "title": "Editor de materiales PBR y acabados",
+      "status": "in_progress",
+      "evidence": [
+        "Controles físicos de vidrio, IOR, absorción, barniz, emisión y fuerza normal. Prueba preserva texturas y defines PHYSICAL al convertir material."
+      ]
+    },
+    {
+      "id": "I05",
+      "title": "Paquetes de decoración y ambientes curados",
+      "status": "in_progress",
+      "evidence": [
+        "109 GLB locales validados por hashes y gltf-validator; 22 PBR Poly Haven 2K y 31 Kenney añadidos. Créditos CC0 por pieza; dimensiones de origen/referencia explícitas. Pendiente revisión visual del conjunto. examples/catalog-validation.json"
+      ]
+    },
+    {
+      "id": "I06",
+      "title": "Importador y matriz de interoperabilidad",
+      "status": "in_progress",
+      "evidence": [
+        "Puente Blender detecta instalación, abre copia con panel Guardar para Atelier y recupera GLB mediante revisión de diferencias. Blender 5.1.2 real: importa, guarda blend y exporta GLB con bridge. Falta prueba de botón nativo y revisión completa del reimportado."
+      ]
+    },
+    {
+      "id": "R01",
+      "title": "Iluminación indirecta con trabajos y caché",
+      "status": "in_progress",
+      "evidence": [
+        "Lightmaps UV2 reales con xatlas local, 2–4 rebotes, borrador/equilibrada/alta, progreso y cancelación. Portador GLB inmutable con PNG lineal y escala HDR. QA guardado/reapertura de 3 mallas y descarte de mapa obsoleto; bake-persist-1.0.json. Publicación y vídeo integrados, QA nativa pendiente."
+      ]
+    },
+    {
+      "id": "R02",
+      "title": "Luz interior/exterior y reflejos",
+      "status": "in_progress",
+      "evidence": [
+        "Paneles RectAreaLight con flujo, dimensiones y orientación; sombras suaves en cálculo/HD. Sol ajusta frustum a extensión del modelo. Sin HDRI/probes personalizados aún.",
+        "HDR Radiance local empaquetado, PMREM, rotación/intensidad y cielo; area lights físicas y materiales transmisión/IOR/clearcoat. QA de render y empaquetado pendiente con ejecutable nativo."
+      ]
+    },
+    {
+      "id": "R03",
+      "title": "Optimización y calidad adaptada",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "R04",
+      "title": "Comportamientos y audio coherentes",
+      "status": "in_progress",
+      "evidence": [
+        "Bisagras/cajones con duración, inversión continua sin salto y reducir movimiento; unidad verificada. Duplicación remapea interruptores a luminarias copiadas. Audio espacial pendiente.",
+        "Audio WAV/MP3/OGG convertido a PCM local, audio espacial HRTF en paseo/XR y mezcla determinista con cámara en MP4. QA: energía estéreo orientada y publicación con recurso; codificador nativo emite H264/AAC real. Control de volumen espacial añadido."
+      ]
+    },
+    {
+      "id": "R05",
+      "title": "Capturar foto HD local con Path Tracing",
+      "status": "in_progress",
+      "evidence": [
+        "PNG real 480x270 en Edge: 44 muestras, refinado hasta 68; .local-test/photo-1.0.png. Integración de panel pendiente de QA y build nativo."
+      ],
+      "condition": "Independiente de R01: no espera a lightmaps. Admitir solo materiales y combinaciones verificadas, con alternativa raster explícita cuando el dispositivo no sea compatible."
+    },
+    {
+      "id": "N01",
+      "title": "Orientación y vistas guardadas",
+      "status": "in_progress",
+      "evidence": [
+        "Mapa con teletransporte validado y vistas con nombre, renombrado/publicación. QA navegador: 2 salas, salto al estudio a 1,65 m, cero errores.",
+        "Mapa/vistas guardadas y saltos comprobados; mapa de escenas importadas aún pendiente."
+      ]
+    },
+    {
+      "id": "N02",
+      "title": "Cuerpo, suelo y rutas transitables",
+      "status": "in_progress",
+      "evidence": [
+        "A* sobre suelo real, cápsula y segmentos validados; ruta rodea pared y rechaza islas, prueba cancelación. Colisión corrige cámara encerrada dentro de sólido y separa ocultación de vista de presencia física.",
+        "Capsule real BVH con importaciones shell y suelo bidireccional; búsqueda A* con elevación por pasos. Pruebas sube/baja escalera, techo bajo, ruta entre plantas y rechazo sin escalera pasan.",
+        "Corregido falso sólido en huecos de muros compuestos: cruces coincidentes entrada/salida se cancelan. Piso de 5 estancias: las 4 rutas desde pasillo pasan y máscara de paredes permanece estable en 48 fotogramas."
+      ]
+    },
+    {
+      "id": "N03",
+      "title": "Presentación interactiva y comparación",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "N06",
+      "title": "Antes/después: escenarios completos y cortina",
+      "status": "in_progress",
+      "evidence": [
+        "4 pruebas de estados independientes, recuperación, validación y compatibilidad legacy pasan. Publicación ampliada pendiente de prueba.",
+        "Comparador con dos cámaras sincronizadas: 1240x342 ambos lienzos, cortina 70%, sin errores de página. Estado antiguo restaurable y publicación con escenario privado filtrado."
+      ],
+      "condition": "Primera entrega sobre snapshots existentes; no necesita esperar al nuevo editor de muros. Coordinar con N03 y R05 para publicar/exportar cada estado."
+    },
+    {
+      "id": "N04",
+      "title": "XR natural y comprobado",
+      "status": "in_progress",
+      "evidence": [
+        "Panel XR 3D para variantes, rayos con oclusión, acción de mando, viñeta y limpieza; prueba de panel simulada, hardware físico pendiente."
+      ]
+    },
+    {
+      "id": "N05",
+      "title": "Reproductor nativo si la matriz lo exige",
+      "status": "not_started",
+      "evidence": [],
+      "condition": "Condicional: ejecutar únicamente si D03 demuestra la necesidad; completar antes de cerrar N04 en esa ruta nativa."
+    },
+    {
+      "id": "V01",
+      "title": "Secuenciador de vídeo editable",
+      "status": "in_progress",
+      "evidence": [
+        "Timeline editable (orden, duración, seek, marcadores) probado con UI 1200x720. Cámara de clip estable para paredes y balanceo de paseo opcional determinista; falta secuencia vídeo final."
+      ]
+    },
+    {
+      "id": "V02",
+      "title": "Eventos y sonido por secuencia",
+      "status": "in_progress",
+      "evidence": [
+        "Eventos de variantes, luces y comportamientos por tiempo con reconstrucción al retroceder; audio espacial mezclado en PCM estéreo. Helper Windows emite H264/AAC con pista importada. .local-test/audio-1.0.json"
+      ]
+    },
+    {
+      "id": "V03",
+      "title": "Cola de exportación y FFmpeg",
+      "status": "in_progress",
+      "evidence": [
+        "Codificador Windows H.264/AAC separado del editor: 30 fotogramas 480x270, 30 FPS, 1 s verificados con FFprobe. Integración de instalador y trabajos reanudables implementada, pendiente QA nativa end-to-end.",
+        "Rust verifica que un fallo conserva PNG y que un último fotograma corrupto se regenera al continuar.",
+        "Pausa conserva fotogramas y snapshot; cancelar elimina solo su trabajo. Pruebas de reanudación con el proyecto original y limpieza de renderizadores pasan."
+      ],
+      "condition": "4K y redistribución opcional de FFmpeg requieren evaluación técnica y de licencias de los binarios elegidos."
+    },
+    {
+      "id": "V04",
+      "title": "Galería y revisiones de salidas",
+      "status": "in_progress",
+      "evidence": [
+        "Papelera de exportaciones con recuperación de archivo; prueba nativa de eliminar/recuperar y límites de ruta pasa.",
+        "Papelera recuperable y registros individuales resistentes a corrupción; pruebas de interrupción tras mover y antes de registrar pasan."
+      ]
+    },
+    {
+      "id": "V05",
+      "title": "Web y documentos derivados del mismo proyecto",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "V06",
+      "title": "QR y Ver en mi espacio para piezas",
+      "status": "in_progress",
+      "evidence": [
+        "GLB y USDZ reales del sofá: dimensiones preservadas, base Y=0, metersPerUnit=1. Publicación mantiene privados excluidos. Sesión de colocación AR física pendiente."
+      ],
+      "condition": "1.0 incluye piezas y conjuntos acotados. AR de un piso completo sobre el espacio real se evalúa después; no hay hosting automático implícito. No espera a terminar V05: aprovecha el publicador actual y se integra con él."
+    },
+    {
+      "id": "Q01",
+      "title": "Ocho idiomas completos",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "Q02",
+      "title": "Accesibilidad y regresión visual",
+      "status": "not_started",
+      "evidence": []
+    },
+    {
+      "id": "Q03",
+      "title": "Instalación limpia y actualización",
+      "status": "not_started",
+      "evidence": [],
+      "condition": "Aplicar Authenticode cuando se disponga del certificado/servicio; no afirmar que elimina cualquier aviso de Windows."
+    },
+    {
+      "id": "Q04",
+      "title": "Generador de licencias y recuperación",
+      "status": "in_progress",
+      "evidence": [
+        "Copia cifrada Argon2id 64 MiB/3 pasos + AES-256-GCM, archivo portable de autoridad y licencias, restauración DPAPI con conservación previa. 4 pruebas nativas de emisor pasan, incluyendo perfil/carpeta nueva, firma anterior, contraseña incorrecta, manipulación y rutas maliciosas. UI añadida; falta validación instalada."
+      ]
+    },
+    {
+      "id": "Q05",
+      "title": "Release candidata basada en evidencia",
+      "status": "not_started",
+      "evidence": []
+    }
+  ],
+  "externalValidation": [
+    "Sesiones físicas XR y AR",
+    "Máquinas limpias y otras GPU",
+    "Certificado Authenticode pendiente de aportar"
+  ],
+  "distribution": {
+    "built": false,
+    "installed": false,
+    "zipPrepared": false
+  },
+  "updated": "2026-09-26T19:17:14.060Z",
+  "additions": {
+    "gamepad": {
+      "status": "in_progress",
+      "evidence": [
+        "API Gamepad estándar, zona muerta radial, rearme neutro al recuperar foco/conexión, pausa, movimiento/giro y acciones con reasignación. Unit y simulación UI pasan; mando físico pendiente."
+      ]
+    },
+    "creatorCredit": {
+      "status": "implemented_not_installed",
+      "location": "Configuración → Acerca de Atelier → Creado por Calin Rus",
+      "contacts": [
+        "callinrus12@gmail.com",
+        "+34680910122",
+        "https://github.com/calinrus-dev"
+      ]
+    },
+    "onboarding": {
+      "status": "implemented_tested_not_installed",
+      "evidence": ".local-test/tutorial-1.0.json"
+    },
+    "cicd": {
+      "status": "in_progress",
+      "repository": "https://github.com/calinrus-dev/Atelier-3D",
+      "private": true,
+      "evidence": [
+        "Repositorio privado creado. Workflows CI Windows/Linux y distribución Windows preparados; aún no enviados ni ejecutados en GitHub."
+      ]
+    }
+  }
+}

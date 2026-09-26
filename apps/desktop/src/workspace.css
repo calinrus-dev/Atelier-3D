@@ -959,3 +959,329 @@ select {
   overflow: auto;
   margin-bottom: 16px;
 }
+.photo-panel {
+  display: grid;
+  gap: 12px;
+}
+.photo-panel .row {
+  align-items: end;
+}
+.photo-preview {
+  min-height: 180px;
+  height: min(36vh, 400px);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #343c3b;
+}
+.photo-preview:empty::after {
+  content: "La previsualización aparecerá aquí";
+  color: #d6deda;
+  font-size: 13px;
+}
+.photo-preview canvas {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.photo-progress {
+  display: grid;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.photo-progress progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+.photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  position: sticky;
+  bottom: -1px;
+  background: var(--panel);
+  padding: 12px 0 4px;
+}
+.video-jobs {
+  display: grid;
+  gap: 16px;
+}
+.video-jobs article {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.video-jobs progress {
+  width: 100%;
+}
+.video-jobs details p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 160px;
+  overflow: auto;
+}
+.plan-import .budget-footer {
+  flex-wrap: wrap;
+}
+.level-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 0.35rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+.level-row input {
+  min-width: 0;
+}
+.level-row span {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.level-row button {
+  padding: 0.35rem 0.5rem;
+}
+.zone-row,
+.operation-preview {
+  padding: 0.65rem;
+  margin: 0.5rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--raised);
+}
+.zone-row .row {
+  margin-top: 0.45rem;
+  flex-wrap: wrap;
+}
+.operation-preview p {
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.film-timeline {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  min-width: 0;
+}
+.film-timeline > .row {
+  justify-content: space-between;
+}
+.film-timeline > .row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.film-track-scroll {
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  padding: 8px 0;
+}
+.film-track {
+  display: flex;
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+  height: 70px;
+}
+.film-clip {
+  flex: none;
+  position: relative;
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel));
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-width: 12px;
+  overflow: hidden;
+}
+.film-clip > button:first-child {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: none;
+  padding: 8px 12px 10px 8px;
+  text-align: left;
+  overflow: hidden;
+}
+.film-clip span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  width: 100%;
+}
+.film-clip small {
+  font-size: 10px;
+  white-space: nowrap;
+}
+.film-trim {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.film-trim:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.film-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+  z-index: 3;
+  pointer-events: none;
+}
+.film-event-marker {
+  position: absolute;
+  bottom: 3px;
+  width: 7px;
+  height: 7px;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 1px !important;
+  transform: rotate(45deg);
+  background: var(--accent) !important;
+}
+.film-event {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding: 10px 0;
+}
+.shot-events {
+  margin: 8px 0;
+}
+.shot-events > summary {
+  cursor: pointer;
+}
+.film-timeline > small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.creator-credit {
+  font-size: 12px;
+  color: var(--muted);
+  margin-block: 8px;
+}
+.creator-signature {
+  display: block;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+  font-size: 11px;
+  color: inherit;
+}
+.creator-credit address {
+  display: grid;
+  gap: 5px;
+  font-size: 11px;
+  font-style: normal;
+}
+.external-editor-actions {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tutorial-highlight {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tutorial-coach {
+  position: fixed;
+  bottom: 22px;
+  left: 16px;
+  width: min(304px, calc(100vw - 32px));
+  max-height: calc(100dvh - 130px);
+  overflow: auto;
+  z-index: 50;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  background: var(--glass, var(--panel));
+  backdrop-filter: blur(22px);
+  box-shadow: 0 12px 40px #0003;
+  font-size: 12px;
+}
+.tutorial-coach header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.tutorial-coach header span {
+  flex: 1;
+}
+.tutorial-coach header button {
+  min-height: 24px;
+  padding: 0 7px;
+  background: transparent;
+  border: 0;
+}
+.tutorial-coach h3 {
+  font-size: 15px;
+  margin: 10px 0 6px;
+}
+.tutorial-coach p {
+  margin: 6px 0 12px;
+  line-height: 1.55;
+}
+.tutorial-coach .row {
+  flex-wrap: wrap;
+}
+.tutorial-coach button {
+  font-size: 12px;
+}
+.tutorial-check {
+  color: var(--accent);
+  font-size: 11px;
+}
+.tutorial-coach footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+.tutorial-coach footer button {
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  color: var(--muted);
+}
+.tutorial-coach.minimized {
+  width: 250px;
+  padding: 8px 12px;
+}
+.tutorial-welcome {
+  display: grid;
+  gap: 12px;
+}
+.tutorial-welcome ol {
+  padding-left: 22px;
+  line-height: 1.9;
+}
+.tutorial-welcome .row {
+  flex-wrap: wrap;
+}
+.tutorial-checklist {
+  list-style: none;
+  padding: 0;
+  line-height: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tutorial-coach {
+    animation: none;
+  }
+}

@@ -8,7 +8,9 @@ export const lightSchema = z.object({
   id: z.string().min(1).max(120),
   name: z.string().min(1).max(100),
   roomId: z.string().nullable(),
-  kind: z.enum(["point", "spot"]),
+  kind: z.enum(["point", "spot", "area"]),
+  width: z.number().min(0.05).max(30).optional(),
+  height: z.number().min(0.05).max(30).optional(),
   position: vec,
   target: vec,
   kelvin: z.number().min(1800).max(10000),
@@ -19,6 +21,12 @@ export const lightSchema = z.object({
   shadow: z.boolean(),
 });
 export const environmentSchema = z.object({
+  hdrAsset: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+  hdrIntensity: z.number().min(0).max(10).optional(),
+  hdrRotation: z.number().min(-180).max(180).optional(),
   preset: z.enum(["studio", "day", "evening", "night"]),
   sunIntensity: z.number().min(0).max(8),
   sunAzimuth: z.number().min(-180).max(180),

@@ -1,3 +1,4 @@
+import { audioSchema } from "./audio";
 import { z } from "zod";
 import { cameraSchema } from "./camera";
 export const shotPresets = [
@@ -18,7 +19,35 @@ export const shotPresets = [
   "saved",
   "path",
 ] as const;
+const eventId = z.string().min(1).max(180);
+const eventBase = { id: eventId, at: z.number().min(0).max(30) };
+export const filmEventSchema = z.discriminatedUnion("kind", [
+  z.object({
+    ...eventBase,
+    kind: z.literal("variant"),
+    optionId: eventId,
+    valueId: eventId,
+  }),
+  z.object({
+    ...eventBase,
+    kind: z.literal("light"),
+    lightId: eventId,
+    enabled: z.boolean(),
+    intensity: z.number().min(0).max(5).optional(),
+  }),
+  z.object({
+    ...eventBase,
+    kind: z.literal("behavior"),
+    nodeId: eventId,
+    active: z.boolean(),
+    duration: z.number().min(0).max(10).optional(),
+  }),
+]);
+export type FilmEvent = z.infer<typeof filmEventSchema>;
 export const shotSchema = z.object({
+  architecture: z.enum(["stable", "closed", "dynamic"]).optional(),
+  walkBob: z.boolean().optional(),
+  events: z.array(filmEventSchema).max(64).optional(),
   id: z.string().min(1).max(120),
   name: z.string().min(1).max(100),
   targetId: z.string().nullable(),
@@ -33,6 +62,7 @@ export const shotSchema = z.object({
   path: z.array(cameraSchema).min(2).max(60).optional(),
 });
 export const filmSchema = z.object({
+  audio: audioSchema.optional(),
   shots: z.array(shotSchema).max(60),
   soundtrack: z.boolean().optional(),
   volume: z.number().min(0).max(1).optional(),

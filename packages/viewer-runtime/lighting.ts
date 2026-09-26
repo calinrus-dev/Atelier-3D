@@ -1,4 +1,7 @@
+import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
+  Box3,
+  Vector3,
   AmbientLight,
   DirectionalLight,
   Group,
@@ -83,12 +86,16 @@ export function studioLighting(
   scene: Scene,
   renderer: WebGLRenderer,
   lighting?: Project["lighting"],
+  root?: Object3D,
 ) {
   const settings = lighting?.environment ?? environments.studio;
   const gain = lighting?.environment ? 20 : 1;
   const rig = new Group();
-  rig.add(new HemisphereLight("#f6f1e7", "#7f897c", settings.ambient * gain));
-  rig.add(new AmbientLight("#ffffff", settings.ambient * 0.1 * gain));
+  const custom = getEnvironmentTexture(root);
+  const ambient =
+    root?.userData.lightmapsApplied || custom ? 0 : settings.ambient;
+  rig.add(new HemisphereLight("#f6f1e7", "#7f897c", ambient * gain));
+  rig.add(new AmbientLight("#ffffff", ambient * 0.1 * gain));
   const sun = new DirectionalLight(
     kelvinColor(settings.sunKelvin),
     settings.sunIntensity * gain,
@@ -100,15 +107,26 @@ export function studioLighting(
     Math.sin(el) * 15,
     Math.cos(az) * Math.cos(el) * 15,
   );
+  const box = root ? new Box3().setFromObject(root) : new Box3();
+  const center = box.isEmpty() ? new Vector3() : box.getCenter(new Vector3());
+  const radius = box.isEmpty()
+    ? 10
+    : Math.max(3, box.getSize(new Vector3()).length() * 0.55);
+  sun.position
+    .normalize()
+    .multiplyScalar(radius * 2 + 5)
+    .add(center);
+  sun.target.position.copy(center);
+  rig.add(sun.target);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
-    left: -10,
-    right: 10,
-    top: 10,
-    bottom: -10,
+    left: -radius,
+    right: radius,
+    top: radius,
+    bottom: -radius,
     near: 0.1,
-    far: 40,
+    far: radius * 4 + 10,
   });
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
@@ -116,25 +134,35 @@ export function studioLighting(
   rig.add(sun);
   const fill = new DirectionalLight(
     "#dbe6f1",
-    settings.preset === "studio" ? 0.65 * gain : 0,
+    !custom && settings.preset === "studio" ? 0.65 * gain : 0,
   );
   fill.position.set(-3, 4, -2);
   rig.add(fill);
   scene.add(rig);
   const room = new RoomEnvironment();
   const generator = new PMREMGenerator(renderer);
-  const environment = generator.fromScene(room, 0.06);
+  const environment = custom
+    ? generator.fromEquirectangular(custom)
+    : generator.fromScene(room, 0.06);
   room.dispose();
   generator.dispose();
   const previousEnvironment = scene.environment;
   const previousIntensity = scene.environmentIntensity;
   scene.environment = environment.texture;
-  scene.environmentIntensity = settings.reflections * gain;
+  const previousRotation = scene.environmentRotation.clone();
+  scene.environmentRotation.set(
+    0,
+    ((settings.hdrRotation ?? 0) * Math.PI) / 180,
+    0,
+  );
+  scene.environmentIntensity =
+    (custom ? (settings.hdrIntensity ?? 1) : settings.reflections) * gain;
   return () => {
     scene.remove(rig);
     sun.shadow.dispose();
     scene.environment = previousEnvironment;
     scene.environmentIntensity = previousIntensity;
+    scene.environmentRotation.copy(previousRotation);
     environment.dispose();
   };
 }

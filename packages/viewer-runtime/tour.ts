@@ -1,5 +1,6 @@
 import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
 import type { CameraState } from "../document";
+import { floorMeshes, supported } from "./walking";
 import { capsuleClear } from "../scene-core/spatial-index";
 /** Piecewise straight route: positions never overshoot through a wall at corners. */
 export function tourCamera(
@@ -50,13 +51,17 @@ export function validateTour(
   points: CameraState[],
   height = 1.65,
 ) {
+  const floors = floorMeshes(root);
   for (let segment = 0; segment < points.length - 1; segment++) {
     const a = new Vector3(...points[segment].position),
       b = new Vector3(...points[segment + 1].position),
       steps = Math.max(1, Math.ceil(a.distanceTo(b) / 0.1));
     for (let i = 0; i <= steps; i++) {
       const p = a.clone().lerp(b, i / steps);
-      if (!capsuleClear(root, p, p.y - height, height))
+      if (
+        !supported(floors, p, p.y - height) ||
+        !capsuleClear(root, p, p.y - height, height)
+      )
         throw Error(
           `El tramo ${segment + 1} del recorrido atraviesa un obstáculo. Añade un punto en el paso de la puerta.`,
         );

@@ -10,7 +10,7 @@ import {
   Vector3,
 } from "three";
 import {
-  measuredDistance,
+  measurementLabel,
   type Measurement,
   type Section,
 } from "../document/precision";
@@ -30,7 +30,10 @@ export function measurementGraphics(measurements: Measurement[]) {
     const a = new Vector3(...m.a),
       b = new Vector3(...m.b),
       geometry = new BufferGeometry().setFromPoints([a, b]),
-      material = new LineBasicMaterial({ color: "#e9b854", depthTest: false });
+      material = new LineBasicMaterial({
+        color: m.tone === "warning" ? "#eb6860" : "#e9b854",
+        depthTest: false,
+      });
     const line = new Line(geometry, material);
     line.renderOrder = 1000;
     group.add(line);
@@ -44,14 +47,14 @@ export function measurementGraphics(measurements: Measurement[]) {
     const c = canvas.getContext("2d")!;
     c.fillStyle = "#202821";
     c.fillRect(0, 0, 512, 88);
-    c.strokeStyle = "#e9b854";
+    c.strokeStyle = m.tone === "warning" ? "#eb6860" : "#e9b854";
     c.lineWidth = 3;
     c.strokeRect(2, 2, 508, 84);
     c.fillStyle = "#f3f5ef";
     c.font = "500 36px Segoe UI, sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.fillText(`${measuredDistance(m).toFixed(3)} m`, 256, 44);
+    c.fillText(measurementLabel(m), 256, 44);
     const texture = new CanvasTexture(canvas),
       labelMaterial = new SpriteMaterial({
         map: texture,

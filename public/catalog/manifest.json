@@ -1512,6 +1512,1437 @@
       "sha256": "29c7897ac78df83e3ea8dbac9b34bac2fb32d0b7c0380d8c053a668c7ab7bf2b",
       "bytes": 7516576,
       "baked": true
+    },
+    {
+      "id": "polyhaven-sofa_02",
+      "name": "Sofá Chesterfield",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.8072,
+        0.7095,
+        0.8178
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-sofa_02.glb",
+      "thumbnail": "previews/polyhaven-sofa_02.png",
+      "credits": [
+        {
+          "name": "Sofa 02",
+          "author": "Kirill Sannikov",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/sofa_02",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "8c11b6d83a4434043d26c0bf34cf10cdf6fee90abfbfbd59b6d9500da328d2b6",
+      "bytes": 1430672
+    },
+    {
+      "id": "polyhaven-sofa_03",
+      "name": "Sofá clásico tapizado",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        2.7312,
+        1.1183,
+        0.9251
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-sofa_03.glb",
+      "thumbnail": "previews/polyhaven-sofa_03.png",
+      "credits": [
+        {
+          "name": "Sofa 03",
+          "author": "Fran Calvente",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/sofa_03",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "81d1f77e72d512eda7a6d3045b249cc5ae262406ca63a3b61e1570575a4cd995",
+      "bytes": 2597908
+    },
+    {
+      "id": "polyhaven-modern_arm_chair_01",
+      "name": "Butaca contemporánea",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        0.8203,
+        1.0229,
+        0.9866
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-modern_arm_chair_01.glb",
+      "thumbnail": "previews/polyhaven-modern_arm_chair_01.png",
+      "credits": [
+        {
+          "name": "Modern Arm Chair 01",
+          "author": "Vibrant Nordic",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/modern_arm_chair_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "edeb74af14a6a1534c8a1337f4592588df5fb4e9df590e6e7abd23987bf12188",
+      "bytes": 3579892
+    },
+    {
+      "id": "polyhaven-mid_century_lounge_chair",
+      "name": "Butaca de madera y piel",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.0086,
+        1.1691,
+        1.1903
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-mid_century_lounge_chair.glb",
+      "thumbnail": "previews/polyhaven-mid_century_lounge_chair.png",
+      "credits": [
+        {
+          "name": "Mid Century Lounge Chair",
+          "author": "Kuutti Siitonen",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/mid_century_lounge_chair",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "0b9a6e9f18023a12c28c5c44547f79bd6d0e900771297cb5a1ba8c80c1a98f75",
+      "bytes": 2890904
+    },
+    {
+      "id": "polyhaven-modern_coffee_table_01",
+      "name": "Mesa de centro contemporánea",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.39,
+        1.2018
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-modern_coffee_table_01.glb",
+      "thumbnail": "previews/polyhaven-modern_coffee_table_01.png",
+      "credits": [
+        {
+          "name": "Modern Coffee Table 01",
+          "author": "Amin",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/modern_coffee_table_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "b83cba73af6065015cdd2bd7a66b7ddc3096be2e327b1441f95acf929c10bb9c",
+      "bytes": 1982180
+    },
+    {
+      "id": "polyhaven-coffee_table_round_01",
+      "name": "Mesa de centro redonda",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.3013,
+        0.491,
+        1.3013
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-coffee_table_round_01.glb",
+      "thumbnail": "previews/polyhaven-coffee_table_round_01.png",
+      "credits": [
+        {
+          "name": "Coffee Table Round 01",
+          "author": "Ulan Cabanilla",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/coffee_table_round_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "ccf885c91b3512db7f55bb8504292641d114d6799df4c3d249b300d191d97148",
+      "bytes": 2022740
+    },
+    {
+      "id": "polyhaven-dining_chair_02",
+      "name": "Silla de comedor tapizada",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        0.4336,
+        0.9734,
+        0.5764
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-dining_chair_02.glb",
+      "thumbnail": "previews/polyhaven-dining_chair_02.png",
+      "credits": [
+        {
+          "name": "Dining Chair 02",
+          "author": "James Ray Cock",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/dining_chair_02",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "23da8850a6307d357431658de75c314b1bf66c2d17b7462c1b04b9600614a211",
+      "bytes": 2092544
+    },
+    {
+      "id": "polyhaven-dining_table",
+      "name": "Mesa de comedor con mantel",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        2.2559,
+        0.877,
+        1.3902
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-dining_table.glb",
+      "thumbnail": "previews/polyhaven-dining_table.png",
+      "credits": [
+        {
+          "name": "Dining Table",
+          "author": "Aron Łyczek",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/dining_table",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "62a5976880236f84701a35ff36008a39823ff359b8182426d991e789af278091",
+      "bytes": 3630964
+    },
+    {
+      "id": "polyhaven-bar_chair_round_01",
+      "name": "Taburete de madera",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.4832,
+        0.7505,
+        0.486
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-bar_chair_round_01.glb",
+      "thumbnail": "previews/polyhaven-bar_chair_round_01.png",
+      "credits": [
+        {
+          "name": "Bar Chair Round 01",
+          "author": "Dairon Sanchez",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/bar_chair_round_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "a20839076e4bdca9e105dfb9a6a655f359fbbc54ad5670ad411dcf5a9d683adb",
+      "bytes": 3427440
+    },
+    {
+      "id": "polyhaven-modern_wooden_cabinet",
+      "name": "Aparador de madera",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        2.44,
+        0.6801,
+        0.52
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-modern_wooden_cabinet.glb",
+      "thumbnail": "previews/polyhaven-modern_wooden_cabinet.png",
+      "credits": [
+        {
+          "name": "Modern Wooden Cabinet",
+          "author": "Patrik Pangerl",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/modern_wooden_cabinet",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "f72727fc429cd6b78d1d90ac0f7e1318e7422ce6170a6d87474d2321d4da29ed",
+      "bytes": 3559648
+    },
+    {
+      "id": "polyhaven-side_table_01",
+      "name": "Mesa auxiliar",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        0.55,
+        0.5507,
+        0.45
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-side_table_01.glb",
+      "thumbnail": "previews/polyhaven-side_table_01.png",
+      "credits": [
+        {
+          "name": "Side Table 01",
+          "author": "James Ray Cock",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/side_table_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "b9027ab932f1cacb74e0a2b4c4215864ac2bdb8ab5e0b455841c1e2ede942adc",
+      "bytes": 1713456
+    },
+    {
+      "id": "polyhaven-throw_pillows_01",
+      "name": "Cojines textiles",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        1.0216,
+        0.4502,
+        0.6275
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-throw_pillows_01.glb",
+      "thumbnail": "previews/polyhaven-throw_pillows_01.png",
+      "credits": [
+        {
+          "name": "Throw Pillows 01",
+          "author": "Serhii Khromov",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/throw_pillows_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "f22e523c37a9c01338539d1b0a12437a147da50748b19e980074217ec2bd39cb",
+      "bytes": 4993756
+    },
+    {
+      "id": "polyhaven-modern_ceiling_lamp_01",
+      "name": "Lámpara colgante",
+      "category": "Iluminación",
+      "mount": "ceiling",
+      "dimensions": [
+        0.4316,
+        0.9516,
+        0.4317
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-modern_ceiling_lamp_01.glb",
+      "thumbnail": "previews/polyhaven-modern_ceiling_lamp_01.png",
+      "credits": [
+        {
+          "name": "Modern Ceiling Lamp 01",
+          "author": "James Ray Cock",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/modern_ceiling_lamp_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "0eb32be486091ab4e0537db6734d8494c9e238bdf2fa40d317604383aa8d4693",
+      "bytes": 1186868
+    },
+    {
+      "id": "polyhaven-desk_lamp_arm_01",
+      "name": "Lámpara articulada",
+      "category": "Iluminación",
+      "mount": "surface",
+      "dimensions": [
+        0.2017,
+        0.8926,
+        0.6139
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-desk_lamp_arm_01.glb",
+      "thumbnail": "previews/polyhaven-desk_lamp_arm_01.png",
+      "credits": [
+        {
+          "name": "Desk Lamp Arm 01",
+          "author": "Yann Kervran, Kuutti Siitonen",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/desk_lamp_arm_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "b4309d4dcd43d2ea61786f5cca73b692408c6755ffbfe7eeb09b2ba5cc6da91c",
+      "bytes": 3744432
+    },
+    {
+      "id": "polyhaven-industrial_wall_lamp",
+      "name": "Aplique industrial",
+      "category": "Iluminación",
+      "mount": "wall",
+      "dimensions": [
+        0.2735,
+        0.4299,
+        0.1404
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-industrial_wall_lamp.glb",
+      "thumbnail": "previews/polyhaven-industrial_wall_lamp.png",
+      "credits": [
+        {
+          "name": "Industrial Wall Lamp",
+          "author": "Kuutti Siitonen",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/industrial_wall_lamp",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "99bb83439bc1298257abc912978d707ccd070d50e0109364430261c5153a0cb0",
+      "bytes": 4901656
+    },
+    {
+      "id": "polyhaven-vintage_electric_kettle",
+      "name": "Hervidor eléctrico",
+      "category": "Cocina",
+      "mount": "surface",
+      "dimensions": [
+        0.3209,
+        0.3047,
+        0.2486
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-vintage_electric_kettle.glb",
+      "thumbnail": "previews/polyhaven-vintage_electric_kettle.png",
+      "credits": [
+        {
+          "name": "Vintage Electric Kettle",
+          "author": "SV Garip",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/vintage_electric_kettle",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "6d72a069fd5d1a7d7aab703d53b94b6898fccc1d351161839471761f4dbf163c",
+      "bytes": 4076004
+    },
+    {
+      "id": "polyhaven-pot_enamel_01",
+      "name": "Olla esmaltada",
+      "category": "Cocina",
+      "mount": "surface",
+      "dimensions": [
+        0.2629,
+        0.1783,
+        0.1805
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-pot_enamel_01.glb",
+      "thumbnail": "previews/polyhaven-pot_enamel_01.png",
+      "credits": [
+        {
+          "name": "Pot Enamel 01",
+          "author": "Kuutti Siitonen",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/pot_enamel_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "c9797e4474b3380f8a0481d8039cd47331ae858a5f3fb8ef81f2756e59e8709a",
+      "bytes": 2031492
+    },
+    {
+      "id": "polyhaven-wooden_bowl_01",
+      "name": "Cuenco de madera",
+      "category": "Cocina",
+      "mount": "surface",
+      "dimensions": [
+        0.3131,
+        0.0937,
+        0.3091
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-wooden_bowl_01.glb",
+      "thumbnail": "previews/polyhaven-wooden_bowl_01.png",
+      "credits": [
+        {
+          "name": "Wooden Bowl 01",
+          "author": "Oliver Harries",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/wooden_bowl_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "ba2bc26bb40f51abbd6e8d8bd9f2fcdec79c980e4a943987a21310c2f0efe936",
+      "bytes": 2738480
+    },
+    {
+      "id": "polyhaven-ceramic_vase_01",
+      "name": "Jarrón cerámico",
+      "category": "Decoración",
+      "mount": "surface",
+      "dimensions": [
+        0.2036,
+        0.4003,
+        0.2036
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-ceramic_vase_01.glb",
+      "thumbnail": "previews/polyhaven-ceramic_vase_01.png",
+      "credits": [
+        {
+          "name": "Ceramic Vase 01",
+          "author": "James Ray Cock",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/ceramic_vase_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "5ae261e3a3c9858ef63db37a5e7a382046aa63e9f222f2af60b01498fbb574ad",
+      "bytes": 709992
+    },
+    {
+      "id": "polyhaven-outdoor_table_chair_set_01",
+      "name": "Mesa y sillas de exterior",
+      "category": "Exterior",
+      "mount": "floor",
+      "dimensions": [
+        0.776,
+        0.8586,
+        1.831
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-outdoor_table_chair_set_01.glb",
+      "thumbnail": "previews/polyhaven-outdoor_table_chair_set_01.png",
+      "credits": [
+        {
+          "name": "Outdoor Table Chair Set 01",
+          "author": "James Ray Cock",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "24331a28677ffbd182ca5c6ed213ecbda40a2fadb96c1d7fe3ab6c2e077984a5",
+      "bytes": 3490748
+    },
+    {
+      "id": "polyhaven-planter_pot_clay",
+      "name": "Maceta de barro",
+      "category": "Exterior",
+      "mount": "floor",
+      "dimensions": [
+        0.266,
+        0.2219,
+        0.2635
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-planter_pot_clay.glb",
+      "thumbnail": "previews/polyhaven-planter_pot_clay.png",
+      "credits": [
+        {
+          "name": "Planter Pot Clay",
+          "author": "Amal Kumar",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/planter_pot_clay",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "9dd9398a2108c963a5fdbcee94ec0b0cc8eca1bb799940fdcd0656e044cf0baa",
+      "bytes": 2116164
+    },
+    {
+      "id": "polyhaven-drawer_cabinet",
+      "name": "Estantería con cajones",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        1.1411,
+        1.8813,
+        0.4881
+      ],
+      "scaleBasis": "source",
+      "style": "Detallado",
+      "file": "models/polyhaven-drawer_cabinet.glb",
+      "thumbnail": "previews/polyhaven-drawer_cabinet.png",
+      "credits": [
+        {
+          "name": "Drawer Cabinet",
+          "author": "Ulan Cabanilla",
+          "license": "CC0-1.0",
+          "url": "https://polyhaven.com/a/drawer_cabinet",
+          "notes": "Fuente: Poly Haven. Dimensiones geométricas originales; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "1de52f08a12c41ec3b6907f0ecb52f40d8f0aa3b60b6b0b7e5a1cad2173a8a13",
+      "bytes": 2202344
+    },
+    {
+      "id": "kenney-loungeDesignSofa",
+      "name": "Sofá modular",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        2.4,
+        0.8,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-loungeDesignSofa.glb",
+      "thumbnail": "previews/kenney-loungeDesignSofa.png",
+      "credits": [
+        {
+          "name": "Sofá modular",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "24401deb608641e79499d0d91497b96e5b35c98811cb84d2aef2cd4d6e1b0d3a",
+      "bytes": 9648
+    },
+    {
+      "id": "kenney-loungeSofaCorner",
+      "name": "Sofá de esquina",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        2.5,
+        0.82,
+        2
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-loungeSofaCorner.glb",
+      "thumbnail": "previews/kenney-loungeSofaCorner.png",
+      "credits": [
+        {
+          "name": "Sofá de esquina",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "1cc6e30ffbe124c3f3c006af41310ba7ab5b716c3db4313f7b2dcba70674bf2f",
+      "bytes": 13896
+    },
+    {
+      "id": "kenney-loungeSofaOttoman",
+      "name": "Reposapiés",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        0.7,
+        0.45,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-loungeSofaOttoman.glb",
+      "thumbnail": "previews/kenney-loungeSofaOttoman.png",
+      "credits": [
+        {
+          "name": "Reposapiés",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "e4da7eb57068b24c637744df839a145be05f9297315103713e9269afd099000e",
+      "bytes": 7512
+    },
+    {
+      "id": "kenney-tableCoffeeGlass",
+      "name": "Mesa de centro de cristal",
+      "category": "Salón",
+      "mount": "floor",
+      "dimensions": [
+        1.1,
+        0.42,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-tableCoffeeGlass.glb",
+      "thumbnail": "previews/kenney-tableCoffeeGlass.png",
+      "credits": [
+        {
+          "name": "Mesa de centro de cristal",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "1abbafbeee7fa0d128aea792c6e09dd68cad0177fd3a71f2d20d4d678eae59cd",
+      "bytes": 10076
+    },
+    {
+      "id": "kenney-kitchenFridgeBuiltIn",
+      "name": "Frigorífico integrado",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        2.1,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenFridgeBuiltIn.glb",
+      "thumbnail": "previews/kenney-kitchenFridgeBuiltIn.png",
+      "credits": [
+        {
+          "name": "Frigorífico integrado",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "5b4bd131ccdea310d45e0177590dd4d893ac74d17eea6ec552e2e6800e53dc72",
+      "bytes": 23840
+    },
+    {
+      "id": "kenney-kitchenFridgeLarge",
+      "name": "Frigorífico doble",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.92,
+        1.8,
+        0.75
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenFridgeLarge.glb",
+      "thumbnail": "previews/kenney-kitchenFridgeLarge.png",
+      "credits": [
+        {
+          "name": "Frigorífico doble",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "9862298072b4f4014d0fc1b68cc896b4246ecc0f9c5f9d83de24f9000a500306",
+      "bytes": 31584
+    },
+    {
+      "id": "kenney-kitchenCabinetUpperDouble",
+      "name": "Armario alto doble",
+      "category": "Cocina",
+      "mount": "wall",
+      "dimensions": [
+        1.2,
+        0.7,
+        0.35
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinetUpperDouble.glb",
+      "thumbnail": "previews/kenney-kitchenCabinetUpperDouble.png",
+      "credits": [
+        {
+          "name": "Armario alto doble",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "f392946c4b9e3004d65ae818dbdd49fb4060c1f7ea0aeca0cf141f0235581c13",
+      "bytes": 19168
+    },
+    {
+      "id": "kenney-kitchenCabinetUpperCorner",
+      "name": "Armario alto de esquina",
+      "category": "Cocina",
+      "mount": "wall",
+      "dimensions": [
+        0.6,
+        0.7,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinetUpperCorner.glb",
+      "thumbnail": "previews/kenney-kitchenCabinetUpperCorner.png",
+      "credits": [
+        {
+          "name": "Armario alto de esquina",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "cb06a20c2ab466cadcd9a8025aa5ddc6aaeb545ead07da77d2044ad810683a82",
+      "bytes": 14124
+    },
+    {
+      "id": "kenney-kitchenCabinetCornerRound",
+      "name": "Módulo curvo",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.9,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenCabinetCornerRound.glb",
+      "thumbnail": "previews/kenney-kitchenCabinetCornerRound.png",
+      "credits": [
+        {
+          "name": "Módulo curvo",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "85454ee077237f7d479d54a3e31a1d7d73de3396200360b07b74ae9afd483a3b",
+      "bytes": 14156
+    },
+    {
+      "id": "kenney-kitchenBarEnd",
+      "name": "Isla terminal",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.65,
+        0.92,
+        0.65
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenBarEnd.glb",
+      "thumbnail": "previews/kenney-kitchenBarEnd.png",
+      "credits": [
+        {
+          "name": "Isla terminal",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "e1ac909a810dadae81eed364621bcd4faa91e8a4cd01baec38c6d36243cdb9e5",
+      "bytes": 11584
+    },
+    {
+      "id": "kenney-kitchenStove",
+      "name": "Cocina de gas",
+      "category": "Cocina",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.9,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenStove.glb",
+      "thumbnail": "previews/kenney-kitchenStove.png",
+      "credits": [
+        {
+          "name": "Cocina de gas",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "5d0b2af89d670e5dbb22c4ba5e149ba2a0b5957c416c744d19a45850cf4f2c70",
+      "bytes": 55036
+    },
+    {
+      "id": "kenney-toaster",
+      "name": "Tostadora",
+      "category": "Cocina",
+      "mount": "surface",
+      "dimensions": [
+        0.3,
+        0.22,
+        0.2
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-toaster.glb",
+      "thumbnail": "previews/kenney-toaster.png",
+      "credits": [
+        {
+          "name": "Tostadora",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "a7d301fe384d19f6b5e5a05ffaf408dd52759e116f76de34e1b8815800860083",
+      "bytes": 15408
+    },
+    {
+      "id": "kenney-kitchenBlender",
+      "name": "Batidora",
+      "category": "Cocina",
+      "mount": "surface",
+      "dimensions": [
+        0.2,
+        0.38,
+        0.2
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-kitchenBlender.glb",
+      "thumbnail": "previews/kenney-kitchenBlender.png",
+      "credits": [
+        {
+          "name": "Batidora",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "3a0c9b27f8ebfddccfd59045f5162a735f85e9bdc594f5ebdd30eaa7a0b18158",
+      "bytes": 19532
+    },
+    {
+      "id": "kenney-bathroomCabinet",
+      "name": "Columna de baño",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.4,
+        1.8,
+        0.35
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bathroomCabinet.glb",
+      "thumbnail": "previews/kenney-bathroomCabinet.png",
+      "credits": [
+        {
+          "name": "Columna de baño",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "a07c26c3df7642f1637837c039e6c24cc6a9b736a4fd2cdea159921df62ad550",
+      "bytes": 7884
+    },
+    {
+      "id": "kenney-bathroomSink",
+      "name": "Lavabo con pedestal",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.55,
+        0.85,
+        0.48
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bathroomSink.glb",
+      "thumbnail": "previews/kenney-bathroomSink.png",
+      "credits": [
+        {
+          "name": "Lavabo con pedestal",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "975e03a622af769e1663415fbb59e160ac820ac5effdc3aeaaceea9160cc3300",
+      "bytes": 23072
+    },
+    {
+      "id": "kenney-showerRound",
+      "name": "Ducha semicircular",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.9,
+        2.1,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-showerRound.glb",
+      "thumbnail": "previews/kenney-showerRound.png",
+      "credits": [
+        {
+          "name": "Ducha semicircular",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "d99233f4bbb90aa72e0bd955a2439406d33c7d062fb4550eef53b93d17320014",
+      "bytes": 72808
+    },
+    {
+      "id": "kenney-toilet",
+      "name": "Inodoro redondeado",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.38,
+        0.8,
+        0.65
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-toilet.glb",
+      "thumbnail": "previews/kenney-toilet.png",
+      "credits": [
+        {
+          "name": "Inodoro redondeado",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "fcd6b8846a2d3169b5502e37c875b1de67e1b0ce0f40e4e6efa97cbce46d59ea",
+      "bytes": 18752
+    },
+    {
+      "id": "kenney-dryer",
+      "name": "Secadora",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        0.85,
+        0.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-dryer.glb",
+      "thumbnail": "previews/kenney-dryer.png",
+      "credits": [
+        {
+          "name": "Secadora",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "507d22b73b6742f136a2c1a54fd1922b4790acd229502127d2f85bbb7ee1276f",
+      "bytes": 18384
+    },
+    {
+      "id": "kenney-washerDryerStacked",
+      "name": "Lavadora y secadora",
+      "category": "Baño",
+      "mount": "floor",
+      "dimensions": [
+        0.6,
+        1.75,
+        0.65
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-washerDryerStacked.glb",
+      "thumbnail": "previews/kenney-washerDryerStacked.png",
+      "credits": [
+        {
+          "name": "Lavadora y secadora",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "f1f0f09ff13bb96bd5aa4eb38b3eb27944410616bf41f025056baa886ebc92c3",
+      "bytes": 64952
+    },
+    {
+      "id": "kenney-cabinetBed",
+      "name": "Mesita abierta",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        0.45,
+        0.5,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-cabinetBed.glb",
+      "thumbnail": "previews/kenney-cabinetBed.png",
+      "credits": [
+        {
+          "name": "Mesita abierta",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "6dcc39d60f252608ae50a94c8bf0bbd8f5c85bfe31dee242562d7aefce79ec78",
+      "bytes": 8152
+    },
+    {
+      "id": "kenney-bookcaseClosedWide",
+      "name": "Armario bajo ancho",
+      "category": "Dormitorio",
+      "mount": "floor",
+      "dimensions": [
+        1.4,
+        1.1,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-bookcaseClosedWide.glb",
+      "thumbnail": "previews/kenney-bookcaseClosedWide.png",
+      "credits": [
+        {
+          "name": "Armario bajo ancho",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "bd01cd06799c68db077189284617aeb3e10ab14432e5cff8f0d08d5fe7e99959",
+      "bytes": 23528
+    },
+    {
+      "id": "kenney-benchCushionLow",
+      "name": "Banco bajo tapizado",
+      "category": "Vestíbulo",
+      "mount": "floor",
+      "dimensions": [
+        1.2,
+        0.44,
+        0.45
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-benchCushionLow.glb",
+      "thumbnail": "previews/kenney-benchCushionLow.png",
+      "credits": [
+        {
+          "name": "Banco bajo tapizado",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "8df0f4a3d63addcdbd18137a329f51cbbc92f03424881d74de383bd1aa0e9180",
+      "bytes": 10840
+    },
+    {
+      "id": "kenney-deskCorner",
+      "name": "Escritorio de esquina",
+      "category": "Despacho",
+      "mount": "floor",
+      "dimensions": [
+        1.5,
+        0.74,
+        1.3
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-deskCorner.glb",
+      "thumbnail": "previews/kenney-deskCorner.png",
+      "credits": [
+        {
+          "name": "Escritorio de esquina",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "33e92f972aa2ad91fe381f9dfe46d62ddf65101e86f919cda14514e37dbf208f",
+      "bytes": 18584
+    },
+    {
+      "id": "kenney-chairModernFrameCushion",
+      "name": "Silla de estructura metálica",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        0.5,
+        0.82,
+        0.5
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-chairModernFrameCushion.glb",
+      "thumbnail": "previews/kenney-chairModernFrameCushion.png",
+      "credits": [
+        {
+          "name": "Silla de estructura metálica",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "9f0603e4b4729010c709f360248e81bd46cba99a8ad4b07ff672c02ca357be91",
+      "bytes": 19152
+    },
+    {
+      "id": "kenney-tableGlass",
+      "name": "Mesa de cristal",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        1.6,
+        0.75,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-tableGlass.glb",
+      "thumbnail": "previews/kenney-tableGlass.png",
+      "credits": [
+        {
+          "name": "Mesa de cristal",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "7139cf65d2f190ea5cc9ab57f939292446482819aaeb99f907bc39041e1b2247",
+      "bytes": 10352
+    },
+    {
+      "id": "kenney-tableCloth",
+      "name": "Mesa con mantel",
+      "category": "Comedor",
+      "mount": "floor",
+      "dimensions": [
+        1.6,
+        0.75,
+        0.9
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-tableCloth.glb",
+      "thumbnail": "previews/kenney-tableCloth.png",
+      "credits": [
+        {
+          "name": "Mesa con mantel",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "3ec59349a97112f0ada57d403c63791a4c28b15db3690a89f47496dbc47793a7",
+      "bytes": 10408
+    },
+    {
+      "id": "kenney-lampSquareFloor",
+      "name": "Lámpara de pie cuadrada",
+      "category": "Iluminación",
+      "mount": "floor",
+      "dimensions": [
+        0.4,
+        1.65,
+        0.4
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-lampSquareFloor.glb",
+      "thumbnail": "previews/kenney-lampSquareFloor.png",
+      "credits": [
+        {
+          "name": "Lámpara de pie cuadrada",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "00c710fbab9db17ff61d303e8619b4cce3ba1872c0acbe59fe76eb20d64b4a0e",
+      "bytes": 6140
+    },
+    {
+      "id": "kenney-lampSquareTable",
+      "name": "Lámpara de mesa cuadrada",
+      "category": "Iluminación",
+      "mount": "surface",
+      "dimensions": [
+        0.25,
+        0.4,
+        0.25
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-lampSquareTable.glb",
+      "thumbnail": "previews/kenney-lampSquareTable.png",
+      "credits": [
+        {
+          "name": "Lámpara de mesa cuadrada",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "f54a2fab48734105f62acf7c7c4a76421abb92bd818277d5692085f35e98a130",
+      "bytes": 6148
+    },
+    {
+      "id": "kenney-plantSmall2",
+      "name": "Planta compacta",
+      "category": "Decoración",
+      "mount": "surface",
+      "dimensions": [
+        0.22,
+        0.32,
+        0.22
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-plantSmall2.glb",
+      "thumbnail": "previews/kenney-plantSmall2.png",
+      "credits": [
+        {
+          "name": "Planta compacta",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "6c195149663a579afcd6658a066cbf1a9dff5f14ecf0d9ae0aafd6aa8c53ba3e",
+      "bytes": 13664
+    },
+    {
+      "id": "kenney-plantSmall3",
+      "name": "Planta frondosa",
+      "category": "Decoración",
+      "mount": "surface",
+      "dimensions": [
+        0.3,
+        0.45,
+        0.3
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-plantSmall3.glb",
+      "thumbnail": "previews/kenney-plantSmall3.png",
+      "credits": [
+        {
+          "name": "Planta frondosa",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "0c4fd18ebc94dea5a4059e269df3103e5ed200b52448ff0d7a4f3bbc712af8a5",
+      "bytes": 9068
+    },
+    {
+      "id": "kenney-rugRound",
+      "name": "Alfombra circular",
+      "category": "Decoración",
+      "mount": "floor",
+      "dimensions": [
+        1.6,
+        0.012,
+        1.6
+      ],
+      "scaleBasis": "reference",
+      "style": "Esquemático",
+      "file": "models/kenney-rugRound.glb",
+      "thumbnail": "previews/kenney-rugRound.png",
+      "credits": [
+        {
+          "name": "Alfombra circular",
+          "author": "Kenney",
+          "license": "CC0-1.0",
+          "url": "https://kenney.nl/assets/furniture-kit",
+          "notes": "Escala ajustada a medidas de referencia editables; no es una ficha de fabricante."
+        }
+      ],
+      "baked": true,
+      "sha256": "eb09f6ff51bb2abf8a5a00b751678e64f1342ed793aca67e2048c8378fd7776d",
+      "bytes": 10672
     }
   ]
 }

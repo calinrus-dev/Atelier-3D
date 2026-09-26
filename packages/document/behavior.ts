@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const behaviorSchema = z.object({
+  duration: z.number().min(0.05).max(10).optional(),
   kind: z.enum(["hinge", "slide", "spin", "switch"]),
   enabled: z.boolean(),
   active: z.boolean(),

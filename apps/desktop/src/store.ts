@@ -1,9 +1,11 @@
 import { create } from "zustand";
 import { type Project, validateProject } from "../../../packages/document";
 import { boundedHistory } from "./history";
+import { editDocument } from "./document-edit";
+import { freeze } from "immer";
 interface EditorState {
   document: Project | null;
-  saved: string;
+  saved: Project | null;
   past: Project[];
   future: Project[];
   selected: string | null;
@@ -19,33 +21,36 @@ interface EditorState {
 }
 export const useEditor = create<EditorState>((set, get) => ({
   document: null,
-  saved: "",
+  saved: null,
   past: [],
   future: [],
   selected: null,
   selection: [],
   tool: "select",
-  open: (doc) =>
+  open: (doc) => {
+    const document = freeze(validateProject(doc), true);
     set({
-      document: validateProject(doc),
+      document,
       past: [],
       future: [],
-      saved: JSON.stringify(doc),
+      saved: document,
       selected: null,
       selection: [],
-    }),
+    });
+  },
   commit: (edit) => {
     const current = get().document;
     if (!current) return;
-    const next = structuredClone(current);
-    edit(next);
-    if (JSON.stringify(next) === JSON.stringify(current)) return;
-    next.modified = new Date().toISOString();
-    validateProject(next);
+    const next = editDocument(current, edit);
+    if (next === current) return;
+    const valid = new Set(next.nodes.map((n) => n.id));
+    const selection = get().selection.filter((id) => valid.has(id));
     set({
       document: next,
       past: boundedHistory([...get().past, current]),
       future: [],
+      selection,
+      selected: selection.at(-1) ?? null,
     });
   },
   undo: () => {
@@ -89,5 +94,5 @@ export const useEditor = create<EditorState>((set, get) => ({
     const selection = [...new Set(ids)].filter((id) => valid.has(id));
     set({ selection, selected: selection.at(-1) ?? null });
   },
-  markSaved: (doc) => set({ saved: JSON.stringify(doc) }),
+  markSaved: (doc) => set({ saved: freeze(doc, true) }),
 }));

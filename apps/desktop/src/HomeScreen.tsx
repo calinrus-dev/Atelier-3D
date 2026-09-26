@@ -16,6 +16,7 @@ export function HomeScreen({
   onDemo,
   onCatalog,
   onSettings,
+  onTutorial,
   onRename,
   onDuplicate,
   onDelete,
@@ -31,6 +32,7 @@ export function HomeScreen({
   onDemo: () => void;
   onCatalog: () => void;
   onSettings: () => void;
+  onTutorial: () => void;
   onRename: (p: Recent) => void;
   onDuplicate: (p: Recent) => void;
   onDelete: (p: Recent) => void;
@@ -73,6 +75,7 @@ export function HomeScreen({
         <div className="home-utilities">
           <button onClick={onCatalog}>Mis catálogos</button>
           <button onClick={onSettings}>Configuración</button>
+          <button onClick={onTutorial}>Primeros pasos</button>
         </div>
       </header>
       <main>
@@ -207,7 +210,7 @@ export function HomeScreen({
             <section className="template-section">
               <div className="section-heading">
                 <h2>Estancias amuebladas</h2>
-                <span>7 plantillas</span>
+                <span>{roomTemplates.length} plantillas</span>
               </div>
               <div className="template-grid">
                 {roomTemplates.map((t) => (
@@ -220,7 +223,9 @@ export function HomeScreen({
                     <img src={`./templates/${t.id}.png`} alt="" />
                     <strong>{t.name}</strong>
                     <small>
-                      {t.size[0]} × {t.size[1]} m · {t.items.length} piezas
+                      {t.apartment
+                        ? "5 estancias conectadas"
+                        : `${t.size[0]} × ${t.size[1]} m · ${t.items.length} piezas`}
                     </small>
                   </button>
                 ))}

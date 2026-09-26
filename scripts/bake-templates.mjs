@@ -11,14 +11,20 @@ try {
     window.qa.roomTemplates.map((t) => t.id),
   );
   for (const id of templates) {
+    if (
+      process.argv.includes("--new-only") &&
+      !["living-pbr", "dining-pbr", "apartment"].includes(id)
+    )
+      continue;
     const r = await p.evaluate(async (id) => {
       const q = window.qa,
         d = await q.makeTemplate(q.roomTemplates.find((t) => t.id === id)),
         cache = new q.AssetCache(q.readAsset),
         built = await q.buildScene(d, cache),
         renderer = new q.ImageRenderer(built.group, 480, 384, false, {
+          ...d.lighting,
           background: "#647269",
-          exposure: 0.9,
+          exposure: d.lighting?.exposure ?? 0.9,
         });
       try {
         await renderer.warm(d.camera);
@@ -36,9 +42,9 @@ try {
     await writeFile(`public/templates/${id}.png`, Buffer.from(r.png, "base64"));
     console.log(id, r.nodes, r.assets);
   }
-  const surfaces = await p.evaluate(() =>
-    window.qa.surfacePresets.map((s) => s.id),
-  );
+  const surfaces = process.argv.includes("--new-only")
+    ? []
+    : await p.evaluate(() => window.qa.surfacePresets.map((s) => s.id));
   for (const id of surfaces) {
     const png = await p.evaluate(async (id) => {
       const q = window.qa,

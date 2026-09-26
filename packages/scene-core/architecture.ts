@@ -1,3 +1,4 @@
+import { cloneData } from "../document/clone";
 import {
   BoxGeometry,
   Group,
@@ -8,7 +9,13 @@ import {
   Vector3,
   type Object3D,
 } from "three";
-import { roomConfigSchema, type RoomConfig, type SceneNode } from "../document";
+import { defaultBehavior } from "../document/behavior";
+import {
+  descendants,
+  roomConfigSchema,
+  type RoomConfig,
+  type SceneNode,
+} from "../document";
 
 import {
   insideRoom,
@@ -16,6 +23,7 @@ import {
   roomTiles,
   roomCells,
   edgeForOpening,
+  stabilizeWalls,
 } from "../document/spatial";
 
 export const surfaceNames = {
@@ -26,12 +34,14 @@ export const surfaceNames = {
   west: "Pared oeste",
   ceiling: "Techo",
   wall: "Pared",
+  door: "Puerta",
+  stairs: "Escalera",
 } as const;
 export function architecturalSource() {
   const root = new Group();
   root.name = "Estancia";
   for (const [role, name] of Object.entries(surfaceNames)) {
-    if (role === "wall") continue;
+    if (role === "wall" || role === "door" || role === "stairs") continue;
     const mesh = new Mesh(
       new BoxGeometry(1, 1, 1),
       new MeshStandardMaterial({
@@ -49,8 +59,8 @@ export function configureRoom(
   rootId: string,
   config: RoomConfig,
 ) {
-  const c = roomConfigSchema.parse(config),
-    root = nodes.find((n) => n.id === rootId);
+  const root = nodes.find((n) => n.id === rootId);
+  const c = roomConfigSchema.parse(stabilizeWalls(root?.roomConfig, config));
   if (!root) throw Error("No se encuentra la estancia");
   validateRoomShape(c);
   const oldHeight = root.roomConfig?.height;
@@ -63,7 +73,7 @@ export function configureRoom(
     ),
   );
   for (const other of nodes.filter((n) => n.id !== rootId && n.roomConfig)) {
-    const next = structuredClone(other.roomConfig!);
+    const next = cloneData(other.roomConfig!);
     next.openings = next.openings?.flatMap((o) => {
       if (!o.link || !links.has(o.link)) return [o];
       const origin = c.openings?.find((v) => v.link === o.link);
@@ -81,7 +91,15 @@ export function configureRoom(
           root.matrix[14] -
           other.matrix[14] -
           destination.z;
-      return [{ ...origin, id: o.id, wall: o.wall, offset: coordinate }];
+      return [
+        {
+          ...origin,
+          id: o.id,
+          wall: o.wall,
+          offset: coordinate,
+          owner: o.owner,
+        },
+      ];
     });
     validateRoomShape(next);
     other.roomConfig = next;
@@ -142,6 +160,39 @@ export function configureRoom(
       .toArray();
     n.visible = def.visible;
   }
+  const checked = new Set<string>();
+  for (const r of nodes.filter((n) => n.roomConfig))
+    for (const o of r.roomConfig!.openings ?? []) {
+      if (!o.link || checked.has(o.link)) continue;
+      checked.add(o.link);
+      const other = nodes.find(
+        (n) =>
+          n.id !== r.id &&
+          n.roomConfig?.openings?.some((p) => p.link === o.link),
+      );
+      if (!other) continue;
+      const otherOpening = other.roomConfig!.openings!.find(
+        (p) => p.link === o.link,
+      )!;
+      const a = edgeForOpening(roomTiles(r.roomConfig!).edges, o),
+        b = edgeForOpening(roomTiles(other.roomConfig!).edges, otherOpening);
+      if (!a || !b)
+        throw Error("La conexión ha perdido su pared. Revisa los huecos.");
+      const axis = a.horizontal ? 14 : 12,
+        ac = (a.horizontal ? a.z : a.x) + r.matrix[axis],
+        bc = (b.horizontal ? b.z : b.x) + other.matrix[axis];
+      const gap = (bc - ac) * (["east", "south"].includes(a.side) ? 1 : -1);
+      if (
+        Math.abs(r.matrix[13] - other.matrix[13]) > 0.001 ||
+        gap < -0.002 ||
+        gap >
+          Math.max(r.roomConfig!.thickness, other.roomConfig!.thickness) + 0.002
+      )
+        throw Error(
+          "Esta medida separaría una puerta conectada. Quita la conexión antes de cambiar ese cerramiento.",
+        );
+    }
+  synchronizeDoors(nodes);
 }
 export function initializeRoom(nodes: SceneNode[], config: RoomConfig) {
   const root = nodes.find((n) => n.name === "Estancia");
@@ -166,6 +217,100 @@ export function initializeRoom(nodes: SceneNode[], config: RoomConfig) {
   }
   configureRoom(nodes, root.id, config);
   return root;
+}
+/** Door pivots remain unscaled; the separate leaf keeps rigid rotation at real dimensions. */
+function synchronizeDoors(nodes: SceneNode[]) {
+  const desired = new Set<string>();
+  for (const room of nodes.filter((n) => n.roomConfig)) {
+    const config = room.roomConfig!,
+      edges = roomTiles(config).edges;
+    const source = nodes.find(
+      (n) => n.parentId === room.id && n.surfaceRole === "north",
+    );
+    if (!source) continue;
+    for (const [index, o] of (config.openings ?? []).entries()) {
+      if (o.kind !== "door" || !o.leaf?.enabled || o.owner === false) continue;
+      const e = edgeForOpening(edges, o);
+      if (!e) continue;
+      let pivot = nodes.find(
+        (n) => n.parentId === room.id && n.doorOpening === o.id,
+      );
+      const id = pivot?.id ?? crypto.randomUUID();
+      desired.add(id);
+      const start = o.leaf.hinge === "start",
+        outward = ["north", "west"].includes(e.side) ? -1 : 1;
+      const u = o.offset + (start ? 0 : o.width),
+        sign = start ? 1 : -1;
+      const position = e.horizontal
+        ? new Vector3(e.x + u, 0, e.z + (outward * config.thickness) / 2)
+        : new Vector3(e.x + (outward * config.thickness) / 2, 0, e.z + u);
+      const rotation = e.horizontal ? 0 : -Math.PI / 2;
+      const data: SceneNode = {
+        id,
+        parentId: room.id,
+        name: `Puerta ${index + 1}`,
+        asset: room.asset,
+        path: room.path,
+        matrix: new Matrix4()
+          .compose(
+            position,
+            new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rotation),
+            new Vector3(1, 1, 1),
+          )
+          .toArray(),
+        visible: true,
+        published: room.published,
+        locked: true,
+        materials: {},
+        surfaceRole: "door",
+        doorOpening: o.id,
+        behavior: {
+          ...defaultBehavior,
+          amount: o.leaf.angle || 90,
+          active: Math.abs(o.leaf.angle) > 0.001,
+          pivot: [0, 0, 0],
+        },
+      };
+      if (pivot) Object.assign(pivot, data);
+      else {
+        pivot = data;
+        nodes.push(pivot);
+      }
+      let leaf = nodes.find((n) => n.parentId === id);
+      const leafData: SceneNode = {
+        id: leaf?.id ?? crypto.randomUUID(),
+        parentId: id,
+        name: "Hoja",
+        asset: source.asset,
+        path: source.path,
+        matrix: new Matrix4()
+          .compose(
+            new Vector3((sign * o.width) / 2, o.height / 2, 0),
+            new Quaternion(),
+            new Vector3(o.width - 0.02, o.height - 0.02, 0.04),
+          )
+          .toArray(),
+        visible: true,
+        published: room.published,
+        locked: true,
+        materials: {
+          0: { surface: "paint", color: o.leaf.color, roughness: 0.6 },
+        },
+      };
+      if (leaf) Object.assign(leaf, leafData);
+      else {
+        leaf = leafData;
+        nodes.push(leaf);
+      }
+    }
+  }
+  const removed = new Set(
+    nodes
+      .filter((n) => n.doorOpening && !desired.has(n.id))
+      .flatMap((n) => [...descendants(nodes, n.id)]),
+  );
+  for (let i = nodes.length - 1; i >= 0; i--)
+    if (removed.has(nodes[i].id)) nodes.splice(i, 1);
 }
 export function wallMatrix(
   start: Vector3,
@@ -210,6 +355,37 @@ export function architectureCutaway(
         (role === "south" && p.z > maxZ) ||
         (role === "east" && p.x > maxX) ||
         (role === "west" && p.x < minX));
-    o.visible = o.userData.originalVisibility && !hidden;
+    o.visible =
+      (o.userData.atelierPhysicalVisible ?? o.userData.originalVisibility) &&
+      !hidden;
   });
+}
+
+/** Fix the open architecture for a whole camera segment, retaining physical visibility. */
+export function stableCutawayMask(
+  root: Object3D,
+  positions: readonly Vector3[],
+) {
+  const visibility = new Map<Object3D, boolean>(),
+    mask = new Set<Object3D>();
+  root.traverse((o) => visibility.set(o, o.visible));
+  try {
+    for (const position of positions) {
+      architectureCutaway(root, position, true);
+      root.traverse((o) => {
+        if (
+          o.userData.surfaceRole &&
+          (o.userData.atelierPhysicalVisible ??
+            o.userData.originalVisibility) &&
+          !o.visible
+        )
+          mask.add(o);
+      });
+    }
+  } finally {
+    visibility.forEach((visible, object) => {
+      object.visible = visible;
+    });
+  }
+  return mask;
 }

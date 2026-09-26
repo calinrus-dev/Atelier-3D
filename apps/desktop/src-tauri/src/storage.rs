@@ -35,26 +35,190 @@ pub fn decode(data: &str, max: usize) -> Result<Vec<u8>> {
     }
     Ok(bytes)
 }
+pub fn mutation_lock() -> Result<std::sync::MutexGuard<'static, ()>> {
+    static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    WRITES.lock().map_err(err)
+}
+const INDEX_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,name TEXT NOT NULL,modified TEXT NOT NULL);";
+fn checked_index(root: &Path) -> rusqlite::Result<Connection> {
+    let connection = Connection::open(root.join("catalog.sqlite"))?;
+    connection.busy_timeout(std::time::Duration::from_secs(5))?;
+    let check: String = connection.query_row("PRAGMA quick_check", [], |row| row.get(0))?;
+    if check != "ok" {
+        return Err(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
+            Some(check),
+        ));
+    }
+    connection.execute_batch(INDEX_SCHEMA)?;
+    Ok(connection)
+}
+fn quarantine(root: &Path, path: &Path) -> Result<PathBuf> {
+    // Only a caller-owned file is moved; never recurse or follow a link to its target.
+    if path.parent() != Some(root) && path.parent() != Some(root.join("library").as_path()) {
+        return Err("Archivo fuera del almacén".into());
+    }
+    let dir = root
+        .join("recovery-files")
+        .join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&dir).map_err(err)?;
+    let to = dir.join(path.file_name().ok_or("Archivo sin nombre")?);
+    fs::rename(path, &to).map_err(err)?;
+    Ok(to)
+}
+fn read_library_file(path: &Path) -> Result<Value> {
+    if fs::metadata(path).map_err(err)?.len() > 20 * 1024 * 1024 {
+        return Err("Recurso demasiado grande".into());
+    }
+    let value: Value = serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)?;
+    validate_library(&value)?;
+    Ok(value)
+}
+pub fn validate_library(asset: &Value) -> Result<()> {
+    let id = asset["id"]
+        .as_str()
+        .filter(|v| valid_id(v))
+        .ok_or("ID inválido")?;
+    let scope = &asset["scope"];
+    match scope["kind"].as_str() {
+        Some("all-projects") => (),
+        Some("single-project") if scope["projectId"].as_str().is_some_and(valid_id) => (),
+        Some("selected-projects")
+            if scope["projectIds"].as_array().is_some_and(|v| {
+                !v.is_empty()
+                    && v.len() <= 1000
+                    && v.iter().all(|x| x.as_str().is_some_and(valid_id))
+            }) => {}
+        _ => return Err("Alcance inválido".into()),
+    }
+    validate(
+        &json!({"format":"atelier-project","version":1,"id":id,"nodes":asset["nodes"],"resources":asset["resources"]}),
+    )
+}
 pub fn init(root: &Path) -> Result<()> {
+    let _guard = mutation_lock()?;
     for dir in ["assets", "projects", "exports", "jobs", "library"] {
         fs::create_dir_all(root.join(dir)).map_err(err)?;
     }
-    let db = db(root)?;
-    db.execute_batch("CREATE TABLE IF NOT EXISTS library(id TEXT PRIMARY KEY, json TEXT NOT NULL); CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,name TEXT NOT NULL,modified TEXT NOT NULL);").map_err(err)?;
-    // The sidecar manifests are authoritative if a crash interrupted the SQLite update.
-    for item in fs::read_dir(root.join("library")).map_err(err)? {
-        let path = item.map_err(err)?.path();
-        if path.extension().is_some_and(|e| e == "json") {
-            let bytes = fs::read(&path).map_err(err)?;
-            let value: Value = serde_json::from_slice(&bytes).map_err(err)?;
-            if let Some(id) = value["id"].as_str().filter(|id| valid_id(id)) {
-                db.execute(
-                    "INSERT OR REPLACE INTO library VALUES (?1,?2)",
-                    params![id, String::from_utf8(bytes).map_err(err)?],
-                )
-                .map_err(err)?;
+    let mut notices = Vec::new();
+    let mut connection = match checked_index(root) {
+        Ok(connection) => connection,
+        Err(error) => {
+            // Busy/permission/full-disk failures are not corruption and must not move data.
+            let corrupt = matches!(&error, rusqlite::Error::SqliteFailure(code, _) if matches!(
+                code.code, rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase
+            ));
+            if !corrupt {
+                return Err(format!("No se pudo abrir el índice local: {error}"));
+            }
+            for name in [
+                "catalog.sqlite",
+                "catalog.sqlite-wal",
+                "catalog.sqlite-shm",
+                "catalog.sqlite-journal",
+            ] {
+                let path = root.join(name);
+                if path.exists() {
+                    quarantine(root, &path)?;
+                }
+            }
+            notices.push(json!({"kind":"index","name":"Índice local","message":"Se ha reconstruido el índice. El archivo anterior está conservado en Recuperación."}));
+            checked_index(root).map_err(err)?
+        }
+    };
+    // Preserve legacy DB-only entries before making file manifests authoritative.
+    {
+        let mut query = connection
+            .prepare("SELECT json FROM library")
+            .map_err(err)?;
+        for serialized in query
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(err)?
+        {
+            let serialized = serialized.map_err(err)?;
+            if let Ok(value) = serde_json::from_str::<Value>(&serialized) {
+                if validate_library(&value).is_ok() {
+                    let path = root
+                        .join("library")
+                        .join(format!("{}.json", value["id"].as_str().unwrap()));
+                    if !path.exists() {
+                        atomic(&path, serialized.as_bytes())?;
+                    }
+                }
             }
         }
+    }
+    let transaction = connection.transaction().map_err(err)?;
+    transaction
+        .execute("DELETE FROM library", [])
+        .map_err(err)?;
+    for item in fs::read_dir(root.join("library")).map_err(err)? {
+        let entry = item.map_err(err)?;
+        let path = entry.path();
+        if !entry.file_type().map_err(err)?.is_file()
+            || path.extension().is_none_or(|e| e != "json")
+        {
+            continue;
+        }
+        let value = match read_library_file(&path) {
+            Ok(value) => value,
+            Err(error) => {
+                let name = path.file_name().unwrap().to_string_lossy().into_owned();
+                let backup = path.with_file_name(format!("{name}.bak"));
+                let previous = read_library_file(&backup).ok();
+                match quarantine(root, &path) {
+                    Ok(_) => {
+                        notices.push(json!({"kind":"library","name":name,"message":if previous.is_some() { "Se ha restaurado la copia anterior del recurso." } else { "Se ha apartado un recurso ilegible; los demás siguen disponibles." },"detail":error}));
+                        match previous {
+                            Some(value) => {
+                                atomic(&path, &serde_json::to_vec(&value).map_err(err)?)?;
+                                value
+                            }
+                            None => continue,
+                        }
+                    }
+                    Err(_) => {
+                        notices.push(json!({"kind":"library","name":name,"message":"No se puede leer este recurso. Se conserva en su ubicación y se omite del índice.","detail":error}));
+                        continue;
+                    }
+                }
+            }
+        };
+        if path.file_stem().and_then(|s| s.to_str()) != value["id"].as_str() {
+            notices.push(json!({"kind":"library","name":path.file_name().unwrap().to_string_lossy(),"message":"El identificador del recurso no coincide con su archivo. No se ha cargado."}));
+            continue;
+        }
+        transaction
+            .execute(
+                "INSERT OR REPLACE INTO library VALUES (?1,?2)",
+                params![
+                    value["id"].as_str().unwrap(),
+                    serde_json::to_string(&value).map_err(err)?
+                ],
+            )
+            .map_err(err)?;
+    }
+    transaction
+        .execute("DELETE FROM projects", [])
+        .map_err(err)?;
+    for item in recent(root)? {
+        transaction
+            .execute(
+                "INSERT INTO projects VALUES (?1,?2,?3)",
+                params![
+                    item["id"].as_str(),
+                    item["name"].as_str(),
+                    item["modified"].as_str()
+                ],
+            )
+            .map_err(err)?;
+    }
+    transaction.commit().map_err(err)?;
+    if !notices.is_empty() {
+        atomic(
+            &root.join("recovery-notices.json"),
+            &serde_json::to_vec(&notices).map_err(err)?,
+        )?;
     }
     Ok(())
 }
@@ -101,12 +265,34 @@ pub fn asset_path(root: &Path, h: &str) -> Result<PathBuf> {
 }
 pub fn validate(doc: &Value) -> Result<()> {
     if doc["format"] != "atelier-project"
-        || doc["version"] != 1
+        || (doc["version"] != 1 && doc["version"] != 2)
         || !valid_id(doc["id"].as_str().unwrap_or(""))
     {
         return Err("Proyecto o versión no compatible".into());
     }
     let nodes = doc["nodes"].as_array().ok_or("Faltan nodos")?;
+    if let Some(snapshots) = doc["snapshots"].as_array() {
+        if snapshots.len() > 12 {
+            return Err("Demasiados escenarios".into());
+        }
+        let mut seen = std::collections::HashSet::new();
+        for snapshot in snapshots {
+            let id = snapshot["id"].as_str().ok_or("Escenario sin ID")?;
+            if !valid_id(id) || !seen.insert(id) {
+                return Err("Escenario inválido o duplicado".into());
+            }
+            let resources = snapshot.get("resources").unwrap_or(&doc["resources"]);
+            if resources
+                .as_object()
+                .is_none_or(|r| r.keys().any(|h| doc["resources"].get(h).is_none()))
+            {
+                return Err("Faltan recursos de escenario en el proyecto".into());
+            }
+            validate(
+                &json!({"format":"atelier-project","version":1,"id":doc["id"],"nodes":snapshot["nodes"],"resources":resources,"options":snapshot.get("options").unwrap_or(&json!([])),"selections":snapshot["selections"]}),
+            )?;
+        }
+    }
     if nodes.len() > 10000 {
         return Err("Demasiados nodos".into());
     }
@@ -188,8 +374,7 @@ pub fn validate(doc: &Value) -> Result<()> {
     Ok(())
 }
 pub fn save(root: &Path, doc: &Value) -> Result<()> {
-    static WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = WRITES.lock().map_err(err)?;
+    let _guard = mutation_lock()?;
     validate(doc)?;
     for (h, _) in doc["resources"].as_object().ok_or("Faltan recursos")? {
         if !asset_path(root, h)?.exists() {
@@ -201,7 +386,19 @@ pub fn save(root: &Path, doc: &Value) -> Result<()> {
     if bytes.len() > 20 * 1024 * 1024 {
         return Err("Documento demasiado grande".into());
     }
-    atomic(&root.join("projects").join(format!("{id}.json")), &bytes)?;
+    let project_path = root.join("projects").join(format!("{id}.json"));
+    if doc["version"] == 2 && project_path.is_file() {
+        let previous = fs::read(&project_path).map_err(err)?;
+        if serde_json::from_slice::<Value>(&previous).is_ok_and(|d| d["version"] == 1) {
+            let dir = root.join("migration-backups");
+            fs::create_dir_all(&dir).map_err(err)?;
+            let archive = dir.join(format!("{id}.v1.json"));
+            if !archive.exists() {
+                atomic(&archive, &previous)?;
+            }
+        }
+    }
+    atomic(&project_path, &bytes)?;
     crate::recovery::checkpoint(root, doc)?;
     db(root)?
         .execute(
@@ -240,6 +437,7 @@ pub fn recent(root: &Path) -> Result<Vec<Value>> {
     Ok(items)
 }
 pub fn remove_project(root: &Path, id: &str) -> Result<()> {
+    let _guard = mutation_lock()?;
     if !valid_id(id) {
         return Err("ID inválido".into());
     }
@@ -366,7 +564,109 @@ pub fn read_portable(root: &Path, path: &Path) -> Result<Value> {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn migration_keeps_original_after_repeated_saves_and_restores_as_copy() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        super::init(root).unwrap();
+        let mut doc = serde_json::json!({"format":"atelier-project","version":1,"id":"migration","name":"Original","nodes":[],"resources":{},"modified":"2026-09-26"});
+        super::save(root, &doc).unwrap();
+        let original = std::fs::read(root.join("projects/migration.json")).unwrap();
+        doc["version"] = serde_json::json!(2);
+        doc["name"] = serde_json::json!("Actualizado");
+        super::save(root, &doc).unwrap();
+        super::save(root, &doc).unwrap();
+        assert_eq!(
+            std::fs::read(root.join("migration-backups/migration.v1.json")).unwrap(),
+            original
+        );
+        let restored = crate::recovery::restore_copy(root, "migration", "migration-v1").unwrap();
+        assert_ne!(restored["id"], "migration");
+        assert_eq!(restored["version"], 1);
+        assert!(crate::recovery::list(root)
+            .unwrap()
+            .iter()
+            .any(|v| v["key"] == "migration-v1"));
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(
+                &std::fs::read(root.join("projects/migration.json")).unwrap()
+            )
+            .unwrap()["name"],
+            "Actualizado"
+        );
+    }
     use super::*;
+    #[test]
+    fn corrupt_index_and_manifest_recover_without_losing_projects() {
+        let root = tempfile::tempdir().unwrap();
+        init(root.path()).unwrap();
+        let project = json!({"format":"atelier-project","version":1,"id":"keep","name":"Original","modified":"2026-09-26","nodes":[],"resources":{}});
+        save(root.path(), &project).unwrap();
+        let before = fs::read(root.path().join("projects/keep.json")).unwrap();
+        let item = json!({"id":"valid","name":"Recurso","scope":{"kind":"all-projects"},"nodes":[],"resources":{}});
+        atomic(
+            &root.path().join("library/valid.json"),
+            &serde_json::to_vec(&item).unwrap(),
+        )
+        .unwrap();
+        fs::write(root.path().join("library/broken.json"), b"{invalid").unwrap();
+        fs::write(root.path().join("catalog.sqlite"), b"not a database").unwrap();
+        init(root.path()).unwrap();
+        assert_eq!(
+            before,
+            fs::read(root.path().join("projects/keep.json")).unwrap()
+        );
+        assert_eq!(
+            db(root.path())
+                .unwrap()
+                .query_row("SELECT count(*) FROM library", [], |row| row
+                    .get::<_, u32>(0))
+                .unwrap(),
+            1
+        );
+        assert_eq!(recent(root.path()).unwrap().len(), 1);
+        let notices: Value =
+            serde_json::from_slice(&fs::read(root.path().join("recovery-notices.json")).unwrap())
+                .unwrap();
+        assert_eq!(notices.as_array().unwrap().len(), 2);
+        assert!(!root.path().join("library/broken.json").exists());
+        assert_eq!(
+            fs::read_dir(root.path().join("recovery-files"))
+                .unwrap()
+                .count(),
+            2
+        );
+        init(root.path()).unwrap();
+        assert_eq!(recent(root.path()).unwrap().len(), 1);
+    }
+    #[test]
+    fn invalid_library_restores_backup_and_keeps_legacy_index_records() {
+        let root = tempfile::tempdir().unwrap();
+        init(root.path()).unwrap();
+        let item =
+            json!({"id":"previous","scope":{"kind":"all-projects"},"nodes":[],"resources":{}});
+        let bytes = serde_json::to_vec(&item).unwrap();
+        fs::write(root.path().join("library/previous.json.bak"), &bytes).unwrap();
+        fs::write(root.path().join("library/previous.json"), b"broken").unwrap();
+        let legacy =
+            json!({"id":"legacy","scope":{"kind":"all-projects"},"nodes":[],"resources":{}});
+        db(root.path())
+            .unwrap()
+            .execute(
+                "INSERT INTO library VALUES (?1,?2)",
+                params!["legacy", serde_json::to_string(&legacy).unwrap()],
+            )
+            .unwrap();
+        init(root.path()).unwrap();
+        assert_eq!(
+            read_library_file(&root.path().join("library/previous.json")).unwrap(),
+            item
+        );
+        assert_eq!(
+            read_library_file(&root.path().join("library/legacy.json")).unwrap(),
+            legacy
+        );
+    }
     #[test]
     fn deleting_project_preserves_shared_resources_and_other_projects() {
         let root = tempfile::tempdir().unwrap();

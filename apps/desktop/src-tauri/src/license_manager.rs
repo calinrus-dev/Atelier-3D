@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod issuer_backup;
 mod license_platform;
 mod license_protocol;
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -7,6 +8,158 @@ use license_protocol::{Claims, Envelope, Result, DOMAIN, DURATION};
 use serde::Deserialize;
 use std::os::windows::process::CommandExt;
 use std::{fs, path::PathBuf, process::Command};
+use zeroize::{Zeroize, Zeroizing};
+fn write_synced(path: &std::path::Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let temp = path.with_extension(format!("{}.partial", uuid::Uuid::new_v4()));
+    let mut file = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .map_err(|e| e.to_string())?;
+    file.write_all(bytes)
+        .and_then(|_| file.sync_all())
+        .map_err(|e| e.to_string())?;
+    drop(file);
+    fs::rename(temp, path).map_err(|e| e.to_string())
+}
+fn backup_authority(password: &str) -> Result<serde_json::Value> {
+    let key = load_key()?;
+    let mut contents = issuer_backup::Contents {
+        seed: key.to_bytes().to_vec(),
+        licenses: vec![],
+    };
+    let dir = issued_root()?;
+    for folder in [dir.clone(), dir.join("Archivadas")] {
+        if !folder.is_dir() {
+            continue;
+        }
+        for entry in fs::read_dir(&folder).map_err(|e| e.to_string())? {
+            let path = entry.map_err(|e| e.to_string())?.path();
+            if path.extension().is_none_or(|e| e != "atelier-license") {
+                continue;
+            }
+            let c = read_issued(&path)?;
+            let name = if folder == dir {
+                format!("{}.atelier-license", c.id)
+            } else {
+                format!("Archivadas/{}.atelier-license", c.id)
+            };
+            contents
+                .licenses
+                .push((name, fs::read_to_string(path).map_err(|e| e.to_string())?));
+            if contents.licenses.len() > 5000 {
+                return Err("Demasiadas licencias en la copia".into());
+            }
+        }
+    }
+    let bytes = Zeroizing::new(serde_json::to_vec(&contents).map_err(|e| e.to_string())?);
+    if bytes.len() > 20 * 1024 * 1024 {
+        return Err("La copia supera 20 MB".into());
+    }
+    let encrypted = issuer_backup::encrypt(&bytes, password)?;
+    // Verify before opening the save dialog; a failed operation cannot publish a bad backup.
+    if issuer_backup::decrypt(&encrypted, password)?.as_slice() != bytes.as_slice() {
+        return Err("No se pudo verificar la copia".into());
+    }
+    let target = rfd::FileDialog::new()
+        .set_title("Guardar copia cifrada de autoridad")
+        .set_file_name("Atelier-autoridad.atelier-authority")
+        .add_filter("Autoridad cifrada", &["atelier-authority"])
+        .save_file()
+        .ok_or("Operación cancelada")?;
+    write_synced(&target, &encrypted)?;
+    Ok(serde_json::json!({"path":target,"licenses":contents.licenses.len()}))
+}
+fn restore_contents(
+    contents: &issuer_backup::Contents,
+    authority: &std::path::Path,
+    issued: &std::path::Path,
+    expected: [u8; 32],
+) -> Result<usize> {
+    let mut seed: [u8; 32] = contents
+        .seed
+        .as_slice()
+        .try_into()
+        .map_err(|_| "Clave emisora inválida")?;
+    let key = SigningKey::from_bytes(&seed);
+    seed.zeroize();
+    if key.verifying_key().to_bytes() != expected {
+        return Err("Esta copia pertenece a otra autoridad de firma".into());
+    }
+    if contents.licenses.len() > 5000 {
+        return Err("Demasiadas licencias".into());
+    }
+    let mut seen = std::collections::HashSet::new();
+    for (name, text) in &contents.licenses {
+        let base = name.strip_prefix("Archivadas/").unwrap_or(name);
+        let id = base
+            .strip_suffix(".atelier-license")
+            .ok_or("Nombre de licencia inválido")?;
+        uuid::Uuid::parse_str(id).map_err(|_| "Nombre de licencia inválido")?;
+        if !seen.insert(name) || text.len() > 16384 {
+            return Err("Licencia duplicada o demasiado grande".into());
+        }
+        let envelope: Envelope =
+            serde_json::from_str(text).map_err(|_| "Licencia inválida en la copia")?;
+        let claims: Claims = serde_json::from_slice(
+            &STANDARD
+                .decode(envelope.payload)
+                .map_err(|_| "Licencia inválida")?,
+        )
+        .map_err(|_| "Licencia inválida")?;
+        license_protocol::verify(text, &expected, &claims.device, claims.issued_at)?;
+        if claims.id != id {
+            return Err("El archivo de licencia no coincide con su firma".into());
+        }
+        let dest = issued.join(name);
+        if dest.exists() && fs::read_to_string(&dest).map_err(|e| e.to_string())? != *text {
+            return Err("Ya hay una licencia distinta con el mismo identificador".into());
+        }
+    }
+    fs::create_dir_all(authority).map_err(|e| e.to_string())?;
+    fs::create_dir_all(issued.join("Archivadas")).map_err(|e| e.to_string())?;
+    let protected = license_platform::protect(&key.to_bytes(), true)?;
+    if license_platform::protect(&protected, false)?.as_slice() != key.to_bytes() {
+        return Err("Windows no pudo verificar la autoridad restaurada".into());
+    }
+    for (name, text) in &contents.licenses {
+        let dest = issued.join(name);
+        if !dest.exists() {
+            write_synced(&dest, text.as_bytes())?;
+        }
+    }
+    let target = authority.join("issuer-key.dpapi");
+    if target.exists() {
+        fs::copy(
+            &target,
+            authority.join(format!("issuer-key-{}.dpapi.bak", uuid::Uuid::new_v4())),
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    write_synced(&target, &protected)?;
+    Ok(contents.licenses.len())
+}
+fn restore_authority(password: &str) -> Result<serde_json::Value> {
+    let path = rfd::FileDialog::new()
+        .set_title("Restaurar autoridad cifrada")
+        .add_filter("Autoridad cifrada", &["atelier-authority"])
+        .pick_file()
+        .ok_or("Operación cancelada")?;
+    if fs::metadata(&path).map_err(|e| e.to_string())?.len() > 32 * 1024 * 1024 {
+        return Err("Copia demasiado grande".into());
+    }
+    let decrypted = issuer_backup::decrypt(&fs::read(path).map_err(|e| e.to_string())?, password)?;
+    let contents: issuer_backup::Contents =
+        serde_json::from_slice(&decrypted).map_err(|_| "Contenido de copia inválido")?;
+    let count = restore_contents(
+        &contents,
+        &root()?,
+        &issued_root()?,
+        license_protocol::public_key()?,
+    )?;
+    Ok(serde_json::json!({"licenses":count}))
+}
 fn issued_root() -> Result<PathBuf> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe
@@ -182,11 +335,10 @@ fn run() -> Result<()> {
     if std::env::args().any(|s| s == "--init-authority") {
         return init();
     }
-    let key = load_key()?;
     migrate_issued()?;
     if std::env::args().any(|s| s == "--issue-self") {
         let (_, text) = issue(
-            &key,
+            &load_key()?,
             Issue {
                 subject: "Titular · Equipo principal".into(),
                 device: license_platform::device_code()?,
@@ -264,7 +416,8 @@ fn run() -> Result<()> {
                 }
             }
         } else if request.method() == &tiny_http::Method::Post
-            && ["issue", "close", "folder", "archive"].contains(&route.as_str())
+            && ["issue", "close", "folder", "archive", "backup", "restore"]
+                .contains(&route.as_str())
         {
             let allowed = request
                 .headers()
@@ -294,6 +447,41 @@ fn run() -> Result<()> {
                 continue;
             }
             let mut body = String::new();
+            if route == "backup" || route == "restore" {
+                let result = (|| -> Result<serde_json::Value> {
+                    request
+                        .as_reader()
+                        .read_to_string(&mut body)
+                        .map_err(|e| e.to_string())?;
+                    let mut value: serde_json::Value =
+                        serde_json::from_str(&body).map_err(|_| "Solicitud inválida")?;
+                    let password = Zeroizing::new(
+                        value["password"]
+                            .as_str()
+                            .ok_or("Falta la contraseña")?
+                            .to_owned(),
+                    );
+                    if let serde_json::Value::String(s) = &mut value["password"] {
+                        s.zeroize();
+                    }
+                    body.zeroize();
+                    if route == "backup" {
+                        backup_authority(&password)
+                    } else {
+                        restore_authority(&password)
+                    }
+                })();
+                let value = match result {
+                    Ok(v) => v,
+                    Err(e) => serde_json::json!({"error":e}),
+                };
+                let _ = request.respond(
+                    tiny_http::Response::from_string(value.to_string()).with_header(
+                        tiny_http::Header::from_bytes("Cache-Control", "no-store").unwrap(),
+                    ),
+                );
+                continue;
+            }
             if route == "archive" {
                 let result = request
                     .as_reader()
@@ -327,7 +515,7 @@ fn run() -> Result<()> {
                 .and_then(|_| {
                     serde_json::from_str::<Issue>(&body).map_err(|_| "Solicitud inválida".into())
                 })
-                .and_then(|i| issue(&key, i));
+                .and_then(|i| issue(&load_key()?, i));
             let value = match result {
                 Ok((claims, text)) => serde_json::json!({"claims":claims,"text":text}),
                 Err(e) => serde_json::json!({"error":e}),
@@ -354,5 +542,75 @@ fn main() {
             .set_level(rfd::MessageLevel::Error)
             .show();
         std::process::exit(1);
+    }
+}
+#[cfg(test)]
+mod backup_tests {
+    use super::*;
+    #[test]
+    fn restore_in_fresh_profile_verifies_previous_licenses_and_preserves_existing_authority() {
+        let temp = tempfile::tempdir().unwrap();
+        let issuer = temp.path().join("new-profile");
+        let issued = temp.path().join("Llaves");
+        let key = SigningKey::from_bytes(&[42; 32]);
+        let expected = key.verifying_key().to_bytes();
+        let c = Claims {
+            version: 1,
+            product: "atelier-3d".into(),
+            id: uuid::Uuid::new_v4().to_string(),
+            subject: "QA fixture".into(),
+            device: "a".repeat(64),
+            issued_at: 100,
+            not_before: 100,
+            expires_at: 100 + DURATION,
+        };
+        let payload = serde_json::to_vec(&c).unwrap();
+        let envelope = Envelope {
+            payload: STANDARD.encode(&payload),
+            signature: STANDARD.encode(key.sign(&[DOMAIN, &payload].concat()).to_bytes()),
+        };
+        let text = serde_json::to_string(&envelope).unwrap();
+        let contents = issuer_backup::Contents {
+            seed: key.to_bytes().to_vec(),
+            licenses: vec![(format!("{}.atelier-license", c.id), text.clone())],
+        };
+        let password = "Fixture recovery passphrase";
+        let raw = Zeroizing::new(serde_json::to_vec(&contents).unwrap());
+        let backup = issuer_backup::encrypt(&raw, password).unwrap();
+        let restored: issuer_backup::Contents =
+            serde_json::from_slice(&issuer_backup::decrypt(&backup, password).unwrap()).unwrap();
+        assert_eq!(
+            restore_contents(&restored, &issuer, &issued, expected).unwrap(),
+            1
+        );
+        let protected = fs::read(issuer.join("issuer-key.dpapi")).unwrap();
+        assert_eq!(
+            license_platform::protect(&protected, false).unwrap(),
+            key.to_bytes()
+        );
+        assert_eq!(
+            fs::read_to_string(issued.join(format!("{}.atelier-license", c.id))).unwrap(),
+            text
+        );
+        assert!(license_protocol::verify(&text, &expected, &c.device, 101).is_ok());
+        restore_contents(&restored, &issuer, &issued, expected).unwrap();
+        assert_eq!(
+            fs::read_dir(&issuer)
+                .unwrap()
+                .filter_map(|e| e.ok())
+                .filter(|e| e.path().extension().is_some_and(|e| e == "bak"))
+                .count(),
+            1
+        );
+        let corrupt = issuer_backup::Contents {
+            seed: vec![99; 32],
+            licenses: vec![],
+        };
+        assert!(restore_contents(&corrupt, &issuer, &issued, expected).is_err());
+        let malicious = issuer_backup::Contents {
+            seed: key.to_bytes().to_vec(),
+            licenses: vec![("../escape.atelier-license".into(), text)],
+        };
+        assert!(restore_contents(&malicious, &issuer, &issued, expected).is_err());
     }
 }

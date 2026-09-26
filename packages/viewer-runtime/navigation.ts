@@ -1,5 +1,6 @@
 import {
   MathUtils,
+  Spherical,
   PerspectiveCamera,
   OrthographicCamera,
   Plane,
@@ -46,6 +47,22 @@ export function wheelZoom(
 ) {
   const pixels = delta * (mode === 1 ? 16 : mode === 2 ? height : 1);
   return MathUtils.clamp(-pixels * (pinch ? 0.009 : 0.002), -0.5, 0.5);
+}
+/** Clamp elevation before applying rotation: crossing a pole must not wrap by a full turn. */
+export function turnCamera(
+  camera: PerspectiveCamera,
+  target: Vector3,
+  x: number,
+  y: number,
+) {
+  const spherical = new Spherical().setFromVector3(
+    camera.position.clone().sub(target),
+  );
+  spherical.theta += x;
+  spherical.phi = MathUtils.clamp(spherical.phi + y, 0.015, Math.PI - 0.015);
+  camera.position.copy(target).add(new Vector3().setFromSpherical(spherical));
+  camera.lookAt(target);
+  camera.updateMatrixWorld(true);
 }
 export function panCamera(
   camera: PerspectiveCamera | OrthographicCamera,

@@ -4,6 +4,7 @@ import {
   DoubleSide,
   Line3,
   Matrix4,
+  Matrix3,
   Mesh,
   Ray,
   Vector3,
@@ -36,29 +37,43 @@ export function accelerateScene(root: Object3D) {
 function insideMesh(geometry: BufferGeometry, point: Vector3) {
   const tree = spatialIndex(geometry);
   if (!tree || !geometry.boundingBox?.containsPoint(point)) return false;
+  const direction = new Vector3(0.743, 0.391, 0.543).normalize();
   const hits = tree
-    .raycast(
-      new Ray(point, new Vector3(0.743, 0.391, 0.543).normalize()),
-      DoubleSide,
-    )
-    .map((h) => h.distance)
-    .filter((d) => d > 1e-6)
-    .sort((a, b) => a - b);
-  return (
-    hits.filter((d, i) => i === 0 || d - hits[i - 1] > 1e-5).length % 2 === 1
-  );
+    .raycast(new Ray(point, direction), DoubleSide)
+    .filter((h) => h.distance > 1e-6)
+    .sort((a, b) => a.distance - b.distance);
+  // Merged wall blocks share internal faces. Entry + exit at the same
+  // distance cancel; deduplicating them into one crossing invents a solid
+  // across a perfectly open doorway. Coplanar triangles with the same normal
+  // still count once (a ray can hit the diagonal of a quad).
+  let winding = 0;
+  for (let i = 0; i < hits.length;) {
+    const distance = hits[i].distance;
+    let enters = false,
+      exits = false;
+    while (i < hits.length && hits[i].distance - distance < 1e-5) {
+      const dot = hits[i].face!.normal.dot(direction);
+      enters ||= dot < -1e-7;
+      exits ||= dot > 1e-7;
+      i++;
+    }
+    winding += Number(exits) - Number(enters);
+  }
+  return winding !== 0;
 }
 export function meshesOverlap(
   a: BufferGeometry,
   am: Matrix4,
   b: BufferGeometry,
   bm: Matrix4,
+  containment = true,
 ) {
   const at = spatialIndex(a),
     bt = spatialIndex(b);
   if (!at || !bt) return false;
   const relative = am.clone().invert().multiply(bm);
   if (at.intersectsGeometry(b, relative)) return true;
+  if (!containment) return false;
   // Surface intersections alone miss one closed solid entirely within another.
   const ap = a.getAttribute("position"),
     bp = b.getAttribute("position");
@@ -73,15 +88,29 @@ export function meshesOverlap(
     )
   );
 }
-export function visibleSolid(o: Object3D) {
-  let current: Object3D | null = o;
-  while (current) {
+export function physicalVisible(o: Object3D) {
+  for (let current: Object3D | null = o; current; current = current.parent)
     if (
-      !current.visible ||
-      current.userData.atelierRuntime ||
-      ["floor", "ceiling"].includes(current.userData.surfaceRole)
+      !(current.userData.atelierPhysicalVisible ?? current.visible) ||
+      current.userData.referenceImage ||
+      current.userData.atelierRuntime
     )
       return false;
+  return true;
+}
+export function inheritedPhysics(
+  o: Object3D,
+  key: "collisionMode" | "walkable",
+): unknown {
+  for (let current: Object3D | null = o; current; current = current.parent)
+    if (current.userData[key] !== undefined) return current.userData[key];
+}
+export function visibleSolid(o: Object3D) {
+  if (inheritedPhysics(o, "collisionMode") === "none") return false;
+  if (!physicalVisible(o)) return false;
+  let current: Object3D | null = o;
+  while (current) {
+    if (current.userData.surfaceRole === "stairs") return false;
     current = current.parent;
   }
   return o instanceof Mesh;
@@ -114,6 +143,17 @@ export function capsuleClear(
     const inverse = o.matrixWorld.clone().invert(),
       localBounds = worldBounds.clone().applyMatrix4(inverse),
       tri = new ExtendedTriangle();
+    // A capsule fully enclosed in a closed solid has no triangle crossing.
+    if (
+      inheritedPhysics(o, "collisionMode") !== "surface" &&
+      insideMesh(
+        o.geometry,
+        segment.start.clone().lerp(segment.end, 0.5).applyMatrix4(inverse),
+      )
+    ) {
+      clear = false;
+      return;
+    }
     if (
       tree.shapecast({
         intersectsBounds: (b) => b.intersectsBox(localBounds),
@@ -132,4 +172,41 @@ export function capsuleClear(
       clear = false;
   });
   return clear;
+}
+
+/** Two-sided floor query independent of a render material's culling policy. */
+export function supportBelow(
+  floors: readonly Mesh[],
+  origin: Vector3,
+  distance: number,
+): Vector3 | null {
+  const worldRay = new Ray(origin, new Vector3(0, -1, 0));
+  let nearest = distance + 1e-6,
+    result: Vector3 | null = null;
+  for (const mesh of floors) {
+    if (!physicalVisible(mesh)) continue;
+    const tree = spatialIndex(mesh.geometry);
+    if (!tree) continue;
+    const localRay = worldRay
+        .clone()
+        .applyMatrix4(mesh.matrixWorld.clone().invert()),
+      normalMatrix = new Matrix3().getNormalMatrix(mesh.matrixWorld);
+    for (const hit of tree.raycast(localRay, DoubleSide)) {
+      if (!hit.face) continue;
+      const normalY = hit.face.normal.clone().applyNormalMatrix(normalMatrix).y;
+      if (
+        (inheritedPhysics(mesh, "collisionMode") === "surface"
+          ? Math.abs(normalY)
+          : normalY) <= 0.5
+      )
+        continue;
+      const point = hit.point.clone().applyMatrix4(mesh.matrixWorld),
+        d = origin.y - point.y;
+      if (d >= -1e-5 && d <= distance && d < nearest) {
+        nearest = d;
+        result = point;
+      }
+    }
+  }
+  return result;
 }

@@ -1,3 +1,4 @@
+import { EnvironmentTexturePanel } from "./EnvironmentTexturePanel";
 import { useState } from "react";
 import {
   defaultLighting,
@@ -47,9 +48,11 @@ export function LightingPanel({
       d.lights ??= [];
       d.lights.push({
         id,
-        name: `${kind === "point" ? "Luz" : "Foco"} ${lights.length + 1}`,
+        name: `${kind === "area" ? "Panel" : kind === "point" ? "Luz" : "Foco"} ${lights.length + 1}`,
         roomId: room?.id ?? null,
         kind,
+        width: 1,
+        height: 1,
         position: [0, (room?.roomConfig?.height ?? 2.7) - 0.25, 0],
         target: [0, 0, 0],
         kelvin: 3000,
@@ -67,6 +70,7 @@ export function LightingPanel({
       <summary>
         Iluminación <small>{lights.length} luces</small>
       </summary>
+      <EnvironmentTexturePanel doc={doc} commit={commit} />
       <label>
         Ambiente
         <select
@@ -149,6 +153,12 @@ export function LightingPanel({
         >
           + Foco
         </button>
+        <button
+          disabled={(doc.lights?.length ?? 0) >= 32}
+          onClick={() => add("area")}
+        >
+          + Panel de luz
+        </button>
       </div>
       {selected && (
         <>
@@ -213,14 +223,36 @@ export function LightingPanel({
               />
             ))}
           </div>
-          {selected.kind === "spot" && (
+          {selected.kind !== "point" && (
             <>
-              <NumberField
-                label="Apertura del foco"
-                unit="°"
-                value={selected.angle}
-                onChange={(v) => edit({ angle: v })}
-              />
+              {selected.kind === "spot" && (
+                <NumberField
+                  label="Apertura del foco"
+                  unit="°"
+                  value={selected.angle}
+                  onChange={(v) => edit({ angle: v })}
+                />
+              )}
+              {selected.kind === "area" && (
+                <div className="double">
+                  <NumberField
+                    label="Ancho del panel"
+                    unit="m"
+                    min={0.05}
+                    max={30}
+                    value={selected.width ?? 1}
+                    onChange={(width) => edit({ width })}
+                  />
+                  <NumberField
+                    label="Alto del panel"
+                    unit="m"
+                    min={0.05}
+                    max={30}
+                    value={selected.height ?? 1}
+                    onChange={(height) => edit({ height })}
+                  />
+                </div>
+              )}
               <div className="triple">
                 {["X", "Y", "Z"].map((label, i) => (
                   <NumberField
@@ -243,13 +275,16 @@ export function LightingPanel({
           <label className="check">
             <input
               type="checkbox"
-              checked={selected.shadow}
+              disabled={selected.kind === "area"}
+              checked={selected.kind !== "area" && selected.shadow}
               onChange={(e) => edit({ shadow: e.target.checked })}
             />
             Solicitar sombra
           </label>
           <small>
-            Hasta 2 luminarias con sombra simultánea, además del sol.
+            {selected.kind === "area"
+              ? "El panel produce sombras en la foto HD y luz indirecta calculada. La vista en tiempo real muestra su iluminación sin sombra."
+              : "Hasta 8 luminarias con sombra simultánea, además del sol. Los focos necesitan menos memoria que las luces puntuales."}
           </small>
           <button
             onClick={() =>

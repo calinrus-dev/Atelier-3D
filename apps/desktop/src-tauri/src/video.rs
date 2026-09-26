@@ -57,7 +57,36 @@ pub fn paths(explicit: Option<&Path>) -> (PathBuf, PathBuf) {
     };
     (f, probe)
 }
+pub fn native_encoder() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let parent = exe.parent()?;
+    let path = parent.join("runtime").join("atelier-video.exe");
+    if path.is_file() {
+        return Some(path);
+    }
+    #[cfg(debug_assertions)]
+    return [
+        parent.join("atelier-video.exe"),
+        parent.parent()?.join("atelier-video.exe"),
+    ]
+    .into_iter()
+    .find(|path| path.is_file());
+    #[cfg(not(debug_assertions))]
+    None
+}
 pub fn probe(explicit: Option<&Path>) -> Result<Value> {
+    if explicit.is_none() {
+        if let Some(path) = native_encoder() {
+            let output = command(path).arg("--probe").output().map_err(err)?;
+            if output.status.success() {
+                return serde_json::from_slice(&output.stdout).map_err(err);
+            }
+            return Err(format!(
+                "El codificador de Windows no está disponible: {}. Puedes seleccionar FFmpeg.",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+    }
     let (f, p) = paths(explicit);
     let version = command(&f).arg("-version").output().map_err(|_| {
         "FFmpeg no disponible. Selecciona ffmpeg.exe o exporta una secuencia PNG.".to_string()
@@ -104,7 +133,33 @@ pub fn probe(explicit: Option<&Path>) -> Result<Value> {
         json!({"available":true,"encoder":"libx264","version":String::from_utf8_lossy(&version.stdout).lines().next().unwrap_or("")}),
     )
 }
-pub fn start(root: &Path, spec: VideoSpec) -> Result<Arc<Job>> {
+pub fn audio(job: &Job, bytes: &[u8]) -> Result<()> {
+    if job.encoding.load(Ordering::SeqCst)
+        || job.canceled.load(Ordering::SeqCst)
+        || !job.spec.soundtrack
+    {
+        return Err("El trabajo no admite audio".into());
+    }
+    let expected = job.spec.frames as usize * (48000 / job.spec.fps) as usize * 4;
+    if bytes.len() != 44 + expected
+        || &bytes[0..4] != b"RIFF"
+        || &bytes[8..16] != b"WAVEfmt "
+        || &bytes[36..40] != b"data"
+        || u32::from_le_bytes(bytes[16..20].try_into().unwrap()) != 16
+        || u16::from_le_bytes(bytes[20..22].try_into().unwrap()) != 1
+        || u16::from_le_bytes(bytes[22..24].try_into().unwrap()) != 2
+        || u32::from_le_bytes(bytes[24..28].try_into().unwrap()) != 48000
+        || u16::from_le_bytes(bytes[32..34].try_into().unwrap()) != 4
+        || u16::from_le_bytes(bytes[34..36].try_into().unwrap()) != 16
+        || u32::from_le_bytes(bytes[40..44].try_into().unwrap()) as usize != expected
+    {
+        return Err(
+            "Audio PCM inválido: se requiere estéreo 48 kHz/16 bits y duración exacta".into(),
+        );
+    }
+    crate::storage::atomic(&job.dir.join("audio.wav"), bytes)
+}
+fn validate_spec(spec: &VideoSpec) -> Result<()> {
     if spec.width < 64
         || spec.height < 64
         || spec.width > 1920
@@ -124,6 +179,10 @@ pub fn start(root: &Path, spec: VideoSpec) -> Result<Arc<Job>> {
     {
         return Err("Ajustes de vídeo no válidos (máximo 1920 px, 180 s)".into());
     }
+    Ok(())
+}
+pub fn start(root: &Path, spec: VideoSpec) -> Result<Arc<Job>> {
+    validate_spec(&spec)?;
     let required =
         spec.width as u64 * spec.height as u64 * 4 * spec.frames as u64 + 100 * 1024 * 1024;
     if fs2::available_space(root).map_err(err)? < required {
@@ -146,6 +205,85 @@ pub fn start(root: &Path, spec: VideoSpec) -> Result<Arc<Job>> {
         encoding: AtomicBool::new(false),
     }))
 }
+pub fn restore_job(root: &Path, id: &str) -> Result<Arc<Job>> {
+    uuid::Uuid::parse_str(id).map_err(err)?;
+    let base = root.join("jobs").canonicalize().map_err(err)?;
+    let dir = base.join(id).canonicalize().map_err(err)?;
+    if dir.parent() != Some(base.as_path()) {
+        return Err("Trabajo fuera de su carpeta".into());
+    }
+    let bytes = fs::read(dir.join("job.json")).map_err(err)?;
+    if bytes.len() > 16384 {
+        return Err("Trabajo demasiado grande".into());
+    }
+    let spec: VideoSpec = serde_json::from_slice(&bytes).map_err(err)?;
+    validate_spec(&spec)?;
+    let mut next = 0;
+    while next < spec.frames {
+        let path = dir.join(format!("frame-{next:06}.png"));
+        let Ok(meta) = fs::metadata(&path) else {
+            break;
+        };
+        if meta.len() < 24 || meta.len() > spec.width as u64 * spec.height as u64 * 5 {
+            break;
+        }
+        next += 1;
+    }
+    if next > 0 {
+        let bytes = fs::read(dir.join(format!("frame-{:06}.png", next - 1))).map_err(err)?;
+        let valid = (|| {
+            let mut reader = png::Decoder::new(std::io::Cursor::new(bytes))
+                .read_info()
+                .ok()?;
+            if reader.info().width != spec.width || reader.info().height != spec.height {
+                return None;
+            }
+            let mut output = vec![0; reader.output_buffer_size()?];
+            reader.next_frame(&mut output).ok()?;
+            Some(())
+        })()
+        .is_some();
+        if !valid {
+            next -= 1;
+        }
+    }
+    Ok(Arc::new(Job {
+        id: id.into(),
+        dir,
+        spec,
+        next: AtomicU32::new(next),
+        canceled: AtomicBool::new(false),
+        encoding: AtomicBool::new(false),
+    }))
+}
+pub fn job_snapshot(job: &Job) -> Result<Value> {
+    let path = job.dir.join("render.json");
+    if fs::metadata(&path).map_err(err)?.len() > 20 * 1024 * 1024 {
+        return Err("Estado de render demasiado grande".into());
+    }
+    let value: Value = serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)?;
+    crate::storage::validate(&value["document"])?;
+    if !["sequence", "orbit"].contains(&value["source"].as_str().unwrap_or(""))
+        || !value["orbitDegrees"]
+            .as_f64()
+            .is_some_and(|v| v.is_finite() && v.abs() <= 360.)
+    {
+        return Err("Recorrido guardado inválido".into());
+    }
+    Ok(value)
+}
+pub fn pending(root: &Path) -> Result<Vec<Value>> {
+    let mut jobs = vec![];
+    for entry in fs::read_dir(root.join("jobs")).map_err(err)? {
+        let entry = entry.map_err(err)?;
+        let id = entry.file_name().to_string_lossy().into_owned();
+        if let Ok(job) = restore_job(root, &id) {
+            let snapshot = job_snapshot(&job).ok();
+            jobs.push(json!({"id":id,"spec":job.spec,"next":job.next.load(Ordering::SeqCst),"projectId":snapshot.as_ref().map(|s| &s["document"]["id"]),"name":snapshot.as_ref().and_then(|s| s["document"]["name"].as_str()).unwrap_or("Exportación recuperable"),"resumable":snapshot.is_some(),"error":fs::read_to_string(job.dir.join("failure.txt")).unwrap_or_default()}));
+        }
+    }
+    Ok(jobs)
+}
 pub fn frame(job: &Job, index: u32, bytes: &[u8]) -> Result<u32> {
     if job.canceled.load(Ordering::SeqCst) {
         return Err("Exportación cancelada".into());
@@ -164,7 +302,7 @@ pub fn frame(job: &Job, index: u32, bytes: &[u8]) -> Result<u32> {
     {
         return Err("PNG o resolución incorrectos".into());
     }
-    fs::write(job.dir.join(format!("frame-{index:06}.png")), bytes).map_err(err)?;
+    crate::storage::atomic(&job.dir.join(format!("frame-{index:06}.png")), bytes)?;
     job.next.store(index + 1, Ordering::SeqCst);
     Ok(index + 1)
 }
@@ -188,9 +326,111 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
     let result = (|| {
         let export_id = format!("recorrido-{}", job.id);
         let dest = root.join("exports").join(&export_id);
+        let receipt = job.dir.join("result.json");
+        if receipt.exists() && fs::metadata(&receipt).map_err(err)?.len() <= 1024 * 1024 {
+            let previous: Value =
+                serde_json::from_slice(&fs::read(&receipt).map_err(err)?).map_err(err)?;
+            let expected = if job.spec.mp4 {
+                dest.join("recorrido.mp4")
+            } else {
+                dest.clone()
+            };
+            if previous["id"] == export_id
+                && previous["path"] == json!(expected)
+                && expected.exists()
+            {
+                return Ok(previous);
+            }
+            return Err("El archivo final del trabajo no está disponible".into());
+        }
         if !job.spec.mp4 {
-            fs::rename(&job.dir, &dest).map_err(err)?;
+            // Publish only rendered frames. The resumable job contains private project data.
+            let staging = root
+                .join("exports")
+                .join(format!(".frames-{}", uuid::Uuid::new_v4()));
+            fs::create_dir(&staging).map_err(err)?;
+            let copy_result = (|| -> Result<()> {
+                for index in 0..job.spec.frames {
+                    if job.canceled.load(Ordering::SeqCst) {
+                        return Err("Exportación cancelada".into());
+                    }
+                    let name = format!("frame-{index:06}.png");
+                    fs::copy(job.dir.join(&name), staging.join(name)).map_err(err)?;
+                }
+                fs::rename(&staging, &dest).map_err(err)?;
+                Ok(())
+            })();
+            if staging.exists() {
+                let _ = fs::remove_dir_all(&staging);
+            }
+            copy_result?;
             return Ok(json!({"id":export_id,"path":dest,"frames":job.spec.frames,"format":"PNG"}));
+        }
+        if explicit.is_none() {
+            if let Some(path) = native_encoder() {
+                let previous = job.dir.join("native.partial.mp4");
+                if previous.exists() {
+                    fs::rename(
+                        &previous,
+                        job.dir
+                            .join(format!("attempt-{}.mp4", uuid::Uuid::new_v4())),
+                    )
+                    .map_err(err)?;
+                }
+                let log = fs::File::create(job.dir.join("native.log")).map_err(err)?;
+                let mut child = command(path)
+                    .arg("--encode")
+                    .arg(&job.dir)
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::from(log))
+                    .spawn()
+                    .map_err(err)?;
+                loop {
+                    if job.canceled.load(Ordering::SeqCst) {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return Err("Exportación cancelada".into());
+                    }
+                    match child.try_wait().map_err(err)? {
+                        Some(status) => {
+                            if !status.success() {
+                                return Err(fs::read_to_string(job.dir.join("native.log"))
+                                    .unwrap_or_else(|_| "Falló el codificador de Windows".into()));
+                            }
+                            break;
+                        }
+                        None => thread::sleep(Duration::from_millis(100)),
+                    }
+                }
+                let report: Value = serde_json::from_slice(
+                    &fs::read(job.dir.join("native-verification.json")).map_err(err)?,
+                )
+                .map_err(err)?;
+                if report["frames"] != job.spec.frames
+                    || report["width"] != job.spec.width
+                    || report["height"] != job.spec.height
+                    || report["fps"] != job.spec.fps
+                    || report["codec"] != "h264"
+                    || report["audio"] != job.spec.soundtrack
+                {
+                    return Err("La verificación del vídeo no coincide con el trabajo".into());
+                }
+                fs::create_dir_all(&dest).map_err(err)?;
+                fs::copy(job.dir.join("frame-000000.png"), dest.join("poster.png")).map_err(err)?;
+                fs::write(
+                    dest.join("verification.json"),
+                    serde_json::to_vec_pretty(&report).map_err(err)?,
+                )
+                .map_err(err)?;
+                fs::rename(
+                    job.dir.join("native.partial.mp4"),
+                    dest.join("recorrido.mp4"),
+                )
+                .map_err(err)?;
+                return Ok(
+                    json!({"id":export_id,"path":dest.join("recorrido.mp4"),"frames":job.spec.frames,"format":"MP4","verification":report}),
+                );
+            }
         }
         let (f, p) = paths(explicit.as_deref());
         let partial = job.dir.join("video.partial.mp4");
@@ -208,13 +448,15 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
             .arg(job.dir.join("frame-%06d.png"));
         if job.spec.soundtrack {
             let duration = job.spec.frames as f64 / job.spec.fps as f64;
-            // Original synthesized C major pad. No downloaded or licensed recording.
+            let imported = job.dir.join("audio.wav");
+            // Synthesized fallback only when the project has no imported audio.
             let audio=format!("aevalsrc=0.055*(sin(2*PI*130.8128*t)+0.55*sin(2*PI*164.8138*t)+0.4*sin(2*PI*195.9977*t))*(0.75+0.25*sin(2*PI*t/8)):s=48000:d={duration}");
+            if imported.is_file() {
+                encoder.arg("-i").arg(&imported);
+            } else {
+                encoder.args(["-f", "lavfi", "-i", &audio]);
+            }
             encoder.args([
-                "-f",
-                "lavfi",
-                "-i",
-                &audio,
                 "-map",
                 "0:v:0",
                 "-map",
@@ -226,7 +468,11 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
                 "-af",
                 &format!(
                     "volume={},afade=t=in:d=0.5,afade=t=out:st={}:d=0.5",
-                    job.spec.volume.unwrap_or(0.3),
+                    if imported.is_file() {
+                        1.0
+                    } else {
+                        job.spec.volume.unwrap_or(0.3)
+                    },
                     (duration - 0.5).max(0.0)
                 ),
                 "-t",
@@ -300,7 +546,7 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
         {
             return Err("El vídeo no coincide con los ajustes solicitados".into());
         }
-        fs::create_dir(&dest).map_err(err)?;
+        fs::create_dir_all(&dest).map_err(err)?;
         if job.spec.soundtrack {
             let audio = command(&p)
                 .args([
@@ -321,26 +567,124 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
                 return Err("No se pudo validar el audio del vídeo".into());
             }
         }
-        fs::rename(&partial, dest.join("recorrido.mp4")).map_err(err)?;
         fs::copy(job.dir.join("frame-000000.png"), dest.join("poster.png")).map_err(err)?;
         fs::write(
             dest.join("verification.json"),
             serde_json::to_vec_pretty(&report).map_err(err)?,
         )
         .map_err(err)?;
+        fs::rename(&partial, dest.join("recorrido.mp4")).map_err(err)?;
         Ok(
             json!({"id":export_id,"path":dest.join("recorrido.mp4"),"frames":job.spec.frames,"format":"MP4","verification":report}),
         )
     })();
+    // Persist gallery metadata before deleting the resumable project snapshot.
+    let result=result.and_then(|output| {
+        crate::storage::atomic(&job.dir.join("result.json"),&serde_json::to_vec(&output).map_err(err)?)?;
+        if let Ok(snapshot)=job_snapshot(&job) {
+          let doc=&snapshot["document"];
+          if doc["id"].as_str().is_some_and(crate::storage::valid_id) {
+            crate::outputs::record(root,json!({"exportId":output["id"],"path":output["path"],"projectId":doc["id"],"name":format!("{} · {}",doc["name"].as_str().unwrap_or("Proyecto"),if job.spec.mp4{"Vídeo"}else{"Secuencia"}),"kind":if job.spec.mp4{"mp4"}else{"frames"},"room":if snapshot["source"]=="sequence"{"Montaje"}else{"Escena"},"render":job.spec,"projectRevision":doc["modified"]}))?;
+          }
+        }
+        Ok(output)
+    });
     job.encoding.store(false, Ordering::SeqCst);
-    if job.dir.exists() {
+    if job.dir.exists() && (result.is_ok() || job.canceled.load(Ordering::SeqCst)) {
         let _ = fs::remove_dir_all(&job.dir);
+    }
+    if let Err(ref error) = result {
+        if job.dir.exists() {
+            let _ = fs::write(job.dir.join("failure.txt"), error);
+        }
     }
     result
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn png_sequence_does_not_publish_private_job_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("jobs")).unwrap();
+        fs::create_dir(root.path().join("exports")).unwrap();
+        let job = start(
+            root.path(),
+            VideoSpec {
+                width: 64,
+                height: 64,
+                fps: 30,
+                frames: 1,
+                mp4: false,
+                quality: None,
+                soundtrack: false,
+                volume: None,
+            },
+        )
+        .unwrap();
+        let mut bytes = Vec::new();
+        {
+            let mut encoder = png::Encoder::new(&mut bytes, 64, 64);
+            encoder.set_color(png::ColorType::Rgb);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&vec![128; 64 * 64 * 3])
+                .unwrap();
+        }
+        frame(&job, 0, &bytes).unwrap();
+        fs::write(job.dir.join("render.json"), b"PRIVATE PROJECT").unwrap();
+        fs::write(job.dir.join("failure.txt"), b"PRIVATE PATH").unwrap();
+        let result = finish(root.path(), job.clone(), None).unwrap();
+        let dest = Path::new(result["path"].as_str().unwrap());
+        assert_eq!(fs::read_dir(dest).unwrap().count(), 1);
+        assert_eq!(fs::read(dest.join("frame-000000.png")).unwrap(), bytes);
+        assert!(!job.dir.exists());
+    }
+    #[test]
+    fn failed_encoding_preserves_frames_and_can_resume() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("jobs")).unwrap();
+        fs::create_dir(root.path().join("exports")).unwrap();
+        let job = start(
+            root.path(),
+            VideoSpec {
+                width: 64,
+                height: 64,
+                fps: 30,
+                frames: 1,
+                mp4: true,
+                quality: None,
+                soundtrack: false,
+                volume: None,
+            },
+        )
+        .unwrap();
+        let mut bytes = vec![];
+        {
+            let mut encoder = png::Encoder::new(&mut bytes, 64, 64);
+            encoder.set_color(png::ColorType::Rgb);
+            let mut writer = encoder.write_header().unwrap();
+            writer.write_image_data(&vec![120; 64 * 64 * 3]).unwrap();
+        }
+        frame(&job, 0, &bytes).unwrap();
+        assert!(finish(
+            root.path(),
+            job.clone(),
+            Some(PathBuf::from("Z:/missing-encoder.exe"))
+        )
+        .is_err());
+        assert!(job.dir.join("failure.txt").exists());
+        assert_eq!(fs::read(job.dir.join("frame-000000.png")).unwrap(), bytes);
+        let resumed = restore_job(root.path(), &job.id).unwrap();
+        assert_eq!(resumed.next.load(Ordering::SeqCst), 1);
+        fs::write(job.dir.join("frame-000000.png"), &bytes[..bytes.len() / 2]).unwrap();
+        let torn = restore_job(root.path(), &job.id).unwrap();
+        assert_eq!(torn.next.load(Ordering::SeqCst), 0);
+        cancel(&torn).unwrap();
+        assert!(!job.dir.exists());
+        assert!(restore_job(root.path(), "../projects").is_err());
+    }
     #[test]
     fn missing_encoder_is_error() {
         assert!(probe(Some(Path::new("Z:/atelier-missing/ffmpeg.exe"))).is_err());

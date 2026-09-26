@@ -1,22 +1,34 @@
-import { Box3, Mesh, Object3D, Raycaster, Vector3 } from "three";
+import { Box3, Mesh, Object3D, Vector3 } from "three";
 
-import { capsuleClear } from "../scene-core/spatial-index";
-function floorMeshes(root: Object3D) {
+import {
+  capsuleClear,
+  physicalVisible,
+  inheritedPhysics,
+  supportBelow,
+} from "../scene-core/spatial-index";
+export function floorMeshes(root: Object3D) {
   const floors: Mesh[] = [];
   root.traverse((o) => {
-    if (o instanceof Mesh && o.userData.surfaceRole === "floor") floors.push(o);
+    if (
+      !(o instanceof Mesh) ||
+      (!["floor", "stairs"].includes(o.userData.surfaceRole) &&
+        inheritedPhysics(o, "walkable") !== true)
+    )
+      return;
+    if (!physicalVisible(o)) return;
+    floors.push(o);
   });
   return floors;
 }
-function supported(floors: Mesh[], point: Vector3, floor: number) {
-  if (!floors.length) return true; // Imported scenes may have no architectural tags.
-  const ray = new Raycaster(
-    new Vector3(point.x, floor + 0.25, point.z),
-    new Vector3(0, -1, 0),
-    0,
-    0.5,
+export function floorAt(floors: Mesh[], point: Vector3, floor: number) {
+  if (!floors.length) return floor;
+  return (
+    supportBelow(floors, new Vector3(point.x, floor + 0.241, point.z), 0.53)
+      ?.y ?? null
   );
-  return ray.intersectObjects(floors, false).length > 0;
+}
+export function supported(floors: Mesh[], point: Vector3, floor: number) {
+  return floorAt(floors, point, floor) !== null;
 }
 /** Choose a free point on this room's actual floor, including concave plans. */
 export function walkStart(
@@ -42,7 +54,12 @@ export function walkStart(
   candidates.sort(
     (a, b) => a.distanceToSquared(preferred) - b.distanceToSquared(preferred),
   );
-  return candidates.find(clear) ?? preferred;
+  const free = candidates.find(clear);
+  if (!free)
+    throw Error(
+      "No hay un punto libre para entrar. Despeja una zona o elige otra estancia.",
+    );
+  return free;
 }
 /** Bounded substeps prevent tunnelling; capsule slides against actual triangles. */
 export function walkStep(
@@ -53,21 +70,32 @@ export function walkStep(
   eyeHeight: number,
 ) {
   const floors = floorMeshes(root);
-  const clear = (p: Vector3) =>
-    supported(floors, p, floor) && capsuleClear(root, p, floor, eyeHeight);
+  let currentFloor = floor;
+  const clear = (p: Vector3) => {
+    const nextFloor = floorAt(floors, p, currentFloor);
+    if (nextFloor === null) return false;
+    p.y = nextFloor + eyeHeight;
+    return capsuleClear(root, p, nextFloor, eyeHeight);
+  };
   const position = eye.clone(),
     count = Math.max(1, Math.ceil(delta.length() / 0.08)),
     step = delta.clone().divideScalar(count);
+  step.y = 0;
   for (let i = 0; i < count; i++) {
     const next = position.clone().add(step);
-    if (clear(next)) position.copy(next);
-    else
+    if (clear(next)) {
+      position.copy(next);
+      currentFloor = position.y - eyeHeight;
+    } else
       for (const axis of [
         new Vector3(step.x, 0, 0),
         new Vector3(0, 0, step.z),
       ]) {
         const sliding = position.clone().add(axis);
-        if (clear(sliding)) position.copy(sliding);
+        if (clear(sliding)) {
+          position.copy(sliding);
+          currentFloor = position.y - eyeHeight;
+        }
       }
   }
   return position;

@@ -1,7 +1,10 @@
+import type { Project } from "../document";
+import { XRVariantPanel } from "./xr-panel";
 import { useEffect, useRef } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import {
   Box3,
+  CapsuleGeometry,
   Vector3,
   Quaternion,
   Group,
@@ -30,12 +33,16 @@ export interface XRAction {
 }
 export function Immersive({
   built,
+  document: doc,
+  onVariant,
   roomId,
   onReady,
   onActive,
   settings,
   onInteract,
 }: {
+  document: Project;
+  onVariant?: (optionId: string, valueId: string) => void;
   built: BuiltScene | null;
   roomId?: string;
   onReady: (api: XRAction | null) => void;
@@ -44,6 +51,67 @@ export function Immersive({
   onInteract?: (id: string) => void;
 }) {
   const { gl, camera, scene, invalidate } = useThree();
+  const vignette = useRef<Mesh<RingGeometry, MeshBasicMaterial> | null>(null);
+  const interactCallback = useRef(onInteract);
+  interactCallback.current = onInteract;
+  const variantPanel = useRef<XRVariantPanel | null>(null);
+  const variantCallback = useRef(onVariant);
+  variantCallback.current = onVariant;
+  useEffect(() => {
+    const panel = new XRVariantPanel(doc, (option, value) =>
+      variantCallback.current?.(option, value),
+    );
+    variantPanel.current = panel;
+    scene.add(panel.group);
+    return () => {
+      panel.dispose();
+      variantPanel.current = null;
+    };
+  }, [scene]);
+  useEffect(() => {
+    variantPanel.current?.updateDocument(doc);
+  }, [doc]);
+  useEffect(() => {
+    const v = new Mesh(
+      new RingGeometry(0.32, 2, 64),
+      new MeshBasicMaterial({
+        color: "black",
+        transparent: true,
+        opacity: 0,
+        depthTest: false,
+        depthWrite: false,
+        side: DoubleSide,
+      }),
+    );
+    v.renderOrder = 10000;
+    v.visible = false;
+    scene.add(v);
+    vignette.current = v;
+    const grips = [0, 1].map((i) => {
+      const grip = gl.xr.getControllerGrip(i),
+        geometry = new CapsuleGeometry(0.018, 0.08, 4, 8),
+        material = new MeshBasicMaterial({ color: "#708598" }),
+        model = new Mesh(geometry, material);
+      model.position.y = -0.04;
+      model.rotation.x = -0.35;
+      model.userData.atelierRuntime = true;
+      grip.add(model);
+      scene.add(grip);
+      return { grip, model, geometry, material };
+    });
+    return () => {
+      v.geometry.dispose();
+      v.material.dispose();
+      v.removeFromParent();
+      vignette.current = null;
+      grips.forEach(({ grip, model, geometry, material }) => {
+        grip.remove(model);
+        grip.removeFromParent();
+        geometry.dispose();
+        material.dispose();
+      });
+    };
+  }, [scene, gl]);
   const triggerHeld = useRef(true),
     interactRay = useRef(new Raycaster());
   const latest = useRef({ built, roomId });
@@ -98,6 +166,8 @@ export function Immersive({
       s = gl.xr.getSession();
     if (pointer.current) pointer.current.group.visible = false;
     if (!m || !s || !built || s.visibilityState !== "visible") {
+      if (variantPanel.current) variantPanel.current.group.visible = false;
+      if (vignette.current) vignette.current.visible = false;
       if (m) {
         m.velocity.set(0, 0, 0);
         m.aiming = false;
@@ -123,6 +193,11 @@ export function Immersive({
     const eye = head
       ? new Vector3(head.x, head.y, head.z)
       : viewer.getWorldPosition(new Vector3());
+    if (
+      variantPanel.current?.group.visible &&
+      variantPanel.current.group.position.distanceTo(eye) > 3
+    )
+      variantPanel.current.group.visible = false;
     let changed = false;
     if (m.calibrate && frame) {
       const raw = frame.getViewerPose(m.reference);
@@ -189,6 +264,9 @@ export function Immersive({
               .add(new Vector3(0, 0.015, 0));
         } else if (!pressed && m.aiming) {
           if (m.destination) {
+            const heightChange = m.destination.y - m.origin.y;
+            m.origin.y = m.destination.y;
+            eye.y += heightChange;
             m.origin.x += m.destination.x - eye.x;
             m.origin.z += m.destination.z - eye.z;
             eye.x = m.destination.x;
@@ -251,19 +329,35 @@ export function Immersive({
             return true;
           });
           let object = hit?.object;
-          while (object && !object.userData.atelierBehavior?.enabled)
+          while (object && !object.userData.atelierId)
             object = object.parent ?? undefined;
-          if (object && hit && pointer.current && !m.aiming) {
+          const panel = variantPanel.current,
+            panelHit = panel?.hit(ray),
+            panelFirst = panelHit && (!hit || panelHit.distance < hit.distance);
+          if (pointer.current && !m.aiming) {
             pointer.current.group.visible = true;
             pointer.current.ring.visible = false;
-            pointer.current.line.material.color.set("#a5c9ff");
+            pointer.current.line.material.color.set(
+              panelFirst || object ? "#a5c9ff" : "#667888",
+            );
             pointer.current.line.geometry.setFromPoints([
               ray.ray.origin,
-              hit.point,
+              panelFirst
+                ? panelHit.point
+                : (hit?.point ?? ray.ray.at(2, new Vector3())),
             ]);
           }
-          if (pressed && !triggerHeld.current && object)
-            onInteract(object.userData.atelierId);
+          if (pressed && !triggerHeld.current) {
+            if (panelFirst) panel?.activate(panelHit.object as Mesh);
+            else if (object) {
+              onInteract(object.userData.atelierId);
+              if (onVariant)
+                panel?.open(object.userData.atelierId, eye, headRotation);
+            }
+            const actuator = source.gamepad.hapticActuators?.[0];
+            if ((panelFirst || object) && typeof actuator?.pulse === "function")
+              void actuator.pulse(0.2, 30).catch(() => {});
+          }
         }
         triggerHeld.current = pressed;
         if (Math.abs(x) < 0.25) m.latched = false;
@@ -291,6 +385,23 @@ export function Immersive({
       m.aiming = false;
       m.destination = null;
       m.velocity.set(0, 0, 0);
+    }
+    if (vignette.current) {
+      const v = vignette.current,
+        target =
+          settings.xrVignette &&
+          settings.xrMove === "continuous" &&
+          m.velocity.length() > 0.05
+            ? 0.78
+            : 0;
+      v.material.opacity +=
+        (target - v.material.opacity) *
+        (1 - Math.exp(-8 * Math.min(delta, 0.1)));
+      v.visible = v.material.opacity > 0.01;
+      v.position
+        .copy(eye)
+        .add(new Vector3(0, 0, -0.45).applyQuaternion(headRotation));
+      v.quaternion.copy(headRotation);
     }
     if (changed) {
       const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), m.yaw);
@@ -341,6 +452,7 @@ export function Immersive({
         [...built.map.values()].find(
           (o) =>
             o.userData.surfaceRole === "floor" &&
+            !o.userData.referenceImage &&
             (!roomId || o.parent?.userData.atelierId === roomId),
         );
       const center = floor
@@ -368,7 +480,7 @@ export function Immersive({
       }
       const s = await xr.requestSession("immersive-vr", {
         requiredFeatures: ["local-floor"],
-        optionalFeatures: ["bounded-floor"],
+        optionalFeatures: ["bounded-floor", "hand-tracking"],
       });
       if (disposed) {
         await s.end();
@@ -406,7 +518,60 @@ export function Immersive({
         await s.end();
         throw error;
       }
+      const select = (event: XRInputSourceEvent) => {
+        if (event.inputSource.gamepad?.mapping === "xr-standard") return;
+        const built = latest.current.built,
+          reference = gl.xr.getReferenceSpace();
+        if (!built || !reference) return;
+        const pose = event.frame.getPose(
+          event.inputSource.targetRaySpace,
+          reference,
+        );
+        if (!pose) return;
+        const p = pose.transform.position,
+          q = pose.transform.orientation,
+          ray = new Raycaster(
+            new Vector3(p.x, p.y, p.z),
+            new Vector3(0, 0, -1).applyQuaternion(
+              new Quaternion(q.x, q.y, q.z, q.w),
+            ),
+            0,
+            5,
+          );
+        const hit = ray.intersectObject(built.group, true).find((h) => {
+            let o: import("three").Object3D | null = h.object;
+            while (o) {
+              if (!o.visible) return false;
+              o = o.parent;
+            }
+            return true;
+          }),
+          panel = variantPanel.current,
+          panelHit = panel?.hit(ray);
+        if (panelHit && (!hit || panelHit.distance < hit.distance)) {
+          panel?.activate(panelHit.object as Mesh);
+          return;
+        }
+        let object = hit?.object;
+        while (object && !object.userData.atelierId)
+          object = object.parent ?? undefined;
+        if (object) {
+          interactCallback.current?.(object.userData.atelierId);
+          if (variantCallback.current) {
+            const viewer = gl.xr.getCamera();
+            panel?.open(
+              object.userData.atelierId,
+              viewer.getWorldPosition(new Vector3()),
+              viewer.getWorldQuaternion(new Quaternion()),
+            );
+          }
+        }
+      };
+      s.addEventListener("select", select);
       restore = () => {
+        s.removeEventListener("select", select);
+        gl.xr.enabled = false;
+        if (variantPanel.current) variantPanel.current.group.visible = false;
         camera.position.copy(pos);
         camera.quaternion.copy(rot);
       };

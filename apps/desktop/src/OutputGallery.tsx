@@ -26,6 +26,15 @@ export function OutputGallery({
     ),
     [removing, setRemoving] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
+  const [deleted, setDeleted] = useState<
+    (OutputEntry & { archiveId: string })[]
+  >([]);
+  const refreshDeleted = async () =>
+    setDeleted(
+      (
+        await invoke<(OutputEntry & { archiveId: string })[]>("output_deleted")
+      ).filter((e) => !projectId || e.projectId === projectId),
+    );
   const refresh = async () =>
     setEntries(
       (await invoke<OutputEntry[]>("output_list")).filter(
@@ -58,6 +67,38 @@ export function OutputGallery({
     );
   return (
     <div className="output-gallery">
+      <details
+        onToggle={(e) => {
+          if (e.currentTarget.open) void run(refreshDeleted);
+        }}
+      >
+        <summary>Papelera de exportaciones</summary>
+        {deleted.length ? (
+          deleted.map((item) => (
+            <div className="row" key={item.archiveId}>
+              <span>
+                {item.name} · {item.kind.toUpperCase()}
+              </span>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await invoke("output_restore", {
+                      archiveId: item.archiveId,
+                    });
+                    await refresh();
+                    await refreshDeleted();
+                  })
+                }
+              >
+                Recuperar
+              </button>
+            </div>
+          ))
+        ) : (
+          <p>No hay exportaciones recuperables.</p>
+        )}
+      </details>
       <div className="row">
         <label>
           Formato
@@ -182,7 +223,7 @@ export function OutputGallery({
               {removing === e.id && (
                 <div className="delete-output">
                   <span>
-                    Se eliminará el archivo generado. El proyecto se conserva.
+                    La exportación se moverá a la papelera y podrás recuperarla.
                   </span>
                   <button
                     disabled={busy}
@@ -195,10 +236,11 @@ export function OutputGallery({
                         await invoke("output_delete", { id: e.id });
                         setRemoving(null);
                         await refresh();
+                        await refreshDeleted();
                       })
                     }
                   >
-                    Eliminar archivo
+                    Mover a la papelera
                   </button>
                   <button onClick={() => setRemoving(null)}>Cancelar</button>
                 </div>

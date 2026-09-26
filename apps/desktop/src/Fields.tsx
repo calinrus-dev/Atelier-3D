@@ -6,12 +6,16 @@ export function NumberField({
   onChange,
   unit = "",
   disabled = false,
+  min = -Infinity,
+  max = Infinity,
 }: {
   label: string;
   value: number;
   onChange: (n: number) => void;
   unit?: string;
   disabled?: boolean;
+  min?: number;
+  max?: number;
 }) {
   const [text, setText] = useState(String(+value.toFixed(3)));
   const [invalid, setInvalid] = useState(false);
@@ -41,6 +45,7 @@ export function NumberField({
               return;
             }
             const n = parseMeasure(text);
+            if (n < min || n > max) throw Error("Valor fuera de rango");
             onChange(n);
             setInvalid(false);
           } catch {

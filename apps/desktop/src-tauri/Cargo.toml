@@ -9,8 +9,12 @@ name = "atelier-license-manager"
 path = "src/license_manager.rs"
 required-features = ["license-issuer"]
 
+[[bin]]
+name = "atelier-video"
+path = "src/video_encoder.rs"
+
 [features]
-license-issuer = ["dep:getrandom"]
+license-issuer = ["dep:getrandom", "dep:argon2", "dep:aes-gcm", "dep:zeroize"]
 
 [build-dependencies]
 tauri-build = { version = "=2.6.3", features = [] }
@@ -32,6 +36,12 @@ zip = { version = "=4.6.1", default-features = false, features = ["deflate"] }
 ed25519-dalek = "=2.2.0"
 getrandom = { version = "=0.3.4", optional = true }
 windows-sys = { version = "=0.61.2", features = ["Win32_System_Registry", "Win32_Security_Cryptography", "Win32_Foundation"] }
+windows = { version = "=0.61.3", features = ["Win32_Media_MediaFoundation", "Win32_System_Com"] }
+png = "=0.18.1"
+
+argon2 = { version = "=0.5.3", optional = true, features = ["zeroize"] }
+aes-gcm = { version = "=0.10.3", optional = true, features = ["zeroize"] }
+zeroize = { version = "=1.9.0", optional = true }
 
 [dev-dependencies]
 tempfile = "=3.27.0"

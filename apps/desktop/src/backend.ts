@@ -137,6 +137,9 @@ export async function saveOutput(
   a.download = `atelier.${kind}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  return { id: "browser", path: "Descargado mediante el navegador" };
+  return {
+    id: `browser-${crypto.randomUUID()}`,
+    path: "Descargado mediante el navegador",
+  };
 }
 export { invoke };

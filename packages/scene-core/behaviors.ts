@@ -5,10 +5,11 @@ export function behaviorMatrix(
   b: Behavior,
   time: number,
   active = b.active,
+  progress?: number,
 ) {
   const matrix = new Matrix4().fromArray(base);
   if (!b.enabled || b.kind === "switch") return matrix;
-  const value = behaviorProgress(b, time, active),
+  const value = progress ?? behaviorProgress(b, time, active),
     axis = new Vector3(
       b.axis === "x" ? 1 : 0,
       b.axis === "y" ? 1 : 0,
@@ -34,6 +35,7 @@ export function applyBehaviors(
   root: Object3D,
   time: number,
   overrides?: Map<string, boolean>,
+  progress?: Map<string, number>,
 ) {
   const switches = new Map<string, boolean>();
   root.traverse((o) => {
@@ -41,7 +43,15 @@ export function applyBehaviors(
       base = o.userData.atelierBaseMatrix as number[] | undefined;
     if (!b || !base) return;
     const active = overrides?.get(o.userData.atelierId) ?? b.active;
-    o.matrix.copy(behaviorMatrix(base, b, time, active));
+    o.matrix.copy(
+      behaviorMatrix(
+        base,
+        b,
+        time,
+        active,
+        progress?.get(o.userData.atelierId),
+      ),
+    );
     o.matrixAutoUpdate = false;
     if (b.enabled && b.kind === "switch" && b.lightId)
       switches.set(

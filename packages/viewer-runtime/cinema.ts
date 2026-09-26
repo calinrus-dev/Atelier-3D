@@ -1,10 +1,11 @@
+import { stableCutawayMask } from "../scene-core/architecture";
+import { FilmState } from "./film-state";
 import { Box3, Vector3, type Object3D } from "three";
 import type { CameraState, Project } from "../document";
 import { filmDuration, type Shot } from "../document/film";
 import { type buildScene } from "../scene-core";
 import { fitCamera, ImageRenderer } from "./render";
 import { tourCamera, validateTour } from "./tour";
-import { applyBehaviors } from "../scene-core/behaviors";
 export type FilmScene = Awaited<ReturnType<typeof buildScene>>;
 export interface CompiledShot {
   shot: Shot;
@@ -105,14 +106,31 @@ export function compileFilm(
         throw Error(
           `El plano «${shot.name}» necesita una estancia o pieza disponible.`,
         );
-      if (shot.preset === "path" && shot.path)
+      if (
+        !shots.some((s) => s.events?.length) &&
+        shot.preset === "path" &&
+        shot.path
+      )
         validateTour(built.group, shot.path, shot.height);
       const part: CompiledShot = {
         shot,
         object,
         start: time,
         end: time + shot.duration,
-        camera: (t) => shotCamera(shot, object, aspect, t),
+        camera: (t) => {
+          const camera = shotCamera(shot, object, aspect, t);
+          if (shot.walkBob && ["path", "walk"].includes(shot.preset)) {
+            const envelope =
+                Math.sin(Math.PI * Math.max(0, Math.min(1, t))) ** 2,
+              dy =
+                Math.sin(t * shot.duration * 2 * Math.PI * 1.8) *
+                0.006 *
+                envelope;
+            camera.position[1] += dy;
+            camera.target[1] += dy * 0.65;
+          }
+          return camera;
+        },
       };
       time = part.end;
       return part;
@@ -147,6 +165,8 @@ export class FilmRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly plan: CompiledShot[];
   readonly duration: number;
+  private state: FilmState;
+  private wallMasks = new Map<CompiledShot, Set<Object3D>>();
   constructor(
     readonly built: FilmScene,
     doc: Project,
@@ -157,6 +177,7 @@ export class FilmRenderer {
   ) {
     this.plan = compileFilm(shots, built, width / height);
     this.duration = filmDuration(shots);
+
     this.image = new ImageRenderer(
       built.group,
       width,
@@ -164,27 +185,93 @@ export class FilmRenderer {
       transparent,
       doc.lighting,
     );
+    try {
+      this.state = new FilmState(doc, built, shots);
+    } catch (error) {
+      this.image.dispose();
+      throw error;
+    }
+    for (const part of this.plan) {
+      if (
+        ["walk", "path"].includes(part.shot.preset) ||
+        part.shot.architecture === "closed" ||
+        doc.lighting?.cutaway === false
+      )
+        continue;
+      if (part.shot.architecture === "dynamic") continue;
+      this.wallMasks.set(
+        part,
+        stableCutawayMask(
+          built.group,
+          Array.from(
+            { length: 121 },
+            (_, i) => new Vector3(...part.camera(i / 120).position),
+          ),
+        ),
+      );
+    }
+    this.image.behaviorOverrides = this.state.behaviors;
+    this.image.behaviorProgress = this.state.progress;
     this.canvas = document.createElement("canvas");
     this.canvas.width = width;
     this.canvas.height = height;
   }
   async warm() {
+    for (const part of this.plan) {
+      if (!["walk", "path"].includes(part.shot.preset)) continue;
+      const steps = Math.ceil(part.shot.duration * 10);
+      let previous = part.camera(0);
+      for (let step = 0; step <= steps; step++) {
+        const t = step / steps,
+          camera = part.camera(t);
+        this.state.apply(part.start + t * part.shot.duration);
+        try {
+          validateTour(this.built.group, [previous, camera], part.shot.height);
+        } catch {
+          throw Error(
+            "El plano «" +
+              part.shot.name +
+              "» encuentra un obstáculo a " +
+              (t * part.shot.duration).toFixed(1) +
+              " s. Ajusta el recorrido o el momento de apertura.",
+          );
+        }
+        previous = camera;
+        if (step % 25 === 0)
+          await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+    }
+    this.state.apply(0);
     await this.image.warm(this.plan[0].camera(0));
+  }
+  sampleCamera(time: number) {
+    this.state.apply(time);
+    return sampleFilm(this.plan, time).camera;
   }
   draw(time: number) {
     this.image.time = time;
-    applyBehaviors(this.built.group, time);
+    this.state.apply(time);
     const sample = sampleFilm(this.plan, time),
       ctx = this.canvas.getContext("2d")!;
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    const render = (part: CompiledShot, camera: CameraState, opacity = 1) => {
+    const render = (
+      part: CompiledShot,
+      camera: CameraState,
+      opacity = 1,
+      stateTime = time,
+    ) => {
+      this.state.apply(stateTime);
+      this.image.cutawayMask = this.wallMasks.get(part);
+      this.image.time = stateTime;
       try {
         ctx.globalAlpha = opacity;
         ctx.drawImage(
           this.image.draw(
             camera,
             part.shot.targetId ? part.object : undefined,
-            part.shot.preset === "path" || part.shot.preset === "walk"
+            part.shot.preset === "path" ||
+              part.shot.preset === "walk" ||
+              part.shot.architecture === "closed"
               ? false
               : undefined,
           ),
@@ -196,10 +283,21 @@ export class FilmRenderer {
       }
     };
     if (sample.previous && sample.current.shot.transition === "dissolve") {
-      render(sample.previous, sample.previous.camera(1));
+      render(
+        sample.previous,
+        sample.previous.camera(1),
+        1,
+        Math.max(0, sample.previous.end - 1e-6),
+      );
       render(sample.current, sample.camera, sample.mix);
     } else if (sample.previous && sample.current.shot.transition === "fade") {
-      if (sample.mix < 0.5) render(sample.previous, sample.previous.camera(1));
+      if (sample.mix < 0.5)
+        render(
+          sample.previous,
+          sample.previous.camera(1),
+          1,
+          Math.max(0, sample.previous.end - 1e-6),
+        );
       else render(sample.current, sample.camera);
       ctx.fillStyle = "#101713";
       ctx.globalAlpha = 1 - Math.abs(sample.mix * 2 - 1);
@@ -220,6 +318,7 @@ export class FilmRenderer {
     return new Uint8Array(await blob.arrayBuffer());
   }
   dispose() {
+    this.state.dispose();
     this.image.dispose();
     this.canvas.width = this.canvas.height = 1;
   }

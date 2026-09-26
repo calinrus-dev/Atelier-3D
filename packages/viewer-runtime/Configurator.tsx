@@ -3,18 +3,24 @@ import { descendants, type Project } from "../document";
 import { AssetCache } from "../scene-core";
 import { Viewport, type ViewMode } from "./Viewport";
 import { furnitureSelection, containingRoom } from "../document/organization";
+import { ScenarioCompare } from "./ScenarioCompare";
+import { ARPanel } from "./ARPanel";
+import type { ARModel } from "../export-core/ar";
 export function Configurator({
   scene,
   cache,
   title,
   onOpenXRBrowser,
+  ar,
 }: {
   scene: Project;
   cache: AssetCache;
   title: string;
   onOpenXRBrowser?: () => void;
+  ar?: ARModel[];
 }) {
   const [doc, setDoc] = useState(scene);
+  const [comparing, setComparing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<ViewMode>(
     scene.camera.projection === "orthographic" ? "plan" : "scene",
@@ -36,55 +42,78 @@ export function Configurator({
   return (
     <div className="configurator">
       <div className="presentation-scene">
-        <Viewport
-          document={doc}
-          onOpenXRBrowser={onOpenXRBrowser}
-          cache={cache}
-          selected={selected}
-          onSelect={(id) => setSelected(furnitureSelection(doc.nodes, id))}
-          viewMode={view}
-          onViewMode={setView}
-          roomId={containingRoom(doc.nodes, selected)?.id}
-        />
-        {selectedOptions.length > 0 && (
-          <div className="floating-variants">
-            <button
-              className="variant-close"
-              aria-label="Cerrar variantes de la pieza"
-              onClick={() => setSelected(null)}
-            >
-              ×
-            </button>
-            <strong>{doc.nodes.find((n) => n.id === selected)?.name}</strong>
-            {selectedOptions.map((o) => (
-              <fieldset key={o.id}>
-                <legend>{o.label}</legend>
-                <div className="swatches">
-                  {o.values.map((v) => (
-                    <button
-                      key={v.id}
-                      aria-pressed={
-                        (doc.selections[o.id] ?? o.initial) === v.id
-                      }
-                      onClick={() =>
-                        setDoc((d) => ({
-                          ...d,
-                          selections: { ...d.selections, [o.id]: v.id },
-                        }))
-                      }
-                    >
-                      {v.color && <span style={{ background: v.color }} />}
-                      {v.label}
-                    </button>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
-          </div>
+        {comparing ? (
+          <ScenarioCompare document={doc} cache={cache} />
+        ) : (
+          <>
+            <Viewport
+              document={doc}
+              onVariant={(id, value) =>
+                setDoc((d) => ({
+                  ...d,
+                  selections: { ...d.selections, [id]: value },
+                }))
+              }
+              onOpenXRBrowser={onOpenXRBrowser}
+              cache={cache}
+              selected={selected}
+              onSelect={(id) => setSelected(furnitureSelection(doc.nodes, id))}
+              viewMode={view}
+              onViewMode={setView}
+              roomId={containingRoom(doc.nodes, selected)?.id}
+            />
+            {selectedOptions.length > 0 && (
+              <div className="floating-variants">
+                <button
+                  className="variant-close"
+                  aria-label="Cerrar variantes de la pieza"
+                  onClick={() => setSelected(null)}
+                >
+                  ×
+                </button>
+                <strong>
+                  {doc.nodes.find((n) => n.id === selected)?.name}
+                </strong>
+                {selectedOptions.map((o) => (
+                  <fieldset key={o.id}>
+                    <legend>{o.label}</legend>
+                    <div className="swatches">
+                      {o.values.map((v) => (
+                        <button
+                          key={v.id}
+                          aria-pressed={
+                            (doc.selections[o.id] ?? o.initial) === v.id
+                          }
+                          onClick={() =>
+                            setDoc((d) => ({
+                              ...d,
+                              selections: { ...d.selections, [o.id]: v.id },
+                            }))
+                          }
+                        >
+                          {v.color && <span style={{ background: v.color }} />}
+                          {v.label}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
+                ))}
+              </div>
+            )}
+          </>
         )}
       </div>
       <aside className="configurator-panel">
         <h1>{title}</h1>
+        {!!ar?.length && <ARPanel models={ar} />}
+        {scene.snapshots.length > 0 && (
+          <button
+            aria-pressed={comparing}
+            onClick={() => setComparing((v) => !v)}
+          >
+            {comparing ? "Volver a la escena" : "Comparar escenarios"}
+          </button>
+        )}
         {products.length > 0 && (
           <label>
             Ver mueble

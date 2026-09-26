@@ -1,3 +1,8 @@
+import {
+  defaultGamepad,
+  gamepadSettings,
+  type GamepadSettings,
+} from "./gamepad";
 export type GestureOwner =
   "pending" | "orbit" | "pan" | "transform" | "walk" | "cancelled";
 /** One pointer gesture owns one action until the next pointerdown. */
@@ -35,6 +40,7 @@ export class GestureSession {
 }
 
 export interface NavigationSettings {
+  gamepad: GamepadSettings;
   device: "mouse" | "touchpad";
   sensitivity: number;
   invertZoom: boolean;
@@ -47,11 +53,14 @@ export interface NavigationSettings {
   zoomToCursor: boolean;
   walkSpeed: number;
   organicWalk: boolean;
+  spatialVolume: number;
   xrMove: "teleport" | "continuous";
   xrTurn: "snap" | "smooth";
   xrAngle: number;
+  xrVignette: boolean;
 }
 export const defaultNavigation: NavigationSettings = {
+  gamepad: defaultGamepad,
   device: "mouse",
   sensitivity: 1,
   invertZoom: false,
@@ -64,14 +73,17 @@ export const defaultNavigation: NavigationSettings = {
   zoomToCursor: true,
   walkSpeed: 1.3,
   organicWalk: false,
+  spatialVolume: 1,
   xrMove: "teleport",
   xrTurn: "snap",
   xrAngle: 30,
+  xrVignette: true,
 };
 export function readNavigation(): NavigationSettings {
   try {
     const v = JSON.parse(localStorage.getItem("atelier-navigation") ?? "{}");
     return {
+      gamepad: gamepadSettings(v.gamepad),
       device: v.device === "touchpad" ? "touchpad" : "mouse",
       sensitivity: [0.5, 0.75, 1, 1.5, 2].includes(v.sensitivity)
         ? v.sensitivity
@@ -90,8 +102,13 @@ export function readNavigation(): NavigationSettings {
       zoomToCursor: v.zoomToCursor !== false,
       walkSpeed: [0.7, 1, 1.3, 1.8].includes(v.walkSpeed) ? v.walkSpeed : 1.3,
       organicWalk: v.organicWalk === true,
+      spatialVolume:
+        typeof v.spatialVolume === "number" && Number.isFinite(v.spatialVolume)
+          ? Math.min(1, Math.max(0, v.spatialVolume))
+          : 1,
       xrMove: v.xrMove === "continuous" ? "continuous" : "teleport",
       xrTurn: v.xrTurn === "smooth" ? "smooth" : "snap",
+      xrVignette: v.xrVignette !== false,
       xrAngle: [15, 30, 45].includes(v.xrAngle) ? v.xrAngle : 30,
     };
   } catch {

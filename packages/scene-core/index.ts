@@ -1,3 +1,11 @@
+import { cloneData } from "../document/clone";
+import { unpackMedia } from "./media-resource";
+import { parseEnvironment, setEnvironmentTexture } from "./environment-texture";
+import { attachLightmaps } from "./lightmaps";
+import { bakeInput } from "../document/bake";
+import { editableMaterial, applyPhysicalMaterial } from "./physical-material";
+import { stairGeometry } from "./stairs";
+import { sharedWalls, roomSharedSpans } from "./shared-walls";
 import {
   Box3,
   Color,
@@ -144,6 +152,14 @@ export function importNodes(
       asset,
       path: o.userData.atelierPath ?? "",
       sourceNode: o.userData.sourceNode,
+      sourceKey: [
+        o.userData.atelierSourceId,
+        o.userData.GlobalId,
+        o.userData.globalId,
+        o.userData.uuid,
+        o.userData.atelierId,
+      ].find((v) => typeof v === "string" && v.length > 0 && v.length <= 360),
+      sourceKind: o.type,
       behavior: behaviorSchema.safeParse(o.userData.atelierBehavior).data,
       mirror: mirrorSchema.safeParse(o.userData.atelierMirror).data,
       commercial: commercialSchema.safeParse(o.userData.commercial).data,
@@ -221,6 +237,7 @@ export function applyMaterial(
   const m = materials[slot];
   if (m instanceof MeshStandardMaterial) {
     applySurface(m, edit.surface, edit, owned);
+    applyPhysicalMaterial(m, edit);
     if (edit.color) m.color.set(edit.color);
     if (edit.roughness !== undefined) m.roughness = edit.roughness;
     if (edit.metalness !== undefined) m.metalness = edit.metalness;
@@ -234,148 +251,208 @@ export async function buildScene(
 ) {
   const group = new Group();
   group.userData.measurements = doc.measurements ?? [];
+  const shared = sharedWalls(doc);
   const map = new Map<string, Object3D>();
   const owned: import("three").Material[] = [];
   const ownedTextures: Texture[] = [];
   const ownedGeometry: Mesh["geometry"][] = [];
-  for (const hash of new Set(doc.nodes.map((n) => n.asset)))
-    await cache.get(hash);
-  for (const n of doc.nodes) {
-    const source = nodeAt((await cache.get(n.asset)).root, n.path);
-    if (!source) throw Error(`No se encuentra el nodo ${n.name}`);
-    const o = source.clone(false);
-    o.name = n.name;
-    o.userData = {
-      atelierId: n.id,
-      surfaceRole: n.surfaceRole,
-      roomConfig: n.roomConfig,
-      commercial: n.commercial,
-      sourceInfo: n.sourceInfo,
-      atelierBehavior: n.behavior,
-      atelierMirror: n.mirror,
-      atelierBaseMatrix: n.matrix,
-      atelierLight: source.userData.atelierLight,
-    };
-    o.matrix.fromArray(n.matrix);
-    o.matrixAutoUpdate = false;
-    o.visible = n.visible;
-    if (
-      o instanceof PointLight ||
-      o instanceof SpotLight ||
-      o instanceof DirectionalLight
-    ) {
-      o.castShadow = source.userData.atelierShadow === true;
-      o.userData.atelierShadow = o.castShadow;
-      o.shadow.mapSize.set(512, 512);
-      o.shadow.normalBias = 0.015;
-      o.shadow.bias = -0.0001;
-      o.shadow.camera.near = 0.05;
-      if (o instanceof SpotLight || o instanceof DirectionalLight) {
-        o.target.position.set(0, 0, -1);
-        o.add(o.target);
-      }
-    }
-    if (o instanceof Mesh) {
-      const room = doc.nodes.find((r) => r.id === n.parentId)?.roomConfig;
-      if (
-        !n.geometryBaked &&
-        room &&
-        n.surfaceRole &&
-        n.surfaceRole !== "wall" &&
-        (room.cells || room.openings?.length)
-      ) {
-        const generated = roomGeometry(room, n);
-        o.geometry = generated.geometry;
-        ownedGeometry.push(o.geometry);
-        for (const decoration of generated.decorations) {
-          o.add(decoration);
-          ownedGeometry.push(decoration.geometry);
-          owned.push(
-            ...(Array.isArray(decoration.material)
-              ? decoration.material
-              : [decoration.material]),
-          );
-        }
-      }
-      const mats = (Array.isArray(o.material) ? o.material : [o.material]).map(
-        (m) => m.clone(),
-      );
-      owned.push(...mats);
-      o.material = Array.isArray(o.material) ? mats : mats[0];
-      o.castShadow = o.receiveShadow = true;
-      Object.entries(n.materials).forEach(([s, e]) =>
-        applyMaterial(o, Number(s), e, ownedTextures),
-      );
-    }
-    map.set(n.id, o);
-  }
-  for (const n of doc.nodes)
-    (n.parentId ? map.get(n.parentId)! : group).add(map.get(n.id)!);
-  group.updateMatrixWorld(true);
-  // Architectural UV coordinates are in metres, so a 60 cm tile stays 60 cm
-  // after resizing the room. Imported furniture retains its authored UVs.
-  for (const n of doc.nodes.filter((n) => n.surfaceRole)) {
-    const o = map.get(n.id);
-    if (!(o instanceof Mesh)) continue;
-    if (!ownedGeometry.includes(o.geometry)) {
-      o.geometry = o.geometry.clone();
-      ownedGeometry.push(o.geometry);
-    }
-    const p = o.geometry.getAttribute("position"),
-      normal = o.geometry.getAttribute("normal"),
-      uv = o.geometry.getAttribute("uv");
-    if (!uv || !normal) continue;
-    const scale = new Vector3().setFromMatrixScale(o.matrixWorld);
-    for (let i = 0; i < p.count; i++) {
-      const ax = Math.abs(normal.getX(i)),
-        ay = Math.abs(normal.getY(i));
-      const u = ax > 0.5 ? p.getZ(i) * scale.z : p.getX(i) * scale.x;
-      const v = ay > 0.5 ? p.getZ(i) * scale.z : p.getY(i) * scale.y;
-      uv.setXY(i, u, v);
-    }
-    uv.needsUpdate = true;
-  }
-  const usedAssets = new Set(doc.nodes.map((n) => n.asset));
-  group.userData.credits = [...usedAssets].flatMap(
-    (h) => doc.resources[h]?.credits ?? [],
-  );
-  if (applyOptions)
-    for (const op of doc.options) {
-      const val = op.values.find(
-        (v) => v.id === (doc.selections[op.id] ?? op.initial),
-      );
-      const node = map.get(op.nodeId);
-      if (!val || !node) continue;
-      if (op.kind === "visibility") node.visible = val.visible ?? true;
-      else if (op.kind === "model") {
-        for (const id of val.hideNodes ?? []) {
-          const target = map.get(id);
-          if (target) target.visible = false;
-        }
-        for (const id of val.showNodes ?? []) {
-          const target = map.get(id);
-          if (target) target.visible = true;
-        }
-      } else if (node instanceof Mesh) applyMaterial(node, op.slot, val);
-    }
-  const disposeLights = sceneLights(doc, group, map);
-  accelerateScene(group);
-  group.updateMatrixWorld(true);
-  return {
-    group,
-    map,
-    dispose: () => {
-      disposeLights();
-      disposeSceneShadows(group);
-      owned.forEach((m) => m.dispose());
-      ownedTextures.forEach((t) => t.dispose());
-      ownedGeometry.forEach((g) => g.dispose());
-    },
+  let disposeLights = () => {},
+    disposed = false;
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    disposeLights();
+    disposeSceneShadows(group);
+    owned.forEach((m) => m.dispose());
+    ownedTextures.forEach((t) => t.dispose());
+    ownedGeometry.forEach((g) => g.dispose());
   };
+  try {
+    const hdrAsset = doc.lighting?.environment?.hdrAsset;
+    if (hdrAsset) {
+      const texture = parseEnvironment(
+        unpackMedia(await cache.resolve(hdrAsset), "image/vnd.radiance"),
+      );
+      setEnvironmentTexture(group, texture);
+      ownedTextures.push(texture);
+    }
+    for (const hash of new Set(doc.nodes.map((n) => n.asset)))
+      await cache.get(hash);
+    for (const n of doc.nodes) {
+      const source = nodeAt((await cache.get(n.asset)).root, n.path);
+      if (!source) throw Error(`No se encuentra el nodo ${n.name}`);
+      const o = source.clone(false);
+      o.name = n.name;
+      o.userData = {
+        atelierId: n.id,
+        surfaceRole: n.surfaceRole,
+        collisionMode: n.collisionMode ?? (n.catalogId ? "solid" : undefined),
+        walkable: n.walkable ?? (n.catalogId ? false : undefined),
+        referenceImage: n.referenceImage,
+        roomConfig: n.roomConfig,
+        stairs: n.stairs,
+        commercial: n.commercial,
+        sourceInfo: n.sourceInfo,
+        atelierBehavior: n.behavior,
+        atelierMirror: n.mirror,
+        atelierBaseMatrix: n.matrix,
+        atelierLight: source.userData.atelierLight,
+      };
+      o.matrix.fromArray(n.matrix);
+      o.matrixAutoUpdate = false;
+      o.visible = n.visible;
+      if (
+        o instanceof PointLight ||
+        o instanceof SpotLight ||
+        o instanceof DirectionalLight
+      ) {
+        o.castShadow = source.userData.atelierShadow === true;
+        o.userData.atelierShadow = o.castShadow;
+        o.shadow.mapSize.set(512, 512);
+        o.shadow.normalBias = 0.015;
+        o.shadow.bias = -0.0001;
+        o.shadow.camera.near = 0.05;
+        if (o instanceof SpotLight || o instanceof DirectionalLight) {
+          o.target.position.set(0, 0, -1);
+          o.add(o.target);
+        }
+      }
+      if (o instanceof Mesh) {
+        if (n.stairs) {
+          o.geometry = stairGeometry(n.stairs);
+          ownedGeometry.push(o.geometry);
+        }
+        const room = doc.nodes.find((r) => r.id === n.parentId)?.roomConfig;
+        if (
+          !n.geometryBaked &&
+          room &&
+          n.surfaceRole &&
+          n.surfaceRole !== "wall" &&
+          n.surfaceRole !== "door" &&
+          n.surfaceRole !== "stairs" &&
+          (room.cells ||
+            room.slabOpenings?.length ||
+            room.openings?.length ||
+            shared.some((w) => w.rooms.includes(n.parentId!)))
+        ) {
+          const prepared = {
+            ...room,
+            openings: room.openings?.map((o) => ({
+              ...o,
+              owner:
+                !o.link ||
+                !doc.nodes.some(
+                  (r) =>
+                    r.id < n.parentId! &&
+                    r.roomConfig?.openings?.some((p) => p.link === o.link),
+                ),
+            })),
+          };
+          const generated = roomGeometry(
+            prepared,
+            n,
+            roomSharedSpans(shared, n.parentId!),
+          );
+          o.geometry = generated.geometry;
+          ownedGeometry.push(o.geometry);
+          for (const decoration of generated.decorations) {
+            o.add(decoration);
+            ownedGeometry.push(decoration.geometry);
+            owned.push(
+              ...(Array.isArray(decoration.material)
+                ? decoration.material
+                : [decoration.material]),
+            );
+          }
+        }
+        const mats = (
+          Array.isArray(o.material) ? o.material : [o.material]
+        ).map((m, i) => editableMaterial(m, n.materials[String(i)]));
+        owned.push(...mats);
+        o.material = Array.isArray(o.material) ? mats : mats[0];
+        o.castShadow = o.receiveShadow = true;
+        Object.entries(n.materials).forEach(([s, e]) =>
+          applyMaterial(o, Number(s), e, ownedTextures),
+        );
+      }
+      map.set(n.id, o);
+    }
+    for (const n of doc.nodes)
+      (n.parentId ? map.get(n.parentId)! : group).add(map.get(n.id)!);
+    group.updateMatrixWorld(true);
+    // Architectural UV coordinates are in metres, so a 60 cm tile stays 60 cm
+    // after resizing the room. Imported furniture retains its authored UVs.
+    for (const n of doc.nodes.filter(
+      (n) => n.surfaceRole && !n.geometryBaked,
+    )) {
+      const o = map.get(n.id);
+      if (!(o instanceof Mesh)) continue;
+      if (!ownedGeometry.includes(o.geometry)) {
+        o.geometry = o.geometry.clone();
+        ownedGeometry.push(o.geometry);
+      }
+      const p = o.geometry.getAttribute("position"),
+        normal = o.geometry.getAttribute("normal"),
+        uv = o.geometry.getAttribute("uv");
+      if (!uv || !normal) continue;
+      const scale = new Vector3().setFromMatrixScale(o.matrixWorld);
+      for (let i = 0; i < p.count; i++) {
+        const ax = Math.abs(normal.getX(i)),
+          ay = Math.abs(normal.getY(i));
+        const u = ax > 0.5 ? p.getZ(i) * scale.z : p.getX(i) * scale.x;
+        const v = ay > 0.5 ? p.getZ(i) * scale.z : p.getY(i) * scale.y;
+        uv.setXY(i, u, v);
+      }
+      uv.needsUpdate = true;
+    }
+    const usedAssets = new Set(doc.nodes.map((n) => n.asset));
+    group.userData.credits = [...usedAssets].flatMap(
+      (h) => doc.resources[h]?.credits ?? [],
+    );
+    if (applyOptions)
+      for (const op of doc.options) {
+        const val = op.values.find(
+          (v) => v.id === (doc.selections[op.id] ?? op.initial),
+        );
+        const node = map.get(op.nodeId);
+        if (!val || !node) continue;
+        if (op.kind === "visibility") node.visible = val.visible ?? true;
+        else if (op.kind === "model") {
+          for (const id of val.hideNodes ?? []) {
+            const target = map.get(id);
+            if (target) target.visible = false;
+          }
+          for (const id of val.showNodes ?? []) {
+            const target = map.get(id);
+            if (target) target.visible = true;
+          }
+        } else if (node instanceof Mesh) applyMaterial(node, op.slot, val);
+      }
+    disposeLights = sceneLights(doc, group, map);
+    const lightmapsApplied =
+      applyOptions && (await attachLightmaps(doc, cache, map, ownedGeometry));
+    group.userData.lightmapsApplied = lightmapsApplied;
+    group.traverse((o) => {
+      o.userData.atelierPhysicalVisible = o.visible;
+    });
+    accelerateScene(group);
+    group.updateMatrixWorld(true);
+    return {
+      group,
+      map,
+      dispose,
+    };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
 }
 /** GPU resources only change for geometry, materials, variants or hierarchy. */
 export function sceneBuildKey(doc: Project) {
   return JSON.stringify({
+    hdrAsset: doc.lighting?.environment?.hdrAsset,
+    bake: doc.bake,
+    bakeInput: doc.bake ? bakeInput(doc) : undefined,
     nodes: doc.nodes.map((n) => ({
       id: n.id,
       parentId: n.parentId,
@@ -384,7 +461,7 @@ export function sceneBuildKey(doc: Project) {
       materials: n.materials,
       surfaceRole: n.surfaceRole,
       roomConfig: n.roomConfig,
-      matrix: n.surfaceRole ? n.matrix : undefined,
+      matrix: n.surfaceRole || n.roomConfig ? n.matrix : undefined,
     })),
     lights: doc.lights,
     options: doc.options,
@@ -406,6 +483,10 @@ export function syncSceneState(
     o.visible = n.visible;
     o.userData.roomConfig = n.roomConfig;
     o.userData.surfaceRole = n.surfaceRole;
+    o.userData.collisionMode =
+      n.collisionMode ?? (n.catalogId ? "solid" : undefined);
+    o.userData.walkable = n.walkable ?? (n.catalogId ? false : undefined);
+    o.userData.referenceImage = n.referenceImage;
     o.userData.commercial = n.commercial;
     o.userData.sourceInfo = n.sourceInfo;
     o.userData.atelierBehavior = n.behavior;
@@ -430,6 +511,10 @@ export function syncSceneState(
       }
     }
   }
+  built.group.traverse((o) => {
+    if (built.map.get(o.userData.atelierId) === o)
+      o.userData.atelierPhysicalVisible = o.visible;
+  });
   built.group.updateMatrixWorld(true);
 }
 /** Isolation is temporary view state. Restore the exact resolved visibility,
@@ -459,7 +544,7 @@ export function isolateScene(root: Object3D, selected: Object3D | Object3D[]) {
 export function extractWorld(root: Group, ids: Set<string>) {
   root.updateMatrixWorld(true);
   const result = new Group();
-  result.userData.credits = structuredClone(root.userData.credits ?? []);
+  result.userData.credits = cloneData(root.userData.credits ?? []);
   root.traverse((o) => {
     if (!ids.has(o.userData.atelierId)) return;
     let p = o.parent;

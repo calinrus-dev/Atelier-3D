@@ -1,0 +1,87 @@
+name: Windows distribution
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: distribution-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    needs: checks
+    runs-on: windows-2022
+    timeout-minutes: 60
+    environment: release
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87
+        with:
+          toolchain: "1.96.0"
+      - run: npm ci
+      - name: Compile and optionally sign
+        env:
+          ATELIER_SIGNING_ENABLED: ${{ vars.ATELIER_SIGNING_ENABLED }}
+          ATELIER_CERTIFICATE_BASE64: ${{ secrets.ATELIER_CERTIFICATE_BASE64 }}
+          ATELIER_CERTIFICATE_PASSWORD: ${{ secrets.ATELIER_CERTIFICATE_PASSWORD }}
+        run: ./scripts/ci-build-windows.ps1
+      - run: node scripts/check-production.mjs
+      - run: node scripts/check-native-video.mjs
+      - run: node scripts/package-distribution.mjs
+      - name: Install in a clean runner and check activation
+        run: node scripts/check-installer.mjs
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: windows-distribution-${{ github.sha }}
+          path: |
+            release/Atelier-3D-v*.zip
+            release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        if: always()
+        with:
+          name: distribution-evidence-${{ github.sha }}
+          path: |
+            test-results/distribution.json
+            test-results/native-video.json
+            test-results/installer.json
+            test-results/activation.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  draft-release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: windows-distribution-${{ github.sha }}
+          path: release
+      - name: Attach the verified package to a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$RELEASE_TAG" --verify-tag --draft --title "Atelier 3D $RELEASE_TAG" --notes "Instalador para Windows x64. El ZIP contiene únicamente el instalador." release/Atelier-3D-v*.zip release/SHA256SUMS.txt

@@ -1,3 +1,4 @@
+import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -26,6 +27,7 @@ import { isolateScene } from "../scene-core";
 import { measurementGraphics, sectionPlanes } from "./precision";
 import { applyBehaviors } from "../scene-core/behaviors";
 import { mirrorRig } from "./mirrors";
+import { sectionCaps } from "../scene-core/section";
 export function fitCamera(root: Object3D, aspect = 1.4): CameraState {
   root.updateMatrixWorld(true);
   const bounds = new Box3().setFromObject(root);
@@ -71,9 +73,14 @@ export class ImageRenderer {
   private disposeLighting: () => void;
   private backdrop: Texture | null;
   private cutaway: boolean;
+  cutawayMask?: Set<Object3D>;
+  private bounds = new Box3();
   time = 0;
+  behaviorOverrides?: Map<string, boolean>;
+  behaviorProgress?: Map<string, number>;
   private annotations: ReturnType<typeof measurementGraphics>;
   private mirrors: ReturnType<typeof mirrorRig>;
+  private caps: ReturnType<typeof sectionCaps>;
   constructor(
     public root: Object3D,
     width: number,
@@ -106,11 +113,31 @@ export class ImageRenderer {
     this.backdrop = transparent
       ? null
       : backdropTexture(contrastBackdrop(root, lighting.background), lighting);
-    this.scene.background = this.backdrop;
-    this.disposeLighting = studioLighting(this.scene, this.renderer, lighting);
+    const custom =
+      !transparent && lighting.environment?.sky
+        ? getEnvironmentTexture(root)
+        : undefined;
+    this.scene.background = custom ?? this.backdrop;
+    this.scene.backgroundRotation.set(
+      0,
+      ((lighting.environment?.hdrRotation ?? 0) * Math.PI) / 180,
+      0,
+    );
+    this.scene.backgroundIntensity = custom
+      ? (lighting.environment?.hdrIntensity ?? 1) * 20
+      : 1;
+    this.disposeLighting = studioLighting(
+      this.scene,
+      this.renderer,
+      lighting,
+      root,
+    );
     this.scene.add(root);
+    this.bounds.setFromObject(root);
     this.mirrors = mirrorRig(root);
     this.renderer.clippingPlanes = sectionPlanes(lighting.section);
+    this.caps = sectionCaps(root, lighting.section);
+    this.scene.add(this.caps.group);
     this.annotations = measurementGraphics(root.userData.measurements ?? []);
     this.scene.add(this.annotations.group);
     this.camera = new PerspectiveCamera(38, width / height, 0.02, 1000);
@@ -179,20 +206,44 @@ export class ImageRenderer {
     }
     this.camera.position.set(...c.position);
     this.camera.lookAt(...c.target);
+    const extent = this.bounds.getSize(new Vector3()).length(),
+      distance = this.camera.position.distanceTo(
+        this.bounds.getCenter(new Vector3()),
+      );
+    this.camera.far = Math.max(20, distance + extent * 1.5);
+    this.camera.near =
+      this.camera instanceof OrthographicCamera
+        ? 0.01
+        : Math.max(0.025, Math.min(2, (distance - extent) * 0.05));
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld(true);
-    architectureCutaway(this.root, this.camera.position, cutaway);
+    architectureCutaway(
+      this.root,
+      this.camera.position,
+      this.cutawayMask ? false : cutaway,
+    );
+    this.cutawayMask?.forEach((o) => {
+      o.visible = false;
+    });
+    this.caps.update();
   }
   draw(c: CameraState, only?: Object3D | Object3D[], cutaway = this.cutaway) {
-    applyBehaviors(this.root, this.time);
+    applyBehaviors(
+      this.root,
+      this.time,
+      this.behaviorOverrides,
+      this.behaviorProgress,
+    );
     if (this.renderer.getContext().isContextLost())
       throw Error("El contexto gráfico del render no está disponible.");
     this.setCamera(c, cutaway);
     const restore = only ? isolateScene(this.root, only) : () => {};
     try {
+      this.caps.update();
       this.renderer.render(this.scene, this.camera);
     } finally {
       restore();
+      this.caps.update();
     }
     return this.renderer.domElement;
   }
@@ -213,6 +264,7 @@ export class ImageRenderer {
     return new Uint8Array(await blob.arrayBuffer());
   }
   dispose() {
+    this.caps.dispose();
     this.mirrors.dispose();
     this.scene.remove(this.annotations.group);
     this.annotations.dispose();

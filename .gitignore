@@ -19,3 +19,8 @@ examples/
 *.atelier-license
 issuer-key.dpapi
 manager-url.txt
+apps/desktop/src-tauri/resources/video/*.exe
+/err.txt
+/out.txt
+*.atelier-issuer-backup
+*.atelier-authority

@@ -1,5 +1,6 @@
-import { Matrix3, Object3D, Raycaster, Vector3 } from "three";
-import { capsuleClear } from "../scene-core/spatial-index";
+import { Matrix3, type Object3D, Raycaster, Vector3 } from "three";
+import { floorMeshes } from "./walking";
+import { capsuleClear, physicalVisible } from "../scene-core/spatial-index";
 /** Ballistic pointer stops at the first visible surface, never through a wall. */
 export function teleportArc(
   root: Object3D,
@@ -10,6 +11,7 @@ export function teleportArc(
 ) {
   root.updateMatrixWorld(true);
   const points = [origin.clone()];
+  const floors = new Set<import("three").Object3D>(floorMeshes(root));
   let target: Vector3 | null = null;
   for (let i = 1; i <= 32; i++) {
     const t = i * 0.05;
@@ -23,14 +25,9 @@ export function teleportArc(
       0,
       delta.length(),
     );
-    const hit = ray.intersectObject(root, true).find((h) => {
-      let o: Object3D | null = h.object;
-      while (o) {
-        if (!o.visible) return false;
-        o = o.parent;
-      }
-      return true;
-    });
+    const hit = ray
+      .intersectObject(root, true)
+      .find((h) => physicalVisible(h.object));
     if (hit) {
       points.push(hit.point.clone());
       const normal = hit.face?.normal
@@ -40,11 +37,12 @@ export function teleportArc(
       if (
         normal &&
         normal.y > 0.8 &&
-        Math.abs(hit.point.y - floor) < 0.12 &&
+        floors.has(hit.object) &&
+        Math.abs(hit.point.y - floor) <= 4 &&
         capsuleClear(
           root,
           hit.point.clone().add(new Vector3(0, height, 0)),
-          floor,
+          hit.point.y,
           height,
         )
       )
@@ -52,7 +50,7 @@ export function teleportArc(
       break;
     }
     points.push(next);
-    if (next.y < floor - 0.5) break;
+    if (next.y < floor - 4) break;
   }
   return { points, target };
 }

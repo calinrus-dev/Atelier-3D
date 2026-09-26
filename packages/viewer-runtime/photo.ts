@@ -1,0 +1,477 @@
+import { getEnvironmentTexture } from "../scene-core/environment-texture";
+import {
+  ACESFilmicToneMapping,
+  Box3,
+  Color,
+  DirectionalLight,
+  InstancedMesh,
+  InterleavedBufferAttribute,
+  Float32BufferAttribute,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  OrthographicCamera,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Quaternion,
+  Scene,
+  SRGBColorSpace,
+  Vector3,
+  WebGLRenderer,
+  type Object3D,
+  type Material,
+  type Texture,
+} from "three";
+import { WebGLPathTracer, GradientEquirectTexture } from "three-gpu-pathtracer";
+import { GenerateMeshBVHWorker } from "three-mesh-bvh/worker";
+import { type CameraState, type Project, type SceneNode } from "../document";
+import { environments } from "../document/environment";
+import { kelvinColor } from "../scene-core/scene-lights";
+import { applyBehaviors } from "../scene-core/behaviors";
+import { architectureCutaway } from "../scene-core/architecture";
+import { contrastBackdrop, sceneExposure } from "./lighting";
+import { clippedGeometry, cutPlane, sectionCaps } from "../scene-core/section";
+
+export type PhotoProgress = {
+  stage: "prepare" | "render";
+  samples: number;
+  seconds: number;
+  fraction: number;
+};
+export type PhotoOptions = {
+  width: number;
+  height: number;
+  bounces: number;
+  textureSize: number;
+};
+const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Owns only the derived render, never the editor's GPU objects or source assets. */
+export class PhotoRenderer {
+  readonly renderer: WebGLRenderer;
+  readonly scene = new Scene();
+  readonly camera!: PerspectiveCamera | OrthographicCamera;
+  readonly warnings: string[] = [];
+  private tracer!: WebGLPathTracer;
+  private worker!: GenerateMeshBVHWorker;
+  private environment!: Texture;
+  private releases: (() => void)[] = [];
+  private disposed = false;
+  private lost = false;
+  private prepared = false;
+  readonly started = performance.now();
+  constructor(
+    readonly root: Object3D,
+    camera: CameraState,
+    readonly options: PhotoOptions,
+    lighting: Project["lighting"],
+  ) {
+    if (
+      ![options.width, options.height].every(
+        (n) => Number.isInteger(n) && n >= 64 && n <= 4096,
+      ) ||
+      options.width * options.height > 16777216
+    )
+      throw Error("La captura admite dimensiones entre 64 y 4096 píxeles.");
+    this.renderer = new WebGLRenderer({
+      antialias: false,
+      alpha: false,
+      preserveDrawingBuffer: true,
+    });
+    try {
+      if (
+        !this.renderer.extensions.has("EXT_color_buffer_float") ||
+        options.width > this.renderer.capabilities.maxTextureSize ||
+        options.height > this.renderer.capabilities.maxTextureSize
+      ) {
+        this.renderer.dispose();
+        this.renderer.forceContextLoss();
+        throw Error(
+          "La GPU no admite esta captura progresiva. Puedes usar Exportar PNG.",
+        );
+      }
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(options.width, options.height, false);
+      this.renderer.outputColorSpace = SRGBColorSpace;
+      this.renderer.toneMapping = ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = sceneExposure(lighting);
+      this.renderer.domElement.addEventListener(
+        "webglcontextlost",
+        this.onLost,
+      );
+      this.camera =
+        camera.projection === "orthographic"
+          ? new OrthographicCamera(
+              (-(camera.verticalSpan ?? 10) * options.width) /
+                options.height /
+                2,
+              ((camera.verticalSpan ?? 10) * options.width) /
+                options.height /
+                2,
+              (camera.verticalSpan ?? 10) / 2,
+              -(camera.verticalSpan ?? 10) / 2,
+              0.005,
+              10000,
+            )
+          : new PerspectiveCamera(
+              camera.fov,
+              options.width / options.height,
+              0.02,
+              1000,
+            );
+      if (this.camera instanceof OrthographicCamera)
+        this.camera.up.set(0, 0, -1);
+      this.camera.position.fromArray(camera.position);
+      this.camera.lookAt(...camera.target);
+      this.camera.updateMatrixWorld(true);
+      const settings = lighting?.environment ?? environments.studio,
+        gain = lighting?.environment ? 20 : 1;
+      const gradient = new GradientEquirectTexture(256);
+      this.environment = gradient;
+      gradient.topColor.set(
+        settings.preset === "night" ? "#182943" : "#d8e7f3",
+      );
+      gradient.bottomColor.set(
+        settings.preset === "night" ? "#111620" : "#96958a",
+      );
+      gradient.update();
+      const custom = getEnvironmentTexture(root);
+      if (custom) {
+        gradient.dispose();
+        this.environment = custom.clone();
+      }
+      this.scene.environment = this.environment;
+      this.scene.environmentIntensity =
+        (custom ? (settings.hdrIntensity ?? 1) : settings.ambient) * gain;
+      this.scene.environmentRotation.set(
+        0,
+        ((settings.hdrRotation ?? 0) * Math.PI) / 180,
+        0,
+      );
+      this.scene.backgroundRotation.copy(this.scene.environmentRotation);
+      this.scene.backgroundIntensity = custom
+        ? (settings.hdrIntensity ?? 1) * gain
+        : 1;
+      this.scene.background = settings.sky
+        ? this.environment
+        : new Color(contrastBackdrop(root, lighting?.background ?? "auto"));
+      const sun = new DirectionalLight(
+        kelvinColor(settings.sunKelvin),
+        settings.sunIntensity * gain,
+      );
+      const az = (settings.sunAzimuth * Math.PI) / 180,
+        el = (settings.sunElevation * Math.PI) / 180;
+      sun.position.set(
+        Math.sin(az) * Math.cos(el) * 15,
+        Math.sin(el) * 15,
+        Math.cos(az) * Math.cos(el) * 15,
+      );
+      this.scene.add(sun);
+      this.scene.add(root);
+      applyBehaviors(root, 0);
+      architectureCutaway(
+        root,
+        this.camera.position,
+        lighting?.cutaway ?? true,
+      );
+      this.prepareGeometry();
+      this.addMirrors();
+      if (lighting?.section?.enabled) {
+        const caps = sectionCaps(root, lighting.section),
+          plane = cutPlane(lighting.section);
+        caps.update();
+        this.scene.add(caps.group);
+        this.releases.push(caps.dispose);
+        root.updateMatrixWorld(true);
+        root.traverse((o) => {
+          if (!(o instanceof Mesh)) return;
+          const geometry = clippedGeometry(
+            o.geometry,
+            plane.clone().applyMatrix4(o.matrixWorld.clone().invert()),
+          );
+          o.geometry = geometry;
+          this.releases.push(() => geometry.dispose());
+        });
+      }
+      this.tracer = new WebGLPathTracer(this.renderer);
+      this.tracer.bounces = Math.min(16, Math.max(2, options.bounces));
+      this.tracer.transmissiveBounces = 10;
+      this.tracer.tiles.set(3, 3);
+      this.tracer.textureSize.set(options.textureSize, options.textureSize);
+      this.tracer.minSamples = 1;
+      this.tracer.renderDelay = 0;
+      this.tracer.fadeDuration = 0;
+      this.tracer.rasterizeScene = false;
+      this.tracer.filterGlossyFactor = 0.25;
+      this.worker = new GenerateMeshBVHWorker();
+      this.tracer.setBVHWorker(this.worker);
+    } catch (error) {
+      this.dispose();
+      throw error;
+    }
+  }
+  private onLost = (event: Event) => {
+    event.preventDefault();
+    this.lost = true;
+  };
+  private check() {
+    if (this.disposed) throw Error("La captura está cerrada.");
+    if (this.lost || this.renderer.getContext().isContextLost())
+      throw Error(
+        "Se perdió el contexto gráfico. El proyecto se conserva; vuelve a preparar la captura.",
+      );
+  }
+  private prepareGeometry() {
+    const instances: InstancedMesh[] = [],
+      unsupported = new Set<string>();
+    this.root.traverse((o) => {
+      if (o.userData.atelierRuntime) {
+        o.visible = false;
+        return;
+      }
+      if (o instanceof InstancedMesh) instances.push(o);
+      if (!(o instanceof Mesh)) return;
+      if (
+        Object.values(o.geometry.attributes).some(
+          (a) => a instanceof InterleavedBufferAttribute,
+        )
+      ) {
+        const geometry = o.geometry.clone();
+        for (const [name, attribute] of Object.entries(o.geometry.attributes)) {
+          if (!(attribute instanceof InterleavedBufferAttribute)) continue;
+          const values = new Float32Array(attribute.count * attribute.itemSize);
+          for (let i = 0; i < attribute.count; i++)
+            for (let j = 0; j < attribute.itemSize; j++)
+              values[i * attribute.itemSize + j] = attribute.getComponent(i, j);
+          geometry.setAttribute(
+            name,
+            new Float32BufferAttribute(values, attribute.itemSize),
+          );
+        }
+        o.geometry = geometry;
+        this.releases.push(() => geometry.dispose());
+      }
+      const adapt = (m: Material) => {
+        if (m instanceof MeshStandardMaterial) return m;
+        if (m instanceof MeshBasicMaterial) {
+          const physical = new MeshPhysicalMaterial({
+            color: m.color,
+            map: m.map,
+            side: m.side,
+            transparent: m.transparent,
+            opacity: m.opacity,
+            alphaTest: m.alphaTest,
+          });
+          this.releases.push(() => physical.dispose());
+          this.warnings.push(
+            "Un material sin iluminación se ha adaptado a material físico.",
+          );
+          return physical;
+        }
+        unsupported.add(m.type);
+        return m;
+      };
+      o.material = Array.isArray(o.material)
+        ? o.material.map(adapt)
+        : adapt(o.material);
+    });
+    if (unsupported.size)
+      throw Error(
+        `Materiales sin conversión de foto: ${[...unsupported].join(", ")}. Usa PNG o sustituye su acabado.`,
+      );
+    for (const instance of instances) {
+      if (instance.count > 10000)
+        throw Error("Demasiadas instancias para preparar esta captura.");
+      for (let i = 0; i < instance.count; i++) {
+        const mesh = new Mesh(instance.geometry, instance.material),
+          matrix = new Matrix4();
+        if (instance.instanceColor) {
+          const tint = new Color();
+          instance.getColorAt(i, tint);
+          const tinted = (source: Material) => {
+            const material = source.clone() as MeshStandardMaterial;
+            material.color.multiply(tint);
+            this.releases.push(() => material.dispose());
+            return material;
+          };
+          mesh.material = Array.isArray(instance.material)
+            ? instance.material.map(tinted)
+            : tinted(instance.material);
+        }
+        instance.getMatrixAt(i, matrix);
+        mesh.matrix.copy(instance.matrix).multiply(matrix);
+        mesh.matrixAutoUpdate = false;
+        mesh.visible = instance.visible;
+        instance.parent?.add(mesh);
+        this.releases.push(() => mesh.removeFromParent());
+      }
+      instance.visible = false;
+    }
+    this.root.updateMatrixWorld(true);
+  }
+  private addMirrors() {
+    const targets: Object3D[] = [];
+    this.root.traverse((o) => {
+      if (o.userData.atelierMirror?.enabled) targets.push(o);
+    });
+    for (const target of targets) {
+      const setting = target.userData.atelierMirror as NonNullable<
+        SceneNode["mirror"]
+      >;
+      const clone = target.clone(true);
+      clone.matrix.identity();
+      clone.matrixAutoUpdate = false;
+      clone.updateMatrixWorld(true);
+      const bounds = new Box3().setFromObject(clone);
+      if (bounds.isEmpty()) continue;
+      const size = bounds.getSize(new Vector3()),
+        center = bounds.getCenter(new Vector3());
+      const axis =
+        setting.axis === "auto"
+          ? size.x <= size.y && size.x <= size.z
+            ? "x"
+            : size.y <= size.z
+              ? "y"
+              : "z"
+          : setting.axis;
+      const geometry = new PlaneGeometry(
+        axis === "x" ? size.z : size.x,
+        axis === "y" ? size.z : size.y,
+      );
+      const material = new MeshPhysicalMaterial({
+        color: "#ffffff",
+        metalness: 1,
+        roughness: 0.015,
+      });
+      const mirror = new Mesh(geometry, material);
+      const normal = new Vector3(
+        axis === "x" ? 1 : 0,
+        axis === "y" ? 1 : 0,
+        axis === "z" ? 1 : 0,
+      ).multiplyScalar(setting.reverse ? -1 : 1);
+      mirror.position
+        .copy(center)
+        .addScaledVector(normal, size[axis] / 2 + 0.0015);
+      mirror.quaternion.copy(
+        new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), normal),
+      );
+      target.add(mirror);
+      this.releases.push(() => {
+        mirror.removeFromParent();
+        geometry.dispose();
+        material.dispose();
+      });
+    }
+  }
+  async prepare(signal: AbortSignal, progress: (p: PhotoProgress) => void) {
+    this.check();
+    await tick();
+    signal.throwIfAborted();
+    let cancel: () => void = () => {};
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        this.tracer.setSceneAsync(this.scene, this.camera, {
+          onProgress: (fraction) => {
+            if (!signal.aborted)
+              progress({
+                stage: "prepare",
+                samples: 0,
+                seconds: (performance.now() - this.started) / 1000,
+                fraction,
+              });
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          cancel = () => {
+            this.worker.dispose();
+            reject(new DOMException("Preparación cancelada", "AbortError"));
+          };
+          signal.addEventListener("abort", cancel, { once: true });
+          timer = setTimeout(() => {
+            this.worker.dispose();
+            reject(Error("No se pudo preparar la geometría a tiempo."));
+          }, 120000);
+        }),
+      ]);
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      clearTimeout(timer);
+    }
+    this.check();
+    this.prepared = true;
+  }
+  get samples() {
+    return this.tracer.samples;
+  }
+  async refine(
+    seconds: number,
+    signal: AbortSignal,
+    progress: (p: PhotoProgress) => void,
+  ) {
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600)
+      throw Error("Duración de captura inválida.");
+    this.check();
+    if (!this.prepared)
+      throw Error("Prepara la escena antes de acumular muestras.");
+    const start = performance.now(),
+      initial = this.samples;
+    let renderingStarted = 0,
+      notified = 0;
+    do {
+      this.check();
+      if (signal.aborted) return;
+      this.tracer.renderSample();
+      if (!renderingStarted && this.samples > initial)
+        renderingStarted = performance.now();
+      const elapsed = renderingStarted
+        ? (performance.now() - renderingStarted) / 1000
+        : 0;
+      if (performance.now() - notified > 100 || elapsed >= seconds) {
+        notified = performance.now();
+        progress({
+          stage: renderingStarted ? "render" : "prepare",
+          samples: this.samples,
+          seconds: (performance.now() - start) / 1000,
+          fraction: renderingStarted ? Math.min(1, elapsed / seconds) : 0,
+        });
+      }
+      if (this.samples >= Math.max(1, initial + 1) && elapsed >= seconds)
+        return;
+      if (!renderingStarted && performance.now() - start > 90000)
+        throw Error(
+          "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
+        );
+      await tick();
+    } while (true);
+  }
+  async png() {
+    this.check();
+    if (this.samples < 1)
+      throw Error("Espera al menos una muestra completa antes de guardar.");
+    const blob = await new Promise<Blob>((resolve, reject) =>
+      this.renderer.domElement.toBlob(
+        (b) => (b ? resolve(b) : reject(Error("No se pudo guardar la foto"))),
+        "image/png",
+      ),
+    );
+    return new Uint8Array(await blob.arrayBuffer());
+  }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.worker?.dispose();
+    this.tracer?.dispose();
+    this.environment?.dispose();
+    this.releases.forEach((fn) => fn());
+    this.scene.remove(this.root);
+    this.renderer.domElement.removeEventListener(
+      "webglcontextlost",
+      this.onLost,
+    );
+    this.renderer.dispose();
+    this.renderer.forceContextLoss();
+  }
+}

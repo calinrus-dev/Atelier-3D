@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod blender;
 mod importer;
 mod license_platform;
 mod license_protocol;
@@ -90,6 +91,14 @@ fn output_delete(s: State<AppState>, id: String) -> Result<()> {
     outputs::remove(&s.root, &id)
 }
 #[tauri::command]
+fn output_deleted(s: State<AppState>) -> Result<Vec<Value>> {
+    outputs::deleted(&s.root)
+}
+#[tauri::command]
+fn output_restore(s: State<AppState>, archive_id: String) -> Result<Value> {
+    outputs::restore(&s.root, &archive_id)
+}
+#[tauri::command]
 fn output_preview(s: State<AppState>, id: String) -> Result<String> {
     *s.preview_url.lock().unwrap() = None;
     let (url, flag) = outputs::preview(&s.root, &id)?;
@@ -135,8 +144,52 @@ fn catalogs_save(s: State<AppState>, catalogs: Value) -> Result<()> {
     storage::atomic(&s.root.join("catalogs.json"), &bytes)
 }
 #[tauri::command]
+fn blender_start(s: State<AppState>, hash: String) -> Result<Value> {
+    s.require_license()?;
+    blender::start(&s.root, &hash)
+}
+#[tauri::command]
+fn blender_result(s: State<AppState>, id: String) -> Result<tauri::ipc::Response> {
+    s.require_license()?;
+    Ok(tauri::ipc::Response::new(blender::result(&s.root, &id)?))
+}
+#[tauri::command]
+async fn blender_choose(s: State<'_, AppState>) -> Result<bool> {
+    let chosen = tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Seleccionar Blender")
+            .add_filter("Blender", &["exe"])
+            .pick_file()
+    })
+    .await
+    .map_err(err)?;
+    if let Some(path) = chosen {
+        blender::configure(&s.root, &path)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+#[tauri::command]
 fn app_info(s: State<AppState>) -> Value {
     json!({"root":s.root,"version":env!("CARGO_PKG_VERSION")})
+}
+#[tauri::command]
+fn recovery_notices(s: State<AppState>) -> Result<Value> {
+    let path = s.root.join("recovery-notices.json");
+    if !path.exists() {
+        return Ok(json!([]));
+    }
+    serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
+}
+#[tauri::command]
+async fn recovery_reindex(s: State<'_, AppState>) -> Result<Value> {
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        storage::init(&root)?;
+        Ok(json!({"completed":true}))
+    })
+    .await
+    .map_err(err)?
 }
 #[tauri::command]
 fn appearance_read(s: State<AppState>) -> Result<Value> {
@@ -314,6 +367,8 @@ fn library_list(s: State<AppState>) -> Result<Vec<Value>> {
 #[tauri::command]
 fn library_save(s: State<AppState>, asset: Value) -> Result<()> {
     s.require_license()?;
+    let _guard = storage::mutation_lock()?;
+    storage::validate_library(&asset)?;
     let id = asset["id"].as_str().ok_or("ID ausente")?;
     if !storage::valid_id(id) {
         return Err("ID inválido".into());
@@ -454,15 +509,63 @@ fn export_web(
     data: String,
     poster: String,
     wrapper: String,
+    additional_assets: Option<HashMap<String, String>>,
+    ar_files: Option<HashMap<String, String>>,
 ) -> Result<Value> {
     s.require_license()?;
     storage::validate(&manifest["scene"])?;
     let bytes = storage::decode(&data, 200 * 1024 * 1024)?;
     let hash = storage::hash(&bytes);
-    if manifest["scene"]["resources"]
-        .as_object()
-        .is_none_or(|r| r.len() != 1 || !r.contains_key(&hash))
-    {
+    let mut extra = HashMap::new();
+    let mut total = bytes.len();
+    let mut ar = HashMap::new();
+    for (name, encoded) in ar_files.unwrap_or_default() {
+        let stem = name.strip_prefix("ar/").and_then(|v| v.rsplit_once('.'));
+        let Some((h, ext)) = stem else {
+            return Err("Archivo AR inválido".into());
+        };
+        if !storage::valid_hash(h) || !["glb", "usdz"].contains(&ext) || ar.len() >= 40 {
+            return Err("Archivo AR inválido".into());
+        }
+        let buffer = storage::decode(&encoded, 100 * 1024 * 1024)?;
+        total += buffer.len();
+        if total > 400 * 1024 * 1024
+            || buffer.len() < 20
+            || (ext == "glb" && (&buffer[..4] != b"glTF" || storage::hash(&buffer) != h))
+            || (ext == "usdz" && &buffer[..2] != b"PK")
+        {
+            return Err("Archivo AR alterado o demasiado grande".into());
+        }
+        ar.insert(name, buffer);
+    }
+    if let Some(models) = manifest["ar"].as_array() {
+        if models.len() > 20
+            || models.iter().any(|m| {
+                ["glb", "usdz"]
+                    .iter()
+                    .any(|k| !m[k].as_str().is_some_and(|p| ar.contains_key(p)))
+            })
+        {
+            return Err("Faltan archivos AR".into());
+        }
+    }
+    for (key, encoded) in additional_assets.unwrap_or_default() {
+        if !storage::valid_hash(&key) || extra.len() >= 12 {
+            return Err("Recursos de escenario inválidos".into());
+        }
+        let buffer = storage::decode(&encoded, 200 * 1024 * 1024)?;
+        total += buffer.len();
+        if total > 400 * 1024 * 1024 || storage::hash(&buffer) != key {
+            return Err("Recursos de escenario alterados o demasiado grandes".into());
+        }
+        if buffer.len() < 20 || &buffer[0..4] != b"glTF" {
+            return Err("GLB de escenario inválido".into());
+        }
+        extra.insert(key, buffer);
+    }
+    if manifest["scene"]["resources"].as_object().is_none_or(|r| {
+        !r.contains_key(&hash) || r.keys().any(|key| key != &hash && !extra.contains_key(key))
+    }) {
         return Err("Manifiesto y GLB no coinciden".into());
     }
     let id = format!("publicacion-{}", uuid::Uuid::new_v4());
@@ -479,6 +582,15 @@ fn export_web(
         }
         fs::create_dir_all(staging.join("assets")).map_err(err)?;
         fs::write(staging.join("assets").join(format!("{hash}.glb")), &bytes).map_err(err)?;
+        if !ar.is_empty() {
+            fs::create_dir(staging.join("ar")).map_err(err)?;
+            for (name, buffer) in &ar {
+                fs::write(staging.join(name), buffer).map_err(err)?;
+            }
+        }
+        for (key, buffer) in &extra {
+            fs::write(staging.join("assets").join(format!("{key}.glb")), buffer).map_err(err)?;
+        }
         fs::write(
             staging.join("manifest.json"),
             serde_json::to_vec_pretty(&manifest).map_err(err)?,
@@ -567,6 +679,7 @@ fn preview_web(s: State<AppState>, id: String) -> Result<String> {
                         Some("json") => "application/json",
                         Some("png") => "image/png",
                         Some("glb") => "model/gltf-binary",
+                        Some("usdz") => "model/vnd.usdz+zip",
                         _ => "application/octet-stream",
                     };
                     if let Ok(data) = fs::read(path) {
@@ -631,6 +744,15 @@ async fn encoder_probe(s: State<'_, AppState>) -> Result<Value> {
         .map_err(err)?
 }
 #[tauri::command]
+async fn encoder_native(s: State<'_, AppState>) -> Result<Value> {
+    let result = tauri::async_runtime::spawn_blocking(|| video::probe(None))
+        .await
+        .map_err(err)??;
+    storage::atomic(&s.root.join("encoder.json"), b"null")?;
+    *s.ffmpeg.lock().unwrap() = None;
+    Ok(result)
+}
+#[tauri::command]
 async fn encoder_choose(s: State<'_, AppState>) -> Result<Value> {
     let path = tauri::async_runtime::spawn_blocking(|| {
         rfd::FileDialog::new()
@@ -653,17 +775,87 @@ async fn encoder_choose(s: State<'_, AppState>) -> Result<Value> {
     Ok(result)
 }
 #[tauri::command]
-fn video_start(s: State<AppState>, spec: video::VideoSpec) -> Result<String> {
+fn video_start(
+    s: State<AppState>,
+    spec: video::VideoSpec,
+    snapshot: Option<Value>,
+) -> Result<String> {
     s.require_license()?;
-    let job = video::start(&s.root, spec)?;
-    let id = job.id.clone();
     let mut jobs = s.jobs.lock().unwrap();
     if !jobs.is_empty() {
-        let _ = fs::remove_dir_all(&job.dir);
         return Err("Ya hay un trabajo activo".into());
     }
+    if let Some(ref snapshot) = snapshot {
+        storage::validate(&snapshot["document"])?;
+    }
+    let job = video::start(&s.root, spec)?;
+    if let Some(snapshot) = snapshot {
+        if let Err(error) = storage::atomic(
+            &job.dir.join("render.json"),
+            &serde_json::to_vec(&snapshot).map_err(err)?,
+        ) {
+            let _ = video::cancel(&job);
+            return Err(error);
+        }
+    }
+    let id = job.id.clone();
     jobs.insert(id.clone(), job);
     Ok(id)
+}
+#[tauri::command]
+async fn video_pending(s: State<'_, AppState>) -> Result<Vec<Value>> {
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || video::pending(&root))
+        .await
+        .map_err(err)?
+}
+#[tauri::command]
+fn video_suspend(s: State<AppState>, id: String) -> Result<()> {
+    let mut jobs = s.jobs.lock().unwrap();
+    if let Some(job) = jobs.get(&id) {
+        if job.encoding.load(Ordering::SeqCst) {
+            return Err("Espera a que termine la codificación".into());
+        }
+    }
+    jobs.remove(&id);
+    Ok(())
+}
+#[tauri::command]
+fn video_resume(s: State<AppState>, id: String) -> Result<Value> {
+    s.require_license()?;
+    let mut jobs = s.jobs.lock().unwrap();
+    if !jobs.is_empty() {
+        return Err("Ya hay un trabajo activo".into());
+    }
+    let job = video::restore_job(&s.root, &id)?;
+    let snapshot = video::job_snapshot(&job)?;
+    let info =
+        json!({"id":id,"spec":job.spec,"snapshot":snapshot,"next":job.next.load(Ordering::SeqCst)});
+    jobs.insert(id, job);
+    Ok(info)
+}
+#[tauri::command]
+fn video_discard(s: State<AppState>, id: String) -> Result<()> {
+    let jobs = s.jobs.lock().unwrap();
+    if jobs.contains_key(&id) {
+        return Err("El trabajo está activo".into());
+    }
+    let job = video::restore_job(&s.root, &id)?;
+    video::cancel(&job)
+}
+#[tauri::command]
+fn video_audio(s: State<AppState>, request: tauri::ipc::Request<'_>) -> Result<()> {
+    let id = request
+        .headers()
+        .get("x-job-id")
+        .and_then(|v| v.to_str().ok())
+        .ok_or("Falta trabajo")?;
+    let jobs = s.jobs.lock().unwrap();
+    let job = jobs.get(id).ok_or("Trabajo inexistente")?;
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => video::audio(job, bytes),
+        _ => Err("Se requiere audio WAV".into()),
+    }
 }
 #[tauri::command]
 fn video_frame(s: State<AppState>, request: tauri::ipc::Request<'_>) -> Result<u32> {
@@ -713,7 +905,7 @@ async fn video_finish(s: State<'_, AppState>, id: String) -> Result<Value> {
     result
 }
 fn main() {
-    tauri::Builder::default()
+    let result = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -767,9 +959,13 @@ fn main() {
             license_status,
             recovery_list,
             recovery_restore,
+            recovery_notices,
+            recovery_reindex,
             license_activate,
             license_choose,
             output_list,
+            output_deleted,
+            output_restore,
             output_record,
             output_rename,
             output_delete,
@@ -778,6 +974,9 @@ fn main() {
             catalogs_read,
             catalogs_save,
             app_info,
+            blender_start,
+            blender_result,
+            blender_choose,
             appearance_read,
             close_app,
             appearance_save,
@@ -803,12 +1002,24 @@ fn main() {
             preview_stop,
             reveal_exports,
             encoder_probe,
+            encoder_native,
             encoder_choose,
             video_start,
+            video_pending,
+            video_suspend,
+            video_resume,
+            video_discard,
             video_frame,
+            video_audio,
             video_cancel,
             video_finish
         ])
-        .run(tauri::generate_context!())
-        .expect("No se pudo iniciar Atelier 3D");
+        .run(tauri::generate_context!());
+    if let Err(error) = result {
+        rfd::MessageDialog::new()
+            .set_title("No se pudo abrir Atelier 3D")
+            .set_description(format!("No se han eliminado tus proyectos. Comprueba el espacio disponible y los permisos de tu carpeta de usuario.\n\n{error}"))
+            .set_level(rfd::MessageLevel::Error)
+            .show();
+    }
 }

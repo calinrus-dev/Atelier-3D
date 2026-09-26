@@ -1,5 +1,8 @@
+import { bakeInput, bakeRevision } from "../document/bake";
 import type { Project } from "../document";
 import { publishedNodes, validateProject } from "../document";
+import { captureScenario, scenarioDocument } from "../document/scenarios";
+import type { ARModel } from "./ar";
 import {
   AssetCache,
   buildScene,
@@ -15,11 +18,17 @@ export interface Publication {
   runtimeVersion: string;
   title: string;
   scene: Project;
+  ar?: ARModel[];
 }
 export async function publication(
   doc: Project,
   cache: AssetCache,
-): Promise<{ manifest: Publication; bytes: ArrayBuffer }> {
+  settings: { scenarios?: boolean } = {},
+): Promise<{
+  manifest: Publication;
+  bytes: ArrayBuffer;
+  additionalAssets: Record<string, ArrayBuffer>;
+}> {
   const included = publishedNodes(doc);
   const publishedIds = new Set(included.map((n) => n.id));
   for (const option of doc.options.filter(
@@ -29,7 +38,7 @@ export async function publication(
       for (const id of [...(value.showNodes ?? []), ...(value.hideNodes ?? [])])
         if (!publishedIds.has(id))
           throw Error(
-            `La opciÃ³n Â«${option.label}Â» depende de un objeto privado. InclÃºyelo en publicaciÃ³n o retira la opciÃ³n.`,
+            `La opción «${option.label}» depende de un objeto privado. Inclúyelo en publicación o retira la opción.`,
           );
   const filtered = {
     ...doc,
@@ -41,6 +50,12 @@ export async function publication(
   };
   const built = await buildScene(filtered, cache, false);
   try {
+    // Logical light specifications are recreated by the runtime; avoid baking a second copy.
+    const logicalLights: import("three").Object3D[] = [];
+    built.group.traverse((o) => {
+      if (o.userData.atelierLight) logicalLights.push(o);
+    });
+    logicalLights.forEach((o) => o.removeFromParent());
     const bytes = await exportGLB(built.group);
     const hash = await sha256(bytes);
     const loaded = await loadGLB(bytes);
@@ -53,6 +68,11 @@ export async function publication(
         included.find((original) => original.id === n.id)?.visible ?? n.visible,
       materials: {},
       geometryBaked: true,
+      audio: included.find((original) => original.id === n.id)?.audio,
+      collisionMode: included.find((original) => original.id === n.id)
+        ?.collisionMode,
+      walkable: included.find((original) => original.id === n.id)?.walkable,
+      levelId: included.find((original) => original.id === n.id)?.levelId,
       surfaceRole: included.find((original) => original.id === n.id)
         ?.surfaceRole,
       roomConfig: included.find((original) => original.id === n.id)?.roomConfig,
@@ -64,7 +84,19 @@ export async function publication(
     );
     const scene: Project = {
       format: "atelier-project",
-      version: 1,
+      version: 2,
+      levels: doc.levels?.filter((l) =>
+        included.some((n) => n.levelId === l.id),
+      ),
+      zones: doc.zones
+        ?.map((z) => ({
+          ...z,
+          roomIds: z.roomIds.filter((id) => publishedIds.has(id)),
+        }))
+        .filter((z) => z.roomIds.length),
+      views: doc.views?.filter(
+        (v) => v.published && (!v.roomId || publishedIds.has(v.roomId)),
+      ),
       id: doc.id,
       name: doc.name,
       nodes,
@@ -80,11 +112,62 @@ export async function publication(
       snapshots: [],
       camera: doc.camera,
       lighting: doc.lighting,
+      lights: filtered.lights,
       measurements: doc.measurements,
       modified: "",
     };
     for (const o of scene.options)
       scene.selections[o.id] = doc.selections[o.id] ?? o.initial;
+    const additionalAssets: Record<string, ArrayBuffer> = {};
+    for (const asset of new Set(
+      scene.nodes.flatMap((n) => (n.audio ? [n.audio.asset] : [])),
+    )) {
+      const data = await cache.resolve(asset);
+      additionalAssets[asset] = data;
+      scene.resources[asset] = {
+        name: doc.resources[asset]?.name ?? "audio.glb",
+        bytes: data.byteLength,
+      };
+    }
+    const hdrAsset = scene.lighting?.environment?.hdrAsset;
+    if (hdrAsset) {
+      const bytes = await cache.resolve(hdrAsset);
+      additionalAssets[hdrAsset] = bytes;
+      scene.resources[hdrAsset] = {
+        name: "environment.glb",
+        bytes: bytes.byteLength,
+      };
+    }
+    if (
+      doc.bake &&
+      bakeInput(filtered) === bakeInput(doc) &&
+      doc.bake.revision === (await bakeRevision(doc))
+    ) {
+      const lightingBytes = await cache.resolve(doc.bake.asset);
+      additionalAssets[doc.bake.asset] = lightingBytes;
+      scene.resources[doc.bake.asset] = {
+        name: "lighting.glb",
+        bytes: lightingBytes.byteLength,
+      };
+      scene.bake = { ...doc.bake, revision: await bakeRevision(scene) };
+    }
+    if (settings.scenarios)
+      for (const scenario of doc.snapshots) {
+        const exported = await publication(
+          scenarioDocument(doc, scenario),
+          cache,
+        );
+        const snapshot = captureScenario(
+          exported.manifest.scene,
+          scenario.label,
+        );
+        snapshot.id = scenario.id;
+        snapshot.created = scenario.created;
+        scene.snapshots.push(snapshot);
+        Object.assign(scene.resources, exported.manifest.scene.resources);
+        additionalAssets[await sha256(exported.bytes)] = exported.bytes;
+        Object.assign(additionalAssets, exported.additionalAssets);
+      }
     return {
       manifest: {
         format: "atelier-publication",
@@ -94,6 +177,7 @@ export async function publication(
         scene: validateProject(scene),
       },
       bytes,
+      additionalAssets,
     };
   } finally {
     built.dispose();
@@ -102,11 +186,11 @@ export async function publication(
 export const framerWrapper = `import * as React from "react";
 import { addPropertyControls, ControlType } from "framer";
 /** Adaptado del wrapper iframe de Selector Starly. React 18 compatible. */
-export default function AtelierConfigurator({url="",title="Configura tu espacio",height=680,theme="light",style={}}) {
+export default function AtelierConfigurator({url="",title="Atelier",height=680,theme="light",style={}}) {
   let source;
   try { source=new URL(url); if(!["https:","http:"].includes(source.protocol)) throw new Error(); source.searchParams.set("theme",theme); }
-  catch { return <div style={{padding:24,...style}}>Introduce la URL HTTPS de tu publicaciÃ³n Atelier.</div>; }
+  catch { return <div style={{padding:24,...style}}>Introduce la URL HTTPS de tu publicación Atelier.</div>; }
   return <iframe title={title} src={source.href} loading="lazy" allow="fullscreen; xr-spatial-tracking" allowFullScreen style={{border:0,width:"100%",height,minHeight:420,...style}} />;
 }
-addPropertyControls(AtelierConfigurator,{url:{type:ControlType.String,title:"URL publicada"},title:{type:ControlType.String,title:"TÃ­tulo",defaultValue:"Configura tu espacio"},height:{type:ControlType.Number,title:"Altura",defaultValue:680,min:420,max:1200},theme:{type:ControlType.Enum,title:"Tema",options:["light","dark"],defaultValue:"light"}});
+addPropertyControls(AtelierConfigurator,{url:{type:ControlType.String,title:"URL publicada"},title:{type:ControlType.String,title:"Título",defaultValue:"Atelier"},height:{type:ControlType.Number,title:"Altura",defaultValue:680,min:420,max:1200},theme:{type:ControlType.Enum,title:"Tema",options:["light","dark"],defaultValue:"light"}});
 `;

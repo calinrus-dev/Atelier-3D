@@ -24,7 +24,9 @@ fetch(new URL("manifest.json", base))
       new URLSearchParams(location.search).get("theme") === "dark"
         ? "dark"
         : "light";
-    root.render(<Configurator scene={scene} cache={cache} title={m.title} />);
+    root.render(
+      <Configurator scene={scene} cache={cache} title={m.title} ar={m.ar} />,
+    );
     window.addEventListener(
       "pagehide",
       () => {

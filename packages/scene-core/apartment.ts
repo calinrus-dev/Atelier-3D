@@ -1,3 +1,4 @@
+import { cloneData } from "../document/clone";
 import { Matrix4, Vector3 } from "three";
 import {
   identity,
@@ -58,7 +59,16 @@ export function validateRoomPosition(doc: Project, candidate: SceneNode) {
     (n) => n.roomConfig && n.id !== candidate.id,
   )) {
     const q = translation(other);
-    if (Math.abs(p.y - q.y) > 0.001) continue;
+    if (
+      p.y >=
+        q.y + other.roomConfig!.height + other.roomConfig!.thickness - 0.001 ||
+      q.y >=
+        p.y +
+          candidate.roomConfig!.height +
+          candidate.roomConfig!.thickness -
+          0.001
+    )
+      continue;
     for (const a of roomCells(candidate.roomConfig!))
       for (const b of roomCells(other.roomConfig!)) {
         const dx =
@@ -132,12 +142,13 @@ export function connectRooms(
     [a, join.ea, join.pa],
     [b, join.eb, join.pb],
   ] as const) {
-    const c = structuredClone(node.roomConfig!);
+    const c = cloneData(node.roomConfig!);
     c.openings ??= [];
     c.openings.push({
       id: crypto.randomUUID(),
       wall: e.id,
       link,
+      owner: node.id === [a.id, b.id].sort()[0],
       kind: "door",
       offset: center - width / 2 - (join.horizontal ? e.x + p.x : e.z + p.z),
       width,
@@ -158,7 +169,7 @@ export function mergeRooms(doc: Project, ids: string[]) {
     throw Error("Selecciona al menos dos estancias paramétricas");
   const primary = rooms[0]!,
     p = translation(primary),
-    original = structuredClone(primary.roomConfig!);
+    original = cloneData(primary.roomConfig!);
   const valid = rooms as SceneNode[],
     cells: Cell[] = [],
     openings: { o: Opening; x: number; z: number; side: Side }[] = [],
@@ -267,6 +278,13 @@ export function mergeRooms(doc: Project, ids: string[]) {
       width: bounds.maxX - bounds.minX,
       depth: bounds.maxZ - bounds.minZ,
       openings: [] as Opening[],
+      slabOpenings: valid.flatMap((r) =>
+        (r.roomConfig!.slabOpenings ?? []).map((h) => ({
+          ...h,
+          x: h.x + r.matrix[12] - p.x,
+          z: h.z + r.matrix[14] - p.z,
+        })),
+      ),
     };
   const edges = roomTiles(config).edges;
   for (const { o, x, z, side } of openings) {
@@ -293,7 +311,11 @@ export function mergeRooms(doc: Project, ids: string[]) {
         ...doc.nodes
           .filter(
             (n) =>
-              n.parentId === r.id && n.surfaceRole && n.surfaceRole !== "wall",
+              n.parentId === r.id &&
+              n.surfaceRole &&
+              ["floor", "ceiling", "north", "south", "east", "west"].includes(
+                n.surfaceRole,
+              ),
           )
           .map((n) => n.id),
       ]),
@@ -336,6 +358,12 @@ export function mergeRooms(doc: Project, ids: string[]) {
   }
   for (const shot of doc.film?.shots ?? [])
     if (shot.targetId) shot.targetId = remap(shot.targetId);
+  for (const view of doc.views ?? [])
+    if (view.roomId && removed.has(view.roomId)) view.roomId = primary.id;
+  for (const zone of doc.zones ?? [])
+    zone.roomIds = [
+      ...new Set(zone.roomIds.map((id) => (removed.has(id) ? primary.id : id))),
+    ];
   doc.nodes = doc.nodes.filter((n) => !removed.has(n.id));
   configureRoom(doc.nodes, primary.id, config);
   primary.name = valid

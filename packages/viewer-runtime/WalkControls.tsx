@@ -1,3 +1,9 @@
+import {
+  GamepadReader,
+  defaultGamepad,
+  type GamepadSettings,
+  type PadSample,
+} from "./gamepad";
 import { useCallback, useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -8,12 +14,16 @@ import {
   Raycaster,
   Mesh,
 } from "three";
+import { capsuleClear } from "../scene-core/spatial-index";
+import type { CameraJump } from "./PlanNavigator";
 import { walkStep, walkStart } from "./walking";
 import { playSound } from "../ui/sound";
 import type { BuiltScene } from "./Viewport";
 import type { CameraState } from "../document";
 import { inputOwnsKeyboard, type GestureSession } from "./interaction";
 export function WalkControls({
+  gamepad = defaultGamepad,
+  onGamepadAction,
   built,
   height,
   roomId,
@@ -23,7 +33,11 @@ export function WalkControls({
   speed = 1.3,
   disabled,
   organic = false,
+  jump,
+  onError,
 }: {
+  gamepad?: GamepadSettings;
+  onGamepadAction?: (action: string) => void;
   built: BuiltScene | null;
   height: number;
   roomId?: string;
@@ -33,8 +47,57 @@ export function WalkControls({
   speed?: number;
   disabled?: boolean;
   organic?: boolean;
+  jump?: CameraJump;
+  onError?: (message: string) => void;
 }) {
   const { camera, gl, invalidate } = useThree();
+  const pad = useRef<PadSample | null>(null),
+    padAction = useRef(onGamepadAction);
+  padAction.current = onGamepadAction;
+  useEffect(() => {
+    const reader = new GamepadReader();
+    let frame = 0;
+    const poll = () => {
+      let current: Gamepad | null = null;
+      try {
+        current =
+          Array.from(navigator.getGamepads?.() ?? []).find(
+            (p) => p?.connected && p.mapping !== "xr-standard",
+          ) ?? null;
+      } catch {}
+      const focused =
+        document.activeElement === gl.domElement.closest(".scene-viewport") ||
+        document.pointerLockElement === gl.domElement;
+      const sample = reader.read(
+        current,
+        gamepad,
+        !disabled &&
+          !document.hidden &&
+          document.hasFocus() &&
+          focused &&
+          !gl.xr.isPresenting,
+      );
+      const moved =
+        sample.moveX || sample.moveY || sample.lookX || sample.lookY;
+      if (
+        moved ||
+        sample.actions.length ||
+        pad.current?.moveX ||
+        pad.current?.moveY ||
+        pad.current?.lookX ||
+        pad.current?.lookY
+      )
+        invalidate();
+      pad.current = sample;
+      for (const action of sample.actions) padAction.current?.(action);
+      frame = requestAnimationFrame(poll);
+    };
+    frame = requestAnimationFrame(poll);
+    return () => {
+      cancelAnimationFrame(frame);
+      pad.current = null;
+    };
+  }, [gamepad, disabled, gl, invalidate]);
   const keys = useRef(new Set<string>()),
     look = useRef(new Euler(0, 0, 0, "YXZ"));
   const initialized = useRef(false),
@@ -69,6 +132,7 @@ export function WalkControls({
     const floor = [...built.map.values()].find(
       (o) =>
         o.userData.surfaceRole === "floor" &&
+        !o.userData.referenceImage &&
         (!roomId || o.parent?.userData.atelierId === roomId),
     );
     const bounds = new Box3().setFromObject(floor ?? built.group),
@@ -87,15 +151,20 @@ export function WalkControls({
       camera.quaternion.copy(room.getWorldQuaternion(camera.quaternion));
       look.current.setFromQuaternion(camera.quaternion, "YXZ");
     }
-    camera.position.copy(
-      walkStart(
-        built.group,
-        room || built.group,
-        camera.position,
-        baseY.current,
-        height,
-      ),
-    );
+    try {
+      camera.position.copy(
+        walkStart(
+          built.group,
+          room || built.group,
+          camera.position,
+          baseY.current,
+          height,
+        ),
+      );
+    } catch (error) {
+      onError?.(String(error));
+      return;
+    }
     if (camera instanceof PerspectiveCamera) {
       camera.fov = 65;
       camera.updateProjectionMatrix();
@@ -104,7 +173,36 @@ export function WalkControls({
     initializedRoom.current = roomId;
     publish();
     invalidate();
-  }, [built, camera, height, roomId, invalidate, publish]);
+  }, [built, camera, height, roomId, invalidate, publish, onError]);
+  const appliedJump = useRef("");
+  useEffect(() => {
+    if (
+      !jump ||
+      !built ||
+      !(camera instanceof PerspectiveCamera) ||
+      appliedJump.current === jump.id
+    )
+      return;
+    appliedJump.current = jump.id;
+    const eye = new Vector3(...jump.camera.position),
+      floor = jump.floor ?? eye.y - height;
+    if (!capsuleClear(built.group, eye, floor, height)) {
+      onError?.(
+        "La vista guardada está ocupada. Libera el punto de cámara antes de recorrerlo.",
+      );
+      return;
+    }
+    baseY.current = floor;
+    camera.position.copy(eye);
+    camera.lookAt(new Vector3(...jump.camera.target));
+    look.current.setFromQuaternion(camera.quaternion, "YXZ");
+    camera.fov = jump.camera.fov;
+    camera.updateProjectionMatrix();
+    velocity.current.set(0, 0, 0);
+    keys.current.clear();
+    publish();
+    invalidate();
+  }, [jump, built, camera, height, publish, invalidate, onError]);
   useEffect(() => {
     if (initialized.current) {
       camera.position.y = baseY.current + height;
@@ -243,20 +341,35 @@ export function WalkControls({
   useFrame((_, delta) => {
     if (!initialized.current || disabled) return;
     camera.position.y = baseY.current + height;
+    const p = pad.current;
+    if (p?.lookX || p?.lookY) {
+      look.current.y -= (p.lookX ?? 0) * Math.min(delta, 0.05) * 1.65;
+      look.current.x = Math.max(
+        -1.45,
+        Math.min(
+          1.45,
+          look.current.x - (p.lookY ?? 0) * Math.min(delta, 0.05) * 1.35,
+        ),
+      );
+      camera.quaternion.setFromEuler(look.current);
+    }
     const k = keys.current,
       z =
         (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0) -
-        (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0),
+        (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) +
+        (p?.moveY ?? 0),
       x =
         (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) -
-        (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+        (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0) +
+        (p?.moveX ?? 0);
     if (x || z) {
       const direction = new Vector3(x, 0, z)
-          .normalize()
+          .clampLength(0, 1)
           .applyAxisAngle(new Vector3(0, 1, 0), look.current.y),
         distance =
           Math.min(delta, 0.05) *
           speed *
+          (p?.speed ?? 1) *
           (k.has("ShiftLeft") || k.has("ShiftRight") ? 1.7 : 1);
       velocity.current.lerp(
         direction,
@@ -274,6 +387,7 @@ export function WalkControls({
         stride.current += advanced;
         walked.current += advanced;
         camera.position.copy(next);
+        baseY.current = next.y - height;
         if (stride.current > 0.65) {
           stride.current = 0;
           const ray = footRay.current;

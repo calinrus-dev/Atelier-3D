@@ -284,6 +284,13 @@
           >Archivar organiza tus archivos; no revoca una licencia ya entregada.
           La clave privada permanece protegida en tu cuenta de Windows.</small
         >
+        <details class="authority-backup"><summary>Copia y recuperación de autoridad</summary>
+          <p>La copia cifrada permite recuperar el generador en otra cuenta de Windows. Guarda su contraseña por separado.</p>
+          <form id="backupForm"><label>Contraseña de la copia<input id="backupPassword" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
+          <label>Repetir contraseña<input id="backupConfirm" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label><button type="submit" id="backupButton">Guardar copia cifrada…</button></form>
+          <form id="restoreForm"><label>Contraseña de la copia existente<input id="restorePassword" type="password" minlength="12" maxlength="1024" autocomplete="current-password" required /></label><button type="submit" id="restoreButton">Restaurar desde copia…</button></form>
+          <p id="backupStatus" role="status"></p>
+        </details>
       </div>
       <section>
         <h2>Licencias emitidas</h2>
@@ -410,6 +417,18 @@
             " archivos no se han podido validar. Se conservan en la carpeta.";
         render();
       }
+      $("backupForm").onsubmit=async e=>{e.preventDefault();
+        if($("backupPassword").value!==$("backupConfirm").value){$("backupStatus").textContent="Las contraseñas no coinciden.";return;}
+        $("backupButton").disabled=true;$("backupStatus").textContent="Cifrando y verificando copia…";
+        try{const data=await request("backup",{password:$("backupPassword").value});$("backupStatus").textContent="Copia verificada y guardada: "+data.path+" · "+data.licenses+" licencias.";}
+        catch(e){$("backupStatus").textContent=e.message;}
+        finally{$("backupButton").disabled=false;$("backupPassword").value="";$("backupConfirm").value="";}
+      };
+      $("restoreForm").onsubmit=async e=>{e.preventDefault();$("restoreButton").disabled=true;$("backupStatus").textContent="Abriendo copia…";
+        try{const data=await request("restore",{password:$("restorePassword").value});$("backupStatus").textContent="Autoridad restaurada y verificada · "+data.licenses+" licencias recuperadas.";await load();}
+        catch(e){$("backupStatus").textContent=e.message;}
+        finally{$("restoreButton").disabled=false;$("restorePassword").value="";}
+      };
       $("mine").onclick = () => {
         $("device").value = "__DEVICE__";
         if (!$("subject").value) $("subject").value = "Equipo principal";

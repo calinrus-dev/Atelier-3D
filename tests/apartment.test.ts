@@ -44,7 +44,10 @@ import {
 } from "../packages/scene-core/spatial-index";
 import { walkStep, walkStart } from "../packages/viewer-runtime/walking";
 import { tourCamera, validateTour } from "../packages/viewer-runtime/tour";
-import { sceneLights } from "../packages/scene-core/scene-lights";
+import {
+  sceneLights,
+  MAX_LIGHT_SHADOWS,
+} from "../packages/scene-core/scene-lights";
 const hash = "a".repeat(64);
 function room(doc: Project, name: string, width = 4, depth = 4) {
   const source = architecturalSource(),
@@ -352,7 +355,7 @@ describe("piso, huecos y navegación", () => {
       space = new Group();
     space.position.x = 4;
     root.add(space);
-    d.lights = Array.from({ length: 3 }, (_, i) => ({
+    d.lights = Array.from({ length: MAX_LIGHT_SHADOWS + 2 }, (_, i) => ({
       id: `light${i}`,
       name: "Techo",
       roomId: r.id,
@@ -368,7 +371,9 @@ describe("piso, huecos y navegación", () => {
     }));
     const dispose = sceneLights(d, root, new Map([[r.id, space]]));
     root.updateMatrixWorld(true);
-    expect(space.children.filter((o) => o.castShadow)).toHaveLength(2);
+    expect(space.children.filter((o) => o.castShadow)).toHaveLength(
+      MAX_LIGHT_SHADOWS,
+    );
     expect(space.children[0].getWorldPosition(new Vector3()).x).toBe(4);
     validateProject(d);
     dispose();

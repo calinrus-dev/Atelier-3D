@@ -1,3 +1,11 @@
+import { physicalVisible } from "../scene-core/spatial-index";
+import { SpatialAudio } from "./SpatialAudio";
+import { getEnvironmentTexture } from "../scene-core/environment-texture";
+import {
+  PlanNavigator,
+  type CameraJump,
+  type SavedView,
+} from "./PlanNavigator";
 import { WalkPreferences } from "./WalkPreferences";
 import {
   measurementGraphics,
@@ -14,6 +22,8 @@ import {
 import { Grid } from "@react-three/drei";
 import {
   ACESFilmicToneMapping,
+  Raycaster,
+  Vector2,
   BoxHelper,
   Vector3,
   type Object3D,
@@ -41,9 +51,11 @@ import { WalkControls } from "./WalkControls";
 import { Immersive, type XRAction } from "./Immersive";
 import { Placement, WallDrawing, type PlacementRequest } from "./Placement";
 import { SelectionControls } from "./SelectionControls";
+import { AnchorControls } from "./AnchorControls";
 import { surfaceSnap } from "../scene-core/snapping";
-import { applyBehaviors } from "../scene-core/behaviors";
+import { BehaviorPlayback } from "../scene-core/behavior-playback";
 import { mirrorRig } from "./mirrors";
+import { sectionCaps } from "../scene-core/section";
 import { GraphicsBoundary } from "./GraphicsBoundary";
 import { CameraControls } from "./CameraControls";
 import {
@@ -61,6 +73,18 @@ import { matches, useShortcuts, shortcutLabel } from "./shortcuts";
 export type BuiltScene = Awaited<ReturnType<typeof buildScene>>;
 export type ViewMode = "scene" | "product" | "plan" | "walk";
 export interface ViewportProps {
+  onGamepadView?: (direction: number) => void;
+  onVariant?: (optionId: string, valueId: string) => void;
+  anchor?: { align: boolean; onDone: () => void };
+  cameraJump?: CameraJump;
+  onSaveView?: (
+    name: string,
+    camera: CameraState,
+    mode: SavedView["mode"],
+  ) => void;
+  onRemoveView?: (id: string) => void;
+  onRenameView?: (id: string, name: string) => void;
+  onPublishView?: (id: string, value: boolean) => void;
   measureMode?: boolean;
   onMeasure?: (
     a: [number, number, number],
@@ -113,6 +137,9 @@ export interface ViewportProps {
 }
 function Contents(props: ViewportProps) {
   const [measureStart, setMeasureStart] = useState<Vector3 | null>(null);
+  const behaviorPlayback = useRef(new BehaviorPlayback());
+  const padSelected = useRef<string | null>(null),
+    padOption = useRef(0);
   const behaviorTime = useRef(0),
     behaviorOverrides = useRef(new Map<string, boolean>());
   const { document: doc, cache, onSelect, onReady } = props;
@@ -120,11 +147,17 @@ function Contents(props: ViewportProps) {
   const [error, setError] = useState("");
   const [hoverId, setHoverId] = useState<string | null>(null);
   const { invalidate, camera, gl, scene } = useThree();
+  useEffect(() => {
+    padSelected.current = props.selected ?? null;
+    padOption.current = 0;
+  }, [props.selected]);
   const desiredCamera = props.camera ?? doc.camera;
   const buildKey = sceneBuildKey(doc);
   const current = useRef({ doc, onReady });
   current.current = { doc, onReady };
   const ownedScene = useRef<BuiltScene | null>(null);
+  const caps = useRef<ReturnType<typeof sectionCaps> | null>(null);
+  useFrame(() => caps.current?.update());
   const sceneBuilds = useRef(0);
   useEffect(() => {
     if (!built || !hoverId || props.selection?.includes(hoverId)) return;
@@ -164,12 +197,14 @@ function Contents(props: ViewportProps) {
       doc.nodes.some((n) => n.behavior) &&
       props.gesture?.owner !== "transform"
     ) {
-      applyBehaviors(
+      const animating = behaviorPlayback.current.update(
         built.group,
         behaviorTime.current,
         behaviorOverrides.current,
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches,
       );
       if (
+        animating ||
         doc.nodes.some(
           (n) =>
             n.behavior?.enabled &&
@@ -221,10 +256,10 @@ function Contents(props: ViewportProps) {
     }
   });
   useEffect(() => {
-    const dispose = studioLighting(scene, gl, doc.lighting);
+    const dispose = studioLighting(scene, gl, doc.lighting, built?.group);
     invalidate();
     return dispose;
-  }, [scene, gl, invalidate, doc.lighting?.environment]);
+  }, [scene, gl, invalidate, doc.lighting?.environment, built]);
   useEffect(() => {
     gl.toneMappingExposure = sceneExposure(doc.lighting);
     gl.clippingPlanes = sectionPlanes(doc.lighting?.section);
@@ -248,23 +283,37 @@ function Contents(props: ViewportProps) {
   );
   useEffect(() => {
     behaviorOverrides.current.clear();
+    behaviorPlayback.current.clear();
     behaviorTime.current = 0;
     invalidate();
   }, [doc.id, behaviorKey, invalidate]);
   useEffect(() => {
     if (!built) return;
-    const texture = backdropTexture(
-      contrastBackdrop(
-        built.group,
-        (doc.lighting ?? defaultLighting).background,
-      ),
-      doc.lighting,
-    );
+    const custom = doc.lighting?.environment?.sky
+      ? getEnvironmentTexture(built.group)
+      : undefined;
+    const texture =
+      custom ??
+      backdropTexture(
+        contrastBackdrop(
+          built.group,
+          (doc.lighting ?? defaultLighting).background,
+        ),
+        doc.lighting,
+      );
     scene.background = texture;
+    scene.backgroundRotation.set(
+      0,
+      ((doc.lighting?.environment?.hdrRotation ?? 0) * Math.PI) / 180,
+      0,
+    );
+    scene.backgroundIntensity = custom
+      ? (doc.lighting?.environment?.hdrIntensity ?? 1) * 20
+      : 1;
     invalidate();
     return () => {
       scene.background = null;
-      texture.dispose();
+      if (!custom) texture.dispose();
     };
   }, [built, doc.lighting, scene, invalidate]);
   useEffect(() => {
@@ -302,6 +351,19 @@ function Contents(props: ViewportProps) {
       invalidate();
     }
   }, [built, doc, invalidate]);
+  useEffect(() => {
+    if (!built) return;
+    const result = sectionCaps(built.group, doc.lighting?.section);
+    caps.current = result;
+    scene.add(result.group);
+    result.update();
+    invalidate();
+    return () => {
+      result.dispose();
+      if (caps.current === result) caps.current = null;
+    };
+  }, [built, doc.nodes, doc.lighting?.section, scene, invalidate]);
+
   useEffect(() => {
     if (!built) return;
     const rig = mirrorRig(built.group);
@@ -385,13 +447,99 @@ function Contents(props: ViewportProps) {
       doc,
     ],
   );
+  const gamepadAction = (action: string) => {
+    if (action === "pause" || action === "resume") {
+      props.onHint?.(
+        action === "pause"
+          ? "Mando en pausa · Menú para continuar"
+          : "Mando activo",
+      );
+      return;
+    }
+    if (action === "previous-view" || action === "next-view") {
+      props.onGamepadView?.(action === "next-view" ? 1 : -1);
+      return;
+    }
+    if (action === "cancel") {
+      padSelected.current = null;
+      onSelect?.(null);
+      return;
+    }
+    if (!built) return;
+    if (action === "interact") {
+      const ray = new Raycaster();
+      ray.setFromCamera(new Vector2(0, 0), camera);
+      ray.far = 4;
+      const hit = ray
+        .intersectObject(built.group, true)
+        .find((h) => physicalVisible(h.object));
+      let object = hit?.object;
+      while (object && !object.userData.atelierId)
+        object = object.parent ?? undefined;
+      const id = object?.userData.atelierId as string | undefined;
+      if (!id) return;
+      let node = doc.nodes.find((n) => n.id === id);
+      while (node && !node.behavior?.enabled)
+        node = doc.nodes.find((n) => n.id === node!.parentId);
+      if (node?.behavior) {
+        behaviorOverrides.current.set(
+          node.id,
+          !(behaviorOverrides.current.get(node.id) ?? node.behavior.active),
+        );
+        invalidate();
+        return;
+      }
+      padSelected.current = furnitureSelection(doc.nodes, id) ?? id;
+      padOption.current = 0;
+      onSelect?.(padSelected.current);
+      props.onHint?.("X cambia variante · Cruceta cambia opción · B cierra");
+      return;
+    }
+    const selected = padSelected.current ?? props.selected;
+    if (!selected) return;
+    const ids = descendants(doc.nodes, selected),
+      options = doc.options.filter((o) => o.published && ids.has(o.nodeId));
+    if (!options.length) return;
+    if (action.includes("option")) {
+      padOption.current =
+        (padOption.current +
+          (action === "next-option" ? 1 : -1) +
+          options.length) %
+        options.length;
+      props.onHint?.(options[padOption.current].label);
+      return;
+    }
+    const option = options[padOption.current % options.length],
+      index = option.values.findIndex(
+        (v) => v.id === (doc.selections[option.id] ?? option.initial),
+      ),
+      value =
+        option.values[
+          (index +
+            (action === "previous-variant" ? -1 : 1) +
+            option.values.length) %
+            option.values.length
+        ];
+    props.onVariant?.(option.id, value.id);
+    props.onHint?.(option.label + " · " + value.label);
+  };
   if (error) throw Error(error);
   return (
     <>
       {built && (
+        <SpatialAudio
+          doc={doc}
+          cache={cache}
+          built={built}
+          volume={props.navigationSettings?.spatialVolume ?? 1}
+          active={props.viewMode === "walk" || !!props.xrActive}
+        />
+      )}
+      {built && (
         <primitive
           object={built.group}
           onClick={(e: ThreeEvent<MouseEvent>) => {
+            if (props.anchor) return;
             if (!props.measureMode) {
               select(e);
               return;
@@ -491,7 +639,9 @@ function Contents(props: ViewportProps) {
             navigationMode={props.navigationMode ?? "select"}
             settings={props.navigationSettings ?? defaultNavigation}
             onHint={props.onHint}
-            disabled={props.inputDisabled || props.measureMode}
+            disabled={
+              props.inputDisabled || props.measureMode || !!props.anchor
+            }
             snap={props.snap}
             proportions={props.proportions}
             onCommit={props.onTransforms}
@@ -500,8 +650,25 @@ function Contents(props: ViewportProps) {
             onError={props.onTransformError}
           />
         )}
+      {built && props.anchor && props.onTransforms && !props.inputDisabled && (
+        <AnchorControls
+          built={built}
+          doc={doc}
+          ids={props.selection ?? []}
+          align={props.anchor.align}
+          gesture={props.gesture!}
+          onCommit={props.onTransforms}
+          onValidate={props.onValidateTransforms}
+          onHint={props.onHint}
+          onDone={props.anchor.onDone}
+        />
+      )}
       {props.viewMode === "walk" && !props.xrActive && (
         <WalkControls
+          gamepad={props.navigationSettings?.gamepad}
+          onGamepadAction={gamepadAction}
+          jump={props.cameraJump}
+          onError={props.onHint}
           built={built}
           height={props.eyeHeight ?? 1.65}
           organic={props.navigationSettings?.organicWalk ?? false}
@@ -528,17 +695,23 @@ function Contents(props: ViewportProps) {
       )}
       {props.onXRReady && props.onXRActive && (
         <Immersive
+          document={doc}
+          onVariant={props.onVariant}
           built={built}
           roomId={props.roomId}
           settings={props.navigationSettings ?? defaultNavigation}
           onReady={props.onXRReady}
           onActive={props.onXRActive}
           onInteract={(id) => {
-            const node = doc.nodes.find((n) => n.id === id);
+            let node = doc.nodes.find((n) => n.id === id);
+            while (node && !node.behavior?.enabled)
+              node = doc.nodes.find((n) => n.id === node!.parentId);
             if (node?.behavior) {
               behaviorOverrides.current.set(
-                id,
-                !(behaviorOverrides.current.get(id) ?? node.behavior.active),
+                node.id,
+                !(
+                  behaviorOverrides.current.get(node.id) ?? node.behavior.active
+                ),
               );
               invalidate();
             } else onSelect?.(id);
@@ -549,6 +722,25 @@ function Contents(props: ViewportProps) {
   );
 }
 export function Viewport(props: ViewportProps) {
+  const [mapScene, setMapScene] = useState<BuiltScene | null>(null);
+  const [liveCamera, setLiveCamera] = useState(
+    props.camera ?? props.document.camera,
+  );
+  const padView = useRef(-1);
+  const [jump, setJump] = useState<CameraJump | undefined>();
+  const callbacks = useRef(props);
+  callbacks.current = props;
+  const publishCamera = useCallback((c: CameraState) => {
+    setLiveCamera(c);
+    callbacks.current.onCamera?.(c);
+  }, []);
+  const publishScene = useCallback((b: BuiltScene) => {
+    setMapScene(b);
+    callbacks.current.onReady?.(b);
+  }, []);
+  useEffect(() => {
+    setJump(undefined);
+  }, [props.camera, props.document.id]);
   const shortcuts = useShortcuts();
   const [localNavigation, setLocalNavigation] = useState(readNavigation);
   const settings = props.navigationSettings ?? localNavigation;
@@ -727,7 +919,31 @@ export function Viewport(props: ViewportProps) {
           }
         >
           <Contents
+            onGamepadView={(direction) => {
+              const views =
+                props.document.views?.filter(
+                  (v) =>
+                    v.mode === "walk" && (props.onTransforms || v.published),
+                ) ?? [];
+              if (!views.length) {
+                setHint("Guarda vistas de recorrido para usar LB/RB.");
+                return;
+              }
+              padView.current =
+                (padView.current + direction + views.length) % views.length;
+              const v = views[padView.current];
+              setJump({
+                id: crypto.randomUUID(),
+                camera: v.camera,
+                floor: v.camera.position[1] - (props.eyeHeight ?? eyeHeight),
+              });
+              setHint(v.name);
+            }}
             {...props}
+            onReady={publishScene}
+            onCamera={publishCamera}
+            camera={jump?.camera ?? props.camera}
+            cameraJump={jump}
             navigationSettings={settings}
             viewMode={viewMode}
             onViewMode={setView}
@@ -894,25 +1110,56 @@ export function Viewport(props: ViewportProps) {
             {xrActive ? "Salir de VR" : "VR"}
           </button>
         )}
+        {!xrActive && (
+          <PlanNavigator
+            doc={props.document}
+            built={mapScene}
+            camera={liveCamera}
+            view={viewMode}
+            height={props.eyeHeight ?? eyeHeight}
+            disabled={props.inputDisabled}
+            onJump={(j, v) => {
+              setJump(j);
+              setView(v);
+            }}
+            onView={(v) => {
+              setJump({
+                id: crypto.randomUUID(),
+                camera: v.camera,
+                floor:
+                  v.mode === "walk"
+                    ? v.camera.position[1] - (props.eyeHeight ?? eyeHeight)
+                    : undefined,
+              });
+              setView(v.mode);
+            }}
+            onSave={props.onSaveView}
+            onRemove={props.onRemoveView}
+            onRename={props.onRenameView}
+            onPublish={props.onPublishView}
+          />
+        )}
         {props.children && (
           <div className="camera-extras">{props.children}</div>
         )}
       </nav>
       {hint && (
-        <div className="gesture-hint" role="status">
+        <div
+          className={`gesture-hint ${viewMode === "walk" ? "walk-status" : ""}`}
+          role="status"
+        >
           {hint}
         </div>
       )}
       {viewMode === "walk" && !xrActive && (
-        <div className="walk-hint">
-          Clic para seleccionar · arrastra para mirar · WASD / flechas para
-          caminar · Mayús más rápido · Esc para salir. XR:{" "}
-          {settings.xrMove === "teleport"
-            ? "mantén el gatillo izquierdo, apunta al suelo y suelta"
-            : "palanca izquierda para caminar"}
-          ; derecha para girar
-          {settings.xrTurn === "snap" ? ` ${settings.xrAngle}°` : ""}.
-        </div>
+        <>
+          {settings.gamepad.enabled && (
+            <span className="walk-reticle" aria-hidden="true" />
+          )}
+          <div className="walk-hint">
+            Arrastrar: mirar · WASD: caminar · Mayús: acelerar · Esc: salir
+          </div>
+        </>
       )}
       {xrMessage && viewMode === "walk" && (
         <div className="viewport-message" role="status">

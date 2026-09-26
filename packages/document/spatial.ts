@@ -16,6 +16,22 @@ export const openingSchema = z.object({
   sill: z.number().min(0).max(6),
   frame: z.boolean(),
   glass: z.boolean(),
+  owner: z.boolean().optional(),
+  leaf: z
+    .object({
+      enabled: z.boolean(),
+      angle: z.number().min(-170).max(170),
+      hinge: z.enum(["start", "end"]),
+      color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+    })
+    .optional(),
+});
+export const wallRefSchema = z.object({
+  id: z.string().min(1).max(180),
+  side: z.enum(["north", "east", "south", "west"]),
+  x: z.number().finite(),
+  z: z.number().finite(),
+  length: z.number().positive(),
 });
 export type Cell = z.infer<typeof cellSchema>;
 export type Opening = z.infer<typeof openingSchema>;
@@ -26,6 +42,15 @@ export type RoomShape = {
   height: number;
   cells?: Cell[];
   openings?: Opening[];
+  wallRefs?: z.infer<typeof wallRefSchema>[];
+  slabOpenings?: {
+    id: string;
+    x: number;
+    z: number;
+    width: number;
+    depth: number;
+    surface: "floor" | "ceiling" | "both";
+  }[];
 };
 export type WallEdge = {
   id: string;
@@ -121,9 +146,63 @@ export function roomTiles(room: RoomShape) {
       p.length += e.length;
     else merged.push({ ...e });
   }
-  for (const e of merged)
-    e.id = `${e.side}:${rounded(e.x)}:${rounded(e.z)}:${rounded(e.length)}`;
+  for (const e of merged) {
+    const ref = room.wallRefs?.find(
+      (r) =>
+        r.side === e.side &&
+        Math.abs(r.x - e.x) < 1e-5 &&
+        Math.abs(r.z - e.z) < 1e-5 &&
+        Math.abs(r.length - e.length) < 1e-5,
+    );
+    e.id =
+      ref?.id ??
+      `${e.side}:${rounded(e.x)}:${rounded(e.z)}:${rounded(e.length)}`;
+  }
   return { tiles, edges: merged };
+}
+/** Keep semantic wall IDs through dimension changes. Ambiguous topology edits require a new wall. */
+export function stabilizeWalls(
+  previous: RoomShape | undefined,
+  next: RoomShape,
+) {
+  const before = previous ? roomTiles(previous).edges : [],
+    after = roomTiles({ ...next, wallRefs: undefined }).edges,
+    used = new Set<string>();
+  const mapping = new Map<string, string>();
+  const wallRefs = after.map((e) => {
+    const candidates = before.filter(
+      (b) => b.side === e.side && !used.has(b.id),
+    );
+    const exact = candidates.find(
+      (b) =>
+        Math.abs(b.x - e.x) < 1e-5 &&
+        Math.abs(b.z - e.z) < 1e-5 &&
+        Math.abs(b.length - e.length) < 1e-5,
+    );
+    const match =
+      exact ??
+      (candidates.length === 1 &&
+      after.filter((a) => a.side === e.side).length === 1
+        ? candidates[0]
+        : undefined);
+    const existing =
+      match && previous?.wallRefs?.find((r) => r.id === match.id);
+    const id = existing?.id ?? crypto.randomUUID();
+    if (match) {
+      used.add(match.id);
+      mapping.set(match.id, id);
+    }
+    mapping.set(e.id, id);
+    return { id, side: e.side, x: e.x, z: e.z, length: e.length };
+  });
+  return {
+    ...next,
+    wallRefs,
+    openings: next.openings?.map((o) => ({
+      ...o,
+      wall: mapping.get(o.wall) ?? o.wall,
+    })),
+  };
 }
 export const roomArea = (room: RoomShape) =>
   roomTiles(room).tiles.reduce((sum, c) => sum + c.width * c.depth, 0);
@@ -160,6 +239,22 @@ export function validateRoomShape(room: RoomShape) {
       "Los espacios deben compartir un lado; no pueden quedar islas separadas",
     );
   const ids = new Set<string>();
+  const holes = new Set<string>();
+  for (const hole of room.slabOpenings ?? []) {
+    if (
+      holes.has(hole.id) ||
+      !roomContainsRectangle(
+        room,
+        hole.x,
+        hole.x + hole.width,
+        hole.z,
+        hole.z + hole.depth,
+        0,
+      )
+    )
+      throw Error("El hueco de forjado debe quedar dentro de la estancia.");
+    holes.add(hole.id);
+  }
   for (const o of room.openings ?? []) {
     const edge = edgeForOpening(edges, o);
     if (ids.has(o.id)) throw Error("Hueco duplicado");

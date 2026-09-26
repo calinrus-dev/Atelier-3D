@@ -16,6 +16,8 @@ export const measurementSchema = z.object({
   a: point,
   b: point,
   visible: z.boolean(),
+  tone: z.enum(["normal", "warning"]).optional(),
+  unit: z.enum(["m", "cm", "mm"]).optional(),
 });
 export type Section = z.infer<typeof sectionSchema>;
 export type Measurement = z.infer<typeof measurementSchema>;
@@ -27,3 +29,8 @@ export const defaultSection: Section = {
 };
 export const measuredDistance = (m: Pick<Measurement, "a" | "b">) =>
   Math.hypot(...m.a.map((v, i) => v - m.b[i]));
+export function measurementLabel(m: Measurement) {
+  const value = measuredDistance(m),
+    unit = m.unit ?? "m";
+  return `${(value * (unit === "mm" ? 1000 : unit === "cm" ? 100 : 1)).toFixed(unit === "mm" ? 0 : unit === "cm" ? 1 : 3)} ${unit}`;
+}

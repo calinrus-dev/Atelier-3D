@@ -1,3 +1,9 @@
+import { BakePanel } from "./BakePanel";
+import type { AssetCache } from "../../../packages/scene-core";
+import { LevelPanel } from "./LevelPanel";
+import type { Object3D } from "three";
+import { DivideRoomPanel } from "./DivideRoomPanel";
+import { ZonePanel } from "./ZonePanel";
 import type { Project, SceneNode } from "../../../packages/document";
 import { roomArea } from "../../../packages/document/spatial";
 import { configureRoom } from "../../../packages/scene-core/architecture";
@@ -6,6 +12,9 @@ import { ApartmentControls } from "./ApartmentControls";
 import { OpeningControls } from "./OpeningControls";
 import { LightingPanel } from "./LightingPanel";
 type Props = {
+  cache: AssetCache;
+  map?: Map<string, Object3D>;
+  selectMany: (ids: string[]) => void;
   doc: Project;
   room?: SceneNode;
   rooms: SceneNode[];
@@ -65,6 +74,14 @@ export function SceneInspector(p: Props) {
           </div>
         )}
       </section>
+      <section>
+        <LevelPanel
+          doc={doc}
+          room={room}
+          commit={commit}
+          select={p.selectSurface}
+        />
+      </section>
       {room?.roomConfig && (
         <>
           <section>
@@ -101,10 +118,31 @@ export function SceneInspector(p: Props) {
               }
             />
           </section>
+          <section>
+            <DivideRoomPanel
+              key={room.id}
+              doc={doc}
+              room={room}
+              map={p.map}
+              commit={commit}
+              onSelect={p.select}
+            />
+          </section>
         </>
+      )}
+      {p.rooms.length > 1 && (
+        <section>
+          <ZonePanel
+            doc={doc}
+            rooms={p.rooms}
+            commit={commit}
+            onSelect={p.selectMany}
+          />
+        </section>
       )}
       <section>
         <LightingPanel doc={doc} room={room} commit={commit} />
+        <BakePanel doc={doc} cache={p.cache} commit={commit} />
       </section>
       <section>
         <div className="inspector-title">

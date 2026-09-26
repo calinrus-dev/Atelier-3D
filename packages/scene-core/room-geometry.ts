@@ -25,7 +25,11 @@ function block(
   return new BoxGeometry(w, h, d).translate(x, y, z);
 }
 /** Rectangular subdivision leaves real holes; no CSG or invisible wall hitbox. */
-export function roomGeometry(config: RoomConfig, node: SceneNode) {
+export function roomGeometry(
+  config: RoomConfig,
+  node: SceneNode,
+  shared: { edge: string; start: number; end: number; gap: number }[] = [],
+) {
   validateRoomShape(config);
   const role = node.surfaceRole,
     { tiles, edges } = roomTiles(config),
@@ -42,26 +46,84 @@ export function roomGeometry(config: RoomConfig, node: SceneNode) {
     depth = t,
   ) => {
     const outward = e.side === "north" || e.side === "west" ? -1 : 1;
+    const interval = shared.find(
+      (s) => s.edge === e.id && u >= s.start - 1e-6 && u <= s.end + 1e-6,
+    );
+    const half = interval && depth === t;
+    const cross = (outward * (interval?.gap ?? t)) / (half ? 4 : 2),
+      d = half ? interval.gap / 2 : depth;
     return e.horizontal
-      ? block(e.x + u, y, e.z + (outward * t) / 2, w, height, depth)
-      : block(e.x + (outward * t) / 2, y, e.z + u, depth, height, w);
+      ? block(e.x + u, y, e.z + cross, w, height, d)
+      : block(e.x + cross, y, e.z + u, d, height, w);
   };
   if (role === "floor" || role === "ceiling") {
-    for (const c of tiles)
-      parts.push(
-        block(
-          c.x + c.width / 2,
-          role === "floor" ? -0.06 : h + t / 2,
-          c.z + c.depth / 2,
-          c.width,
-          role === "floor" ? 0.12 : t,
-          c.depth,
-        ),
-      );
+    const holes = (config.slabOpenings ?? []).filter(
+      (h) => h.surface === "both" || h.surface === role,
+    );
+    for (const c of tiles) {
+      const xs = [
+        ...new Set([
+          c.x,
+          c.x + c.width,
+          ...holes
+            .flatMap((h) => [h.x, h.x + h.width])
+            .filter((x) => x > c.x && x < c.x + c.width),
+        ]),
+      ].sort((a, b) => a - b);
+      const zs = [
+        ...new Set([
+          c.z,
+          c.z + c.depth,
+          ...holes
+            .flatMap((h) => [h.z, h.z + h.depth])
+            .filter((z) => z > c.z && z < c.z + c.depth),
+        ]),
+      ].sort((a, b) => a - b);
+      for (let xi = 0; xi < xs.length - 1; xi++)
+        for (let zi = 0; zi < zs.length - 1; zi++) {
+          const x = (xs[xi] + xs[xi + 1]) / 2,
+            z = (zs[zi] + zs[zi + 1]) / 2;
+          if (
+            holes.some(
+              (h) =>
+                x > h.x && x < h.x + h.width && z > h.z && z < h.z + h.depth,
+            )
+          )
+            continue;
+          parts.push(
+            block(
+              x,
+              role === "floor" ? -0.06 : h + t / 2,
+              z,
+              xs[xi + 1] - xs[xi],
+              role === "floor" ? 0.12 : t,
+              zs[zi + 1] - zs[zi],
+            ),
+          );
+        }
+    }
     // Half-thickness thresholds meet at the middle of a shared wall.
     for (const e of edges) {
-      const sign=e.side==="north"||e.side==="west"?-1:1;
-      parts.push(e.horizontal ? block(e.x+e.length/2,role==="floor"?-.06:h+t/2,e.z+sign*t/4,e.length,role==="floor"?.12:t,t/2) : block(e.x+sign*t/4,role==="floor"?-.06:h+t/2,e.z+e.length/2,t/2,role==="floor"?.12:t,e.length));
+      const sign = e.side === "north" || e.side === "west" ? -1 : 1;
+      parts.push(
+        e.horizontal
+          ? block(
+              e.x + e.length / 2,
+              role === "floor" ? -0.06 : h + t / 2,
+              e.z + (sign * t) / 4,
+              e.length,
+              role === "floor" ? 0.12 : t,
+              t / 2,
+            )
+          : block(
+              e.x + (sign * t) / 4,
+              role === "floor" ? -0.06 : h + t / 2,
+              e.z + e.length / 2,
+              t / 2,
+              role === "floor" ? 0.12 : t,
+              e.length,
+            ),
+      );
     }
   } else
     for (const e of edges.filter((e) => e.side === role)) {
@@ -73,6 +135,9 @@ export function roomGeometry(config: RoomConfig, node: SceneNode) {
           0,
           e.length,
           ...openings.flatMap((o) => [o.offset, o.offset + o.width]),
+          ...shared
+            .filter((s) => s.edge === e.id)
+            .flatMap((s) => [s.start, s.end]),
         ]),
       ].sort((a, b) => a - b);
       const ys = [
@@ -99,6 +164,7 @@ export function roomGeometry(config: RoomConfig, node: SceneNode) {
           parts.push(edgeBlock(e, u, y, xs[i + 1] - xs[i], ys[j + 1] - ys[j]));
         }
       for (const o of openings) {
+        if (o.owner === false) continue;
         const trim = 0.035,
           make = (g: BufferGeometry, glass = false) => {
             const mesh = new Mesh(

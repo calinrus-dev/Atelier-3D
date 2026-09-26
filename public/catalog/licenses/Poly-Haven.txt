@@ -1,0 +1,6 @@
+Poly Haven assets · CC0 1.0
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Authors and source pages are recorded for each model in the catalog.
+Models are bundled locally; no live API calls or website thumbnails are used by the application.

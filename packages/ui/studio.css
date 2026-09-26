@@ -1420,3 +1420,213 @@ progress {
   gap: 6px;
   margin-bottom: 10px;
 }
+
+.scenario-compare {
+  display: grid;
+  gap: 10px;
+}
+.scenario-stage {
+  height: min(48vh, 480px);
+  min-height: 200px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.scenario-stage > .scene-viewport {
+  height: 100%;
+}
+.scenario-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.scenario-overlay .scene-viewport {
+  height: 100%;
+}
+.scenario-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 3px #222;
+  pointer-events: none;
+}
+.scenario-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.scenario-slider input {
+  flex: 1;
+}
+.scenarios-panel {
+  display: grid;
+  gap: 14px;
+}
+.scenario-list {
+  display: grid;
+  gap: 6px;
+}
+.scenario-list input {
+  flex: 1;
+  min-width: 100px;
+}
+
+.scenario-overlay .camera-controls {
+  visibility: hidden;
+}
+.scenario-overlay .gesture-hint {
+  display: none;
+}
+.scenario-stage .view-switch,
+.scenario-stage .camera-extras {
+  display: none;
+}
+.ar-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-block: 1px solid var(--border);
+}
+.ar-panel a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ar-panel a img {
+  width: 40px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.ar-panel .ar-qr {
+  width: 160px;
+  height: 160px;
+  justify-self: center;
+}
+.ar-session {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 12px;
+  padding: 20px;
+  pointer-events: none;
+}
+.ar-session canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.ar-session p {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 12px;
+  border-radius: 10px;
+  background: #172520dd;
+  color: #fff;
+}
+.ar-session button {
+  pointer-events: auto;
+  padding: 14px 24px;
+  background: #172520;
+  color: #fff;
+  border: 1px solid #ffffff66;
+}
+.plan-navigator {
+  position: relative;
+}
+.plan-navigator-body {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  width: 280px;
+  max-width: calc(100vw - 32px);
+  max-height: min(560px, 65vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  background: var(--panel, #e4e8e6);
+  color: var(--text, #232d29);
+  border: 1px solid var(--border, #aebbb3);
+  box-shadow: 0 12px 32px #0003;
+  border-radius: 12px;
+  z-index: 25;
+  backdrop-filter: blur(20px);
+}
+.plan-navigator-body svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--well, #aebdb4);
+  cursor: crosshair;
+}
+.plan-navigator-body polygon {
+  fill: var(--panel, #dfe6e1);
+  stroke: var(--muted, #5c7063);
+  stroke-width: 0.025;
+}
+.plan-navigator-body text {
+  fill: var(--text, #27362d);
+  pointer-events: none;
+}
+.plan-navigator-body .plan-camera {
+  fill: var(--accent, #3a8068);
+  stroke: #fff;
+  stroke-width: 0.015;
+  pointer-events: none;
+}
+.plan-navigator-body form {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.plan-navigator-body input:not([type="checkbox"]) {
+  min-width: 0;
+  width: 100%;
+}
+.saved-view-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.saved-view-list > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border, #aebbb3);
+}
+.saved-view-list > div > button:first-child {
+  grid-column: 1/-1;
+  text-align: left;
+  white-space: normal;
+}
+.saved-view-list label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.walk-reticle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: #fff9;
+  box-shadow: 0 0 0 1px #0006;
+  pointer-events: none;
+  z-index: 3;
+}
+.viewport .gesture-hint.walk-status {
+  bottom: 64px;
+}

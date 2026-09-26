@@ -10,14 +10,21 @@ type Entry = {
 };
 export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
   const [entries, setEntries] = useState<Entry[]>([]),
+    [notices, setNotices] = useState<
+      { kind: string; name: string; message: string }[]
+    >([]),
     [query, setQuery] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (native)
+    if (native) {
       void invoke<Entry[]>("recovery_list")
         .then(setEntries)
         .catch((e) => setError(String(e)));
+      void invoke<typeof notices>("recovery_notices")
+        .then(setNotices)
+        .catch((e) => setError(String(e)));
+    }
   }, []);
   if (!native)
     return (
@@ -28,6 +35,32 @@ export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
     );
   return (
     <div className="recovery-panel">
+      <div className="row">
+        <button
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setError("");
+            void invoke("recovery_reindex")
+              .then(async () => {
+                setNotices(await invoke("recovery_notices"));
+                setEntries(await invoke("recovery_list"));
+              })
+              .catch((e) => setError(String(e)))
+              .finally(() => setBusy(false));
+          }}
+        >
+          {busy ? "Comprobando…" : "Comprobar y reconstruir índice"}
+        </button>
+      </div>
+      {notices.map((notice, i) => (
+        <article className="recovery-item" key={i}>
+          <div>
+            <strong>{notice.name}</strong>
+            <p>{notice.message}</p>
+          </div>
+        </article>
+      ))}
       <p>
         El autoguardado conserva hasta diez puntos de recuperación por proyecto,
         separados al menos cinco minutos, y la copia del último guardado.

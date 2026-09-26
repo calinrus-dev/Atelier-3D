@@ -26,6 +26,7 @@ export interface RoomTemplate {
   id: string;
   name: string;
   size: [number, number];
+  apartment?: boolean;
   floor: Surface;
   floorColor: string;
   wall: Surface;
@@ -162,6 +163,44 @@ export const roomTemplates: RoomTemplate[] = [
     ],
   },
 ];
+roomTemplates.push(
+  {
+    ...structuredClone(roomTemplates[0]),
+    id: "living-pbr",
+    name: "Salón de madera y piel",
+    items: [
+      ["polyhaven-sofa_02", 0, 0, -1.5],
+      ["polyhaven-modern_arm_chair_01", -1.7, 0, 0.15, 55],
+      ["polyhaven-modern_coffee_table_01", 0, 0, 0.15, 90],
+      ["kenney-rugRectangle", 0, 0, 0.05],
+      ["kenney-lampRoundFloor", 2, 0, -1.2],
+      ["kenney-pottedPlant", -2.15, 0, -1.55],
+    ],
+  },
+  {
+    ...structuredClone(roomTemplates[4]),
+    id: "dining-pbr",
+    name: "Comedor con textiles",
+    size: [5.2, 4.4],
+    items: [
+      ["polyhaven-dining_table", 0, 0, 0],
+      ["polyhaven-dining_chair_02", -0.65, 0, 1.12, 180],
+      ["polyhaven-dining_chair_02", 0.65, 0, 1.12, 180],
+      ["polyhaven-dining_chair_02", -0.65, 0, -1.12],
+      ["polyhaven-dining_chair_02", 0.65, 0, -1.12],
+      ["polyhaven-modern_wooden_cabinet", 0, 0, -1.88],
+      ["polyhaven-ceramic_vase_01", 0.7, 0.682, -1.88],
+    ],
+  },
+  {
+    ...structuredClone(roomTemplates[0]),
+    id: "apartment",
+    name: "Piso de un dormitorio",
+    apartment: true,
+    size: [11.85, 9.3],
+    items: [],
+  },
+);
 export async function roomNodes(config: RoomConfig) {
   const source = architecturalSource();
   let bytes: ArrayBuffer;
@@ -187,6 +226,7 @@ export async function makeTemplate(
   template: RoomTemplate,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Project> {
+  if (template.apartment) return makeApartment(onProgress);
   const d = newProject(template.name),
     config = {
       ...defaultRoom,
@@ -245,5 +285,132 @@ export async function makeTemplate(
   d.camera = fitCamera(built.group, 1.6);
   built.dispose();
   await cache.dispose();
+  return d;
+}
+
+async function makeApartment(
+  onProgress?: (done: number, total: number) => void,
+): Promise<Project> {
+  const { connectRooms } =
+    await import("../../../packages/scene-core/apartment");
+  const { configureRoom } =
+    await import("../../../packages/scene-core/architecture");
+  const d = newProject("Piso de un dormitorio");
+  const { environments } =
+    await import("../../../packages/document/environment");
+  const { defaultLighting } = await import("../../../packages/document");
+  d.lighting = {
+    ...defaultLighting,
+    environment: { ...environments.day, ambient: 0.24, sunIntensity: 2 },
+    exposure: 0.9,
+  };
+  const corridor: RoomTemplate = {
+    ...roomTemplates[0],
+    id: "corridor",
+    name: "Pasillo",
+    size: [1.4, 9],
+    items: [],
+  };
+  const layout: [RoomTemplate, number, number][] = [
+    [corridor, 0, 0],
+    [roomTemplates.find((t) => t.id === "living-pbr")!, -3.65, -2.2],
+    [roomTemplates.find((t) => t.id === "bedroom")!, -3.05, 2.25],
+    [
+      { ...roomTemplates.find((t) => t.id === "kitchen")!, size: [4.4, 4.2] },
+      3.05,
+      -2.25,
+    ],
+    [
+      {
+        ...roomTemplates.find((t) => t.id === "bathroom")!,
+        size: [3.2, 4.35],
+        items: roomTemplates
+          .find((t) => t.id === "bathroom")!
+          .items.map((item) =>
+            item[0] === "kenney-bathtub"
+              ? [item[0], item[1], item[2], -1.2]
+              : item,
+          ),
+      },
+      2.45,
+      2.175,
+    ],
+  ];
+  const roots: string[] = [];
+  let done = 0;
+  const total = layout.reduce((n, [t]) => n + t.items.length, 0);
+  for (const [template, x, z] of layout) {
+    const part = await makeTemplate(template, (n) =>
+      onProgress?.(done + n, total),
+    );
+    done += template.items.length;
+    const root = part.nodes.find((n) => n.roomConfig)!;
+    root.matrix[12] = x;
+    root.matrix[14] = z;
+    roots.push(root.id);
+    d.nodes.push(...part.nodes);
+    Object.assign(d.resources, part.resources);
+    d.lights ??= [];
+    d.lights.push({
+      id: crypto.randomUUID(),
+      name: "Luz de " + template.name.toLowerCase(),
+      roomId: root.id,
+      kind: "spot",
+      position: [0, 2.5, 0],
+      target: [0, 0, 0],
+      kelvin: 3300,
+      lumens: template.id === "corridor" ? 700 : 1200,
+      range: 8,
+      angle: 70,
+      enabled: true,
+      shadow: true,
+    });
+    d.views ??= [];
+    d.views.push({
+      id: crypto.randomUUID(),
+      name: template.name,
+      roomId: root.id,
+      mode: "scene",
+      published: true,
+      camera: {
+        ...part.camera,
+        position: [
+          part.camera.position[0] + x,
+          part.camera.position[1],
+          part.camera.position[2] + z,
+        ],
+        target: [x, 1.2, z],
+      },
+    });
+  }
+  for (const id of roots.slice(1)) connectRooms(d, roots[0], id, 0.95);
+  const hall = d.nodes.find((n) => n.id === roots[0])!;
+  configureRoom(d.nodes, hall.id, {
+    ...hall.roomConfig!,
+    openings: [
+      ...(hall.roomConfig!.openings ?? []),
+      {
+        id: crypto.randomUUID(),
+        wall: "north",
+        kind: "door",
+        offset: 0.2,
+        width: 1,
+        height: 2.1,
+        sill: 0,
+        frame: true,
+        glass: false,
+      },
+    ],
+  });
+  d.levels = [{ id: "level-0", name: "Planta baja", elevation: 0 }];
+  for (const id of roots) d.nodes.find((n) => n.id === id)!.levelId = "level-0";
+  const cache = new AssetCache(readAsset),
+    built = await buildScene(d, cache);
+  try {
+    d.camera = fitCamera(built.group, 1.6);
+  } finally {
+    built.dispose();
+    await cache.dispose();
+  }
   return d;
 }

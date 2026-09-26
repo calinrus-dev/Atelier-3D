@@ -34,6 +34,12 @@ export function ApartmentControls({
     [target, setTarget] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [proposal, setProposal] = useState<{
+    base: string;
+    doc: Project;
+    id: string;
+    count: number;
+  } | null>(null);
   const rooms = doc.nodes.filter((n) => n.roomConfig),
     others = rooms.filter((n) => n.id !== room.id),
     targetId = others.some((n) => n.id === target) ? target : others[0]?.id;
@@ -73,7 +79,10 @@ export function ApartmentControls({
       setBusy(false);
     }
   };
-  const cells = rooms.flatMap((r) =>
+  const floorRooms = rooms.filter(
+    (r) => Math.abs(r.matrix[13] - room.matrix[13]) < 0.001,
+  );
+  const cells = floorRooms.flatMap((r) =>
     roomCells(r.roomConfig!).map((c) => ({
       ...c,
       x: c.x + r.matrix[12],
@@ -111,7 +120,7 @@ export function ApartmentControls({
             <title>{c.room.name}</title>
           </rect>
         ))}
-        {rooms.map((r) => {
+        {floorRooms.map((r) => {
           const c = roomCells(r.roomConfig!)[0];
           return (
             <text
@@ -198,16 +207,18 @@ export function ApartmentControls({
             <button
               onClick={() =>
                 action(() => {
-                  let id = "";
-                  commit((d) => {
-                    id = mergeRooms(
-                      d,
+                  const next = structuredClone(doc),
+                    ids =
                       combineIds.length >= 2
                         ? combineIds
                         : [room.id, targetId!],
-                    );
+                    id = mergeRooms(next, ids);
+                  setProposal({
+                    base: JSON.stringify(doc),
+                    doc: next,
+                    id,
+                    count: ids.length,
                   });
-                  onSelect(id);
                 })
               }
             >
@@ -220,8 +231,42 @@ export function ApartmentControls({
         </>
       )}
       <small>
-        {roomArea(room.roomConfig!).toFixed(2)} m² · un nivel · Ctrl+Z deshace
+        {roomArea(room.roomConfig!).toFixed(2)} m² · cota{" "}
+        {room.matrix[13].toFixed(2)} m · Ctrl+Z deshace
       </small>
+      {proposal && (
+        <div className="operation-preview">
+          <strong>Combinar {proposal.count} estancias</strong>
+          <p>
+            Se retirarán las separaciones interiores. El resultado tendrá{" "}
+            {roomArea(
+              proposal.doc.nodes.find((n) => n.id === proposal.id)!.roomConfig!,
+            ).toFixed(2)}{" "}
+            m². Muebles, luces y huecos exteriores se conservan.
+          </p>
+          <div className="row">
+            <button onClick={() => setProposal(null)}>Cancelar</button>
+            <button
+              className="primary"
+              onClick={() =>
+                action(() => {
+                  commit((d) => {
+                    if (JSON.stringify(d) !== proposal.base)
+                      throw Error(
+                        "El proyecto cambió; vuelve a revisar la combinación.",
+                      );
+                    Object.assign(d, proposal.doc);
+                  });
+                  onSelect(proposal.id);
+                  setProposal(null);
+                })
+              }
+            >
+              Aplicar combinación
+            </button>
+          </div>
+        </div>
+      )}
       {error && (
         <p role="alert" className="field-error">
           {error}

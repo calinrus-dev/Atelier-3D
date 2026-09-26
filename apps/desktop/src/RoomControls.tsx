@@ -5,8 +5,10 @@ import {
   roomArea,
   roomTiles,
   validateRoomShape,
+  stabilizeWalls,
 } from "../../../packages/document/spatial";
 import { NumberField } from "./Fields";
+import { SlabOpeningsPanel } from "./SlabOpeningsPanel";
 export function RoomControls({
   value,
   onChange,
@@ -15,8 +17,9 @@ export function RoomControls({
   onChange: (v: RoomConfig) => void;
 }) {
   const set = (v: RoomConfig) => {
-    validateRoomShape(v);
-    onChange(roomConfigSchema.parse(v));
+    const next = stabilizeWalls(value, v);
+    validateRoomShape(next);
+    onChange(roomConfigSchema.parse(next));
   };
   const minX = Math.min(...roomCells(value).map((c) => c.x)),
     minZ = Math.min(...roomCells(value).map((c) => c.z));
@@ -160,6 +163,7 @@ export function RoomControls({
           />
           Incluir techo
         </label>
+        <SlabOpeningsPanel value={value} onChange={set} />
         <p className="field-help">
           La vista abierta oculta las caras que tapan el interior. El recorrido
           muestra la estancia completa.

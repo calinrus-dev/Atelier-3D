@@ -53,6 +53,16 @@ export function BehaviorPanel({
       </label>
       {b && (
         <>
+          {!b.loop && ["hinge", "slide"].includes(b.kind) && (
+            <NumberField
+              label="Duración del movimiento"
+              unit="s"
+              min={0.05}
+              max={10}
+              value={b.duration ?? 0.45}
+              onChange={(duration) => change({ duration })}
+            />
+          )}
           <label className="check">
             <input
               type="checkbox"

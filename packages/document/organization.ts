@@ -24,16 +24,25 @@ export function architectureIds(nodes: SceneNode[]) {
 
 export function roomRoots(nodes: SceneNode[]) {
   const explicit = nodes.filter((n) => n.roomConfig);
-  if (explicit.length) return explicit;
-  return nodes
-    .filter((n) => !n.parentId && !n.catalogId && !n.surfaceRole)
-    .map((root) => {
-      const children = nodes.filter((n) => n.parentId === root.id);
-      return children.length === 1 &&
-        nodes.some((n) => n.parentId === children[0].id)
-        ? children[0]
-        : root;
-    });
+  return [
+    ...explicit,
+    ...nodes
+      .filter(
+        (n) =>
+          !n.roomConfig &&
+          !n.parentId &&
+          !n.catalogId &&
+          !n.surfaceRole &&
+          (!explicit.length || n.collisionMode === "surface" || n.walkable),
+      )
+      .map((root) => {
+        const children = nodes.filter((n) => n.parentId === root.id);
+        return children.length === 1 &&
+          nodes.some((n) => n.parentId === children[0].id)
+          ? children[0]
+          : root;
+      }),
+  ];
 }
 
 export function containingRoom(

@@ -1,3 +1,4 @@
+import { cloneData } from "./clone";
 import {
   newProject,
   validateProject,
@@ -9,7 +10,7 @@ export function makeResourcePack(items: LibraryAsset[], name: string): Project {
   doc.resourcePack = { version: 1, entries: [] };
   for (const item of items) {
     const mapping = new Map(item.nodes.map((n) => [n.id, crypto.randomUUID()]));
-    const nodes = structuredClone(item.nodes).map((n) => ({
+    const nodes = cloneData(item.nodes).map((n) => ({
       ...n,
       id: mapping.get(n.id)!,
       parentId: n.parentId ? (mapping.get(n.parentId) ?? null) : null,

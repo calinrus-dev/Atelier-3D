@@ -1,12 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { PerspectiveCamera } from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { OrbitControls } from "three-stdlib";
 import {
+  turnCamera,
   wheelZoom,
   panCamera,
   navigationKey,
 } from "../packages/viewer-runtime/navigation";
 describe("normalización de navegación", () => {
+  it("clamps both poles without flipping or changing orbit radius", () => {
+    const camera = new PerspectiveCamera(),
+      target = new Vector3(0, 1, 0);
+    camera.position.set(0, 2, 5);
+    const distance = camera.position.distanceTo(target);
+    turnCamera(camera, target, 0, -100);
+    expect(camera.position.y).toBeGreaterThan(target.y);
+    expect(camera.position.z).toBeGreaterThan(0);
+    turnCamera(camera, target, 0, 100);
+    expect(camera.position.y).toBeLessThan(target.y);
+    expect(camera.position.z).toBeGreaterThan(0);
+    expect(camera.position.distanceTo(target)).toBeCloseTo(distance, 10);
+    for (let i = 0; i < 100; i++) turnCamera(camera, target, 0.2, 100);
+    expect(camera.position.y).toBeLessThan(target.y);
+  });
   it("normaliza rueda por píxel, línea y página; conserva pinch continuo", () => {
     expect(wheelZoom(1, 1, false, 800)).toBeCloseTo(
       wheelZoom(16, 0, false, 800),

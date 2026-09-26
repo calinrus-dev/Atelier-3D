@@ -1,3 +1,4 @@
+import { GamepadPreferences } from "./GamepadPreferences";
 import type { NavigationSettings } from "./interaction";
 export function WalkPreferences({
   value,
@@ -8,6 +9,22 @@ export function WalkPreferences({
 }) {
   return (
     <div className="settings-fields">
+      <label>
+        Sonido de la escena · {Math.round(value.spatialVolume * 100)}%
+        <input
+          aria-label="Volumen del sonido espacial"
+          type="range"
+          min="0"
+          max="1"
+          step=".05"
+          value={value.spatialVolume}
+          onChange={(e) => onChange({ spatialVolume: Number(e.target.value) })}
+        />
+      </label>
+      <GamepadPreferences
+        value={value.gamepad}
+        onChange={(gamepad) => onChange({ gamepad })}
+      />
       <label className="check">
         <input
           type="checkbox"
@@ -42,6 +59,14 @@ export function WalkPreferences({
           <option value="teleport">Teletransporte</option>
           <option value="continuous">Continuo</option>
         </select>
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={value.xrVignette}
+          onChange={(e) => onChange({ xrVignette: e.target.checked })}
+        />
+        Reducir visión periférica al desplazarse en XR
       </label>
       <label>
         Giro XR

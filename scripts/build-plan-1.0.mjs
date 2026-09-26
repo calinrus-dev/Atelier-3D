@@ -48,6 +48,7 @@ for (const item of plan.audit) {
 const md =
   [
     `# ${plan.title}`,
+    "**Revisión posterior de cierre:** [Qué falta para instalar y distribuir la 1.0](CIERRE_1_0_ES.md). Este documento conserva la propuesta y auditoría de base; el estado actualizado de las 48 tareas está en [RELEASE_1_0_PROGRESS.json](RELEASE_1_0_PROGRESS.json).",
     `${plan.date}. Base auditada: **${plan.base}**. Plan propuesto; no cambia el estado de implementación de la 0.9.5.`,
     "[Abrir la vista navegable](plan-1.0/index.html) · [Estado de producto](STATUS.md) · [Informe de pruebas](QA_REPORT.md)",
     plan.summary,
@@ -136,6 +137,13 @@ const navItems = [
   ["order", "Por dónde empezar"],
 ];
 const content = [
+  section(
+    "closure-audit",
+    "Revisión de cierre actualizada",
+    p("La 1.0 aún no está instalada ni empaquetada. Esta vista conserva la propuesta y la auditoría de base; sus cifras históricas no son el estado actual de implementación.") +
+      link("Qué falta para instalar y distribuir la 1.0", "../CIERRE_1_0_ES.md") +
+      " · " + link("Estado de las 48 tareas", "../RELEASE_1_0_PROGRESS.json"),
+  ),
   section(
     "overview",
     "Una base real; continuidad por cerrar",

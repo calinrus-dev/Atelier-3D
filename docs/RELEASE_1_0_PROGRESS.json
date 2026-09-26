@@ -1,14 +1,19 @@
 {
   "version": "1.0.0",
   "phase": "implementation",
-  "installedBaseline": "0.9.5",
+  "installedBaseline": null,
   "started": "2026-09-26T14:47:23.709Z",
   "tasks": [
     {
       "id": "D01",
       "title": "Contrato de alcance y fixtures",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Consolidar tres fixtures reproducibles y versionados (habitación, piso, importado), medidas y criterios por tarea; trasladar QA relevante de .local-test a CI.",
+        "acceptance": "Fixtures reproducibles en almacén vacío, inventario de medidas/materiales/identidades y capturas de referencia. Cada tarea del plan tiene una prueba de salida y estado."
+      }
     },
     {
       "id": "D02",
@@ -16,14 +21,24 @@
       "status": "in_progress",
       "evidence": [
         "Historial medido: edición de 2.000 nodos y 4 escenarios; mediana local 99,88 ms -> 0,33 ms. benchmark-history.ts y history-performance-1.0.json. No mide FPS del visor."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Medir entrada/frame CPU/GPU, percentiles, memoria y carga fría/caliente del visor; el benchmark del historial no mide FPS.",
+        "acceptance": "Informe de percentiles en A/B/C; costes principales identificados y límites fijados. Separar carga fría/caliente y rendering de composición/entrada. No mostrar FPS estimados como medidos."
+      }
     },
     {
       "id": "D03",
       "title": "Decidir la ruta XR con hardware real",
       "status": "not_started",
       "evidence": [],
-      "condition": "Necesita acceso físico a los dispositivos; los modelos citados son objetivos propuestos, no soporte confirmado."
+      "condition": "Necesita acceso físico a los dispositivos; los modelos citados son objetivos propuestos, no soporte confirmado.",
+      "closureReview": {
+        "implementation": "external_validation",
+        "remaining": "Ensayar dispositivos y runtimes XR físicos, pérdida/reanudación, escala y confort; resolver la matriz antes de prometer soporte.",
+        "acceptance": "Entrar, seleccionar, caminar/teletransportar, girar, pausar y salir físicamente. Decisión escrita WebXR suficiente / reproductor nativo necesario, con coste, límites y criterios de paridad."
+      }
     },
     {
       "id": "D04",
@@ -31,7 +46,12 @@
       "status": "in_progress",
       "evidence": [
         "PoC de GI ejecutada en WebGL2 con mapa de rebote de color; detectado y evitado fallo de overload de constructor upstream."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Comparar luz/materiales día-noche y coste en escenas representativas; los prototipos actuales no acreditan calidad final de un piso.",
+        "acceptance": "Escenas de día/noche con tiempos y límites por GPU; decidir adaptación de foto y motor de horneado por separado. Verificar versiones de Three/BVH, conversión de materiales y diferencias respecto al raster. Ninguna demo aislada se presenta como función terminada."
+      }
     },
     {
       "id": "B01",
@@ -40,7 +60,12 @@
       "evidence": [
         "Rust: corrupción SQLite, manifiesto de biblioteca, recuperación desde respaldo; 20 pruebas nativas pasan antes de siguientes cambios.",
         "Historial de exportación reconstruible desde registros individuales; JSON dañado conservado. Pruebas de corrupción y 16 escrituras concurrentes pasan."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Ejecutar recuperación nativa ante documento/recurso corrupto y cierre durante guardado en perfil de prueba.",
+        "acceptance": "SQLite dañado y un JSON auxiliar inválido no bloquean los otros proyectos. Pruebas de fallo en directorio temporal; ningún archivo válido se pierde ni se sobrescribe silenciosamente."
+      }
     },
     {
       "id": "B02",
@@ -48,7 +73,12 @@
       "status": "in_progress",
       "evidence": [
         "Diario de movimiento a papelera/restauración reconciliado tras interrupción. Metadatos de vídeo escritos antes de eliminar snapshot de trabajo; recibo idempotente."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Comprobar transacciones y restauración de proyectos, catálogos y salidas con interrupciones reales y datos del paquete final.",
+        "acceptance": "Fallo antes/después de cada etapa, exportación simultánea y borrado/reintento dejan revisiones recuperables. Ningún éxito se anuncia antes de persistir; eliminar una salida no rompe las demás."
+      }
     },
     {
       "id": "B03",
@@ -56,7 +86,12 @@
       "status": "in_progress",
       "evidence": [
         "Documento v2 abre v1 sin modificar el origen; respaldo previo a la migración recuperable. Prueba Rust de restauración como copia."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Migrar portables históricos y abrir copia 1.0 en perfil vacío, conservando referencias, escenarios, audio y lightmaps.",
+        "acceptance": "Abrir los fixtures v1, migrar, editar, guardar y reabrir sin perder contenido. Archivos futuros no se sobrescriben. Roundtrip portable y fallos de migración comprobados."
+      }
     },
     {
       "id": "B04",
@@ -67,7 +102,12 @@
         "Historial con Immer y ramas compartidas; validación local para atributos sin referencias, completa en cambios estructurales. useVideoExport y progreso aislado del App. Suite 130/130; tutorial real de 7 pasos vuelve a pasar.",
         "App.tsx reducido de 5.819 a 33 líneas. Servicios de sesión, navegación, selección, transformaciones, colocación, importación, guardado y exportación separados en workspace/. Inspector, barra de herramientas y diálogos divididos con contratos tipados. Coordinador useWorkspace de 219 líneas; ningún módulo extraído supera 390. Tipos, lint, 131 unitarias, build y validación de producción pasan. Recorridos E2E: editor, IFC/PDF, tutorial completo y atajos/bloqueo/duplicación/diálogos exclusivos. No instalado.",
         "Undo/redo conservan la selección existente y retiran solo IDs ausentes de la revisión restaurada. Teclado usa una suscripción estable con estado actual. Regresión unitaria y prueba UI real de duplicar/eliminar la selección nueva pasan."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Refactor App/workspace hecho y probado. Completar aceptación de todos los comandos por menú/teclado/automatización, transacciones agrupadas y límites con proyecto grande.",
+        "acceptance": "Misma acción desde menú, árbol, paleta y atajo produce el mismo estado. Esc restaura exactamente; eventos transitorios no ensucian el documento. Extraer módulos conservando las regresiones."
+      }
     },
     {
       "id": "B05",
@@ -75,7 +115,12 @@
       "status": "in_progress",
       "evidence": [
         "API exclusiva de desarrollo: árbol/selección/diagnóstico, JSON Schema estricto, mover con unidades, renombrar, materiales, undo/redo y revisión. QA real demuestra una transacción, rechazo íntegro y restauración; automation-1.0.json."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Versionar fixtures/ensayos nuevos usando la API acotada; mantenerla fuera de todo bundle final y validar esquema/errores.",
+        "acceptance": "Una herramienta puede listar, seleccionar, mover con unidades y deshacer una copia de prueba. Entrada inválida no altera el proyecto; una transacción parcial se revierte."
+      }
     },
     {
       "id": "U01",
@@ -83,13 +128,23 @@
       "status": "in_progress",
       "evidence": [
         "Simulación sobre Viewport real: Mayús derecho + botón derecho desplaza sin girar; arrastre derecho orbita sin abrir menú. Giro vertical limitado sin salto de polo. .local-test/navigation-gamepad-1.0.json"
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Ensayar ratón/touchpad físicos y los atajos por contexto en Windows instalado; revisar foco, diálogos, textos, pérdida de captura y reasignación.",
+        "acceptance": "Ratón y touchpad físicos; edición de texto nunca mueve escena; pérdida de foco suelta entradas; Ctrl/Alt/teclas repetidas no duplican acciones; restaurar perfil recupera los controles."
+      }
     },
     {
       "id": "U02",
       "title": "Distribución compacta y paneles consistentes",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Cerrar presets de trabajo, valores mixtos y matriz completa de pantallas 1366x768 a 100/125/150%; pies visibles, scroll contenido y un solo menú.",
+        "acceptance": "Sin desbordamiento ni botones inaccesibles a 1366×768 con escalas 100/125/150%; navegación por teclado, un solo menú emergente y foco restaurado. Revisar todas las pantallas, no una muestra."
+      }
     },
     {
       "id": "U03",
@@ -97,7 +152,12 @@
       "status": "in_progress",
       "evidence": [
         "Tutorial de primer uso, opcional y recuperable desde Ayuda. Flujo real de 7 pasos probado en App: estancia, mueble, navegación, edición, guardado, presentación y descarga PNG. Recarga no repite bienvenida. .local-test/tutorial-1.0.json"
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar filtrado/revelado/expansión de selección y ayuda contextual. Tutorial de siete pasos y + de muebles existen; virtualizar solo si la medición lo exige.",
+        "acceptance": "Añadir mueble a la estancia seleccionada desde cada entrada, renombrar por F2/doble clic y sustituir sin perder padre. Búsqueda no oculta la selección sin indicarlo ni cambia el documento."
+      }
     },
     {
       "id": "U04",
@@ -108,7 +168,12 @@
         "QA de gesto real con ratón: origen, destino, confirmación y Escape; anchors-1.0.json sin errores JS.",
         "Límites obligatorios de colocación. Prueba de sala importada: interior libre válido, mueble fuera, cruce de cerramiento, solape y movimiento conjunto rechazados sin modificar matrices.",
         "Límites importados solo se deducen de suelo/cerramiento; regresión de grupo genérico corregida. automation y placement-boundaries pasan."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Verificar precisión y límites de origen/destino con padres transformados e importaciones a escala, con cancelación/deshacer en nativo.",
+        "acceptance": "Encajar módulos con tolerancia geométrica definida ≤1 mm en el fixture métrico; padres rotados y escalados no alteran coincidencia. Guía visual, prioridad de imanes, cancelar y un undo."
+      }
     },
     {
       "id": "U05",
@@ -116,7 +181,12 @@
       "status": "in_progress",
       "evidence": [
         "Alineación, reparto uniforme y repetición transaccional, variantes internas remapeadas; colisiones también entre piezas transformadas simultáneamente. 3 pruebas unitarias."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Recorrer todas las entradas de colocación/alineación/repetición/reemplazo/edición múltiple en suelo, pared y techo; ninguna atraviesa límites ni deja cambios parciales.",
+        "acceptance": "Plato sobre mesa, lámpara al techo, cuadro en pared y módulos contiguos se colocan de forma predecible; invalidez muestra motivo. Reemplazar preserva anclaje y verifica nuevas dimensiones."
+      }
     },
     {
       "id": "G01",
@@ -124,7 +194,12 @@
       "status": "in_progress",
       "evidence": [
         "IDs estables de tramos sobreviven a redimensionado; intervalos compartidos derivados una vez, cada cara ocupa media pared sin dos sólidos completos superpuestos. 2 pruebas geométricas. La representación persistente sigue basada en estancias y vínculos."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "La persistencia sigue por estancias/vínculos. Cerrar modelo canónico independiente de muros/huecos y migración, con una fuente para render/colisión/medidas.",
+        "acceptance": "Mover una pared mantiene puerta, acabados y referencias de vídeo. Una pared común no se duplica; las dos caras son editables. Migración v1 y undo conservan muebles y propuestas."
+      }
     },
     {
       "id": "G02",
@@ -132,7 +207,12 @@
       "status": "in_progress",
       "evidence": [
         "División por tabique con previsualización y asignación por volumen de mobiliario; se rechaza cortar muebles, puertas o huecos. Zonas independientes de geometría y revisión antes de combinar. 3 pruebas nuevas: dividir/recombinar conserva área, ventanas y zonas."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "QA nativa de conectar/dividir/combinar/reagrupar, conservar huecos, piezas, zonas, área e identidades y deshacer/reabrir.",
+        "acceptance": "Cocina/salón conectados y combinados, pasillo dividido y conjunto agrupado; revisión de huecos y selección conservadas. Cancelar y deshacer restauran IDs, geometría y relaciones exactas."
+      }
     },
     {
       "id": "G03",
@@ -140,7 +220,12 @@
       "status": "in_progress",
       "evidence": [
         "Lector PNG/JPG/PDF con selección de página: PDF real de 2 páginas rasterizado 1200x1800. Calco de tabiques oblicuos y plano calibrado persistente implementados; QA del flujo pendiente."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Añadir controles específicos de origen, giro, opacidad, bloqueo/recalibración y segunda cota; completar calco directamente en planta y portable.",
+        "acceptance": "Recrear pasillo y paredes oblicuas; cotejar dos cotas conocidas, editar segmentos, guardar/reabrir y portable sin perder referencia/escala. Ensayar PDF multipágina/rotado, cancelar y archivo dañado; no confundir precisión del modelo con exactitud del escaneo."
+      }
     },
     {
       "id": "G04",
@@ -149,7 +234,12 @@
       "evidence": [
         "Hoja de puerta como grupo articulado y malla a escala, un único propietario en conexiones, operación por comportamiento en recorrido; prueba colisión cerrada/abierta, proporciones y eliminación. Niveles/escaleras pendientes.",
         "Plantas y cotas persistentes, escaleras paramétricas y huecos reales. 3 pruebas de geometría/niveles pasan. QA WebGL: subida completa de 3 m y bajada por 18 peldaños; stairs-reimport-1.0.json."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Validar piso con plantas, techos, huecos, puertas y escaleras en editor instalado, publicación y vídeo, también guardar/reabrir y modificar.",
+        "acceptance": "Paso entre dos niveles sencillos, puerta que abre y colisiona según estado, lámpara colocada y conservada al cambiar altura. Render, medidas, ruta y vídeo coinciden; no basta añadir campos."
+      }
     },
     {
       "id": "G05",
@@ -157,7 +247,12 @@
       "status": "in_progress",
       "evidence": [
         "Muestreo de mallas a 3 alturas y cotas X/Y/Z con unidades y avisos persistidos. Prueba de separación 50 cm, pieza baja y visibilidad pasa."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar comprobación volumétrica/continua de paso y barrido de hojas/cajones; medir tolerancias y exportar cotas sin presentar certificación normativa.",
+        "acceptance": "Cama/armario y sofá/pared detectados; descartar falsos positivos por alternativa de paso, objetos elevados o puerta abierta. Comparar fixture de medidas conocidas, cuerpos bajos y varias alturas, giro/reflejo/escala, cotas legibles en PNG/PDF. Los 70/80 cm son umbrales editables; no equivalen a certificación legal."
+      }
     },
     {
       "id": "G06",
@@ -165,7 +260,12 @@
       "status": "in_progress",
       "evidence": [
         "4 pruebas de cortes sólidos: áreas, hueco interior, atributos y sólido rotado; pendiente de validación visual."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Inspeccionar rellenos sólidos con huecos/rotaciones en visor, imagen, vídeo y PDF; cuatro tests geométricos no cierran aceptación visual.",
+        "acceptance": "Pared con puerta, ventana y encuentro oblicuo presenta corte sólido sin tapar el vacío real. Coinciden altura/forma en visor, PNG, vídeo y PDF. Geometría abierta importada se diagnostica. Foto HD exige cierre compatible o bloqueo explicativo; un stencil no se da por exportado al path tracer."
+      }
     },
     {
       "id": "I01",
@@ -173,7 +273,12 @@
       "status": "in_progress",
       "evidence": [
         "Instancias vinculadas a una revisión inmutable por hash; hacer única y actualizar una/todas."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Ensayar revisiones inmutables, hacer única y actualizar una/todas sin alterar instancias ajenas ni perder procedencia.",
+        "acceptance": "Cambiar un sofá vinculado actualiza solo las instancias elegidas; hacer único rompe el vínculo de forma reversible. Un proyecto antiguo no cambia silenciosamente por actualizar el catálogo."
+      }
     },
     {
       "id": "I02",
@@ -181,7 +286,12 @@
       "status": "in_progress",
       "evidence": [
         "Reimportación de GLB con comparación de fuente anterior/nueva/local, IDs estables o revisión explícita por jerarquía; variantes/materiales y colocación conservados. 3 pruebas y selector real de archivos en navegador pasan."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Completar ida/vuelta nativa con fuentes editadas y cambios locales simultáneos, conflictos explícitos, variantes y colocación conservadas.",
+        "acceptance": "Modificar y reexportar una escena real desde cada programa objetivo; reimportar sin perder ajustes seleccionados. Nombres duplicados y nodos eliminados no generan emparejamientos silenciosos ni referencias huérfanas."
+      }
     },
     {
       "id": "I03",
@@ -189,7 +299,12 @@
       "status": "in_progress",
       "evidence": [
         "Unidades m/cm/mm/in/ft y ejes Y/Z en importación, almacenados en el vínculo."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Revisar anclajes, origen, unidades y medidas del catálogo; distinguir medida geométrica de medida comercial documentada.",
+        "acceptance": "Catálogo puede copiar piezas o enlazar una revisión de manera explícita. Mueble blanco/negro/cristal reconocible en miniatura; medidas correctas tras importar/duplicar/reemplazar. Un pack no pierde texturas ni créditos."
+      }
     },
     {
       "id": "I04",
@@ -197,7 +312,12 @@
       "status": "in_progress",
       "evidence": [
         "Controles físicos de vidrio, IOR, absorción, barniz, emisión y fuerza normal. Prueba preserva texturas y defines PHYSICAL al convertir material."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar canales PBR importables, UV/diagnóstico, tamaño físico/rotación, pipeta y alcance cara/instancia/definición, con persistencia.",
+        "acceptance": "Baldosa de 60 cm conserva escala al redimensionar sala; veta y juntas previsibles; textura ausente/UV inválida tiene diagnóstico. Mismo material exportado y reabierto conserva aspecto dentro de límites documentados."
+      }
     },
     {
       "id": "I05",
@@ -205,7 +325,12 @@
       "status": "in_progress",
       "evidence": [
         "109 GLB locales validados por hashes y gltf-validator; 22 PBR Poly Haven 2K y 31 Kenney añadidos. Créditos CC0 por pieza; dimensiones de origen/referencia explícitas. Pendiente revisión visual del conjunto. examples/catalog-validation.json"
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "109 modelos verificados en producción. Revisar visualmente todas las categorías/plantillas, créditos y dimensiones; no declarar dimensión comercial exacta sin fuente.",
+        "acceptance": "Un ambiente completo se monta sin corregir manualmente unidades, sombras o apoyos de todas las piezas. Priorizar calidad y cobertura de usos sobre una cifra de miles de assets."
+      }
     },
     {
       "id": "I06",
@@ -213,7 +338,12 @@
       "status": "in_progress",
       "evidence": [
         "Puente Blender detecta instalación, abre copia con panel Guardar para Atelier y recupera GLB mediante revisión de diferencias. Blender 5.1.2 real: importa, guarda blend y exporta GLB con bridge. Falta prueba de botón nativo y revisión completa del reimportado."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Probar botón Blender y retorno nativo completo. Conseguir fixtures reales SketchUp/Unity, registrar versiones y diferencias; mantener claros los formatos no admitidos.",
+        "acceptance": "Fixtures reales y versiones de exportadores registradas; medidas, jerarquía y materiales comprobados. Cada incompatibilidad produce informe preciso. Una animación/skin no admitida no se ignora ni se promete convertida."
+      }
     },
     {
       "id": "R01",
@@ -221,7 +351,15 @@
       "status": "in_progress",
       "evidence": [
         "Lightmaps UV2 reales con xatlas local, 2–4 rebotes, borrador/equilibrada/alta, progreso y cancelación. Portador GLB inmutable con PNG lineal y escala HDR. QA guardado/reapertura de 3 mallas y descarte de mapa obsoleto; bake-persist-1.0.json. Publicación y vídeo integrados, QA nativa pendiente."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Probar horneado de piso completo en nativo, cancelar, invalidación y recursos liberados; reapertura/portable/publicación/vídeo con la misma luz.",
+        "acceptance": "Interior día/noche de referencia; guardar/reabrir/publicar conserva iluminación. Cambios de geometría/luz invalidan lo necesario; una pieza movida no conserva una sombra imposible sin indicación.",
+        "integrationFindings": [
+          "PRESENTATION_ASSETS"
+        ]
+      }
     },
     {
       "id": "R02",
@@ -230,13 +368,26 @@
       "evidence": [
         "Paneles RectAreaLight con flujo, dimensiones y orientación; sombras suaves en cálculo/HD. Sol ajusta frustum a extensión del modelo. Sin HDRI/probes personalizados aún.",
         "HDR Radiance local empaquetado, PMREM, rotación/intensidad y cielo; area lights físicas y materiales transmisión/IOR/clearcoat. QA de render y empaquetado pendiente con ejecutable nativo."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Validar blancos/negros/cristal/espejo, HDR y día/noche en cada renderer; cerrar controles/perfiles admitidos. IES/probes siguen condicionados al prototipo.",
+        "acceptance": "Blancos conservan detalle, piezas oscuras se distinguen y no flotan; cristal, espejo y metal funcionan en sus límites. Cambiar ambiente no altera escala/colisiones ni rompe la vista de catálogo.",
+        "integrationFindings": [
+          "PRESENTATION_ASSETS"
+        ]
+      }
     },
     {
       "id": "R03",
       "title": "Optimización y calidad adaptada",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "missing",
+        "remaining": "Implementar perfiles y preflight de capacidad tras medir D02; optimizar cuellos con LOD/instancias/culling/texturas cuando corresponda y probar que conserva identidad.",
+        "acceptance": "Fixtures A/B/C con mismos datos y perfil documentado alcanzan objetivos D02 o presentan un límite explícito. Ninguna optimización pierde identidad, selección, materiales ni compatibilidad de reimportación."
+      }
     },
     {
       "id": "R04",
@@ -245,7 +396,15 @@
       "evidence": [
         "Bisagras/cajones con duración, inversión continua sin salto y reducir movimiento; unidad verificada. Duplicación remapea interruptores a luminarias copiadas. Audio espacial pendiente.",
         "Audio WAV/MP3/OGG convertido a PCM local, audio espacial HRTF en paseo/XR y mezcla determinista con cámara en MP4. QA: energía estéreo orientada y publicación con recurso; codificador nativo emite H264/AAC real. Control de volumen espacial añadido."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Comprobar comportamiento/audio en paseo, publicación y MP4 final, retroceso temporal, volumen y sincronía; simulación PCM no sustituye escucha/decodificación.",
+        "acceptance": "Mismo instante y estado en visor, previsualización y MP4. Mutear no cambia tiempos; abandonar sala detiene fuentes innecesarias. Movimiento de cabeza añadido desactivado siempre en XR.",
+        "integrationFindings": [
+          "PRESENTATION_ASSETS"
+        ]
+      }
     },
     {
       "id": "R05",
@@ -254,7 +413,12 @@
       "evidence": [
         "PNG real 480x270 en Edge: 44 muestras, refinado hasta 68; .local-test/photo-1.0.png. Integración de panel pendiente de QA y build nativo."
       ],
-      "condition": "Independiente de R01: no espera a lightmaps. Admitir solo materiales y combinaciones verificadas, con alternativa raster explícita cuando el dispositivo no sea compatible."
+      "condition": "Independiente de R01: no espera a lightmaps. Admitir solo materiales y combinaciones verificadas, con alternativa raster explícita cuando el dispositivo no sea compatible.",
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Validar panel nativo a 1080p, refinado/pausa/guardar/repetición, materiales y fallback; evidencia actual específica 480x270, sin DOF.",
+        "acceptance": "PNG real de interior con reflejo, vidrio y sombras, revisado a resolución objetivo; repetir sesiones sin fuga GPU, cancelar/pérdida de contexto recuperables, sin envíos externos ni overlays de selección. Registrar resolución, muestras, bounces y tiempos de preparación/render por GPU. 5/10 s es un preset de tiempo, nunca garantía de convergencia. Contrastar versión Three/BVH del repo antes de fijar dependencia."
+      }
     },
     {
       "id": "N01",
@@ -263,7 +427,12 @@
       "evidence": [
         "Mapa con teletransporte validado y vistas con nombre, renombrado/publicación. QA navegador: 2 salas, salto al estudio a 1,65 m, cero errores.",
         "Mapa/vistas guardadas y saltos comprobados; mapa de escenas importadas aún pendiente."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar mapa de escenas importadas y ensayar vistas/saltos desde publicación con suelo/ruta válidos y escalas distintas.",
+        "acceptance": "Recorrer todas las salas y volver al punto anterior sin perder orientación; clic de sala en árbol respeta ajuste de encuadrar/conservar. Cambiar vista no modifica el modelo."
+      }
     },
     {
       "id": "N02",
@@ -273,13 +442,27 @@
         "A* sobre suelo real, cápsula y segmentos validados; ruta rodea pared y rechaza islas, prueba cancelación. Colisión corrige cámara encerrada dentro de sólido y separa ocultación de vista de presencia física.",
         "Capsule real BVH con importaciones shell y suelo bidireccional; búsqueda A* con elevación por pasos. Pruebas sube/baja escalera, techo bajo, ruta entre plantas y rechazo sin escalera pasan.",
         "Corregido falso sólido en huecos de muros compuestos: cruces coincidentes entrada/salida se cancelan. Piso de 5 estancias: las 4 rutas desde pasillo pasan y máscara de paredes permanece estable en 48 fotogramas."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "QA nativa del piso con puertas/obstáculos cambiantes, techos bajos, desniveles y rutas inaccesibles; confort físico sin cruces de muros.",
+        "acceptance": "No atravesar tabiques ni caer fuera; pasar por hueco abierto y parar ante hoja cerrada. Ruta sin conexión explica el problema. D03 usa la misma escala y límites físicos."
+      }
     },
     {
       "id": "N03",
       "title": "Presentación interactiva y comparación",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar estado separado del visitante, capítulos/hotspots y retorno manual; cambiar variantes sin mover cámara ni guardar accidentalmente en el proyecto.",
+        "acceptance": "Cambiar sofá/material y propuesta no cambia posición del visitante ni guarda accidentalmente. Exportación conserva estado inicial elegido; contraste y foco correctos con dos comparaciones simultáneas.",
+        "integrationFindings": [
+          "PRESENTATION_ASSETS",
+          "PRESENTATION_SCENARIOS"
+        ]
+      }
     },
     {
       "id": "N06",
@@ -289,7 +472,15 @@
         "4 pruebas de estados independientes, recuperación, validación y compatibilidad legacy pasan. Publicación ampliada pendiente de prueba.",
         "Comparador con dos cámaras sincronizadas: 1240x342 ambos lienzos, cortina 70%, sin errores de página. Estado antiguo restaurable y publicación con escenario privado filtrado."
       ],
-      "condition": "Primera entrega sobre snapshots existentes; no necesita esperar al nuevo editor de muros. Coordinar con N03 y R05 para publicar/exportar cada estado."
+      "condition": "Primera entrega sobre snapshots existentes; no necesita esperar al nuevo editor de muros. Coordinar con N03 y R05 para publicar/exportar cada estado.",
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Probar escenarios completos con cambios de paredes/luces/materiales y salida PNG/PDF/web, cámara común y exclusión de datos privados.",
+        "acceptance": "Antes con tabique y después sin él, con muebles/materiales/luces distintos; alternar y deslizar sin perder cámara ni contaminar el otro escenario. Guardar/reabrir/portable y migración conservan todos los estados y assets. PNG/PDF y publicación web permiten la comparación; medir memoria de doble render y liberar recursos. Etiquetar diferencias si se mantiene distinta exposición intencionadamente.",
+        "integrationFindings": [
+          "PRESENTATION_SCENARIOS"
+        ]
+      }
     },
     {
       "id": "N04",
@@ -297,14 +488,24 @@
       "status": "in_progress",
       "evidence": [
         "Panel XR 3D para variantes, rayos con oclusión, acción de mando, viñeta y limpieza; prueba de panel simulada, hardware físico pendiente."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "external_validation",
+        "remaining": "Interacción XR y panel simulados existen. Falta sesión física por runtime/dispositivo, locomoción, manos/mandos, permisos, reconexión y confort.",
+        "acceptance": "Aprobar D03 con diez minutos de navegación y variantes, recuperar foco/seguimiento, salir/reentrar sin deriva, sin traslación duplicada del movimiento físico ni head bob sintético. Lista concreta de entornos aprobados."
+      }
     },
     {
       "id": "N05",
       "title": "Reproductor nativo si la matriz lo exige",
       "status": "not_started",
       "evidence": [],
-      "condition": "Condicional: ejecutar únicamente si D03 demuestra la necesidad; completar antes de cerrar N04 en esa ruta nativa."
+      "condition": "Condicional: ejecutar únicamente si D03 demuestra la necesidad; completar antes de cerrar N04 en esa ruta nativa.",
+      "closureReview": {
+        "implementation": "conditional",
+        "remaining": "Construir reproductor nativo solo si D03 demuestra necesidad; no es un motor adicional obligatorio por mención de Unity/Godot.",
+        "acceptance": "Misma escala, posiciones, variantes, rutas y estados en navegador y reproductor. Instalación/runtime/actualización comprobados. Si no aporta una mejora necesaria, documentar decisión y no añadirlo."
+      }
     },
     {
       "id": "V01",
@@ -312,7 +513,12 @@
       "status": "in_progress",
       "evidence": [
         "Timeline editable (orden, duración, seek, marcadores) probado con UI 1200x720. Cámara de clip estable para paredes y balanceo de paseo opcional determinista; falta secuencia vídeo final."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Probar montaje de al menos tres salas y tomas/alturas/transiciones/eventos en preview y MP4 1080p con el mismo resultado.",
+        "acceptance": "Editar un recorrido de tres salas sin volver a crearlo; previsualizar/scrub da el mismo estado que el frame exportado. Curvas no atraviesan paredes por overshoot y deshacer restaura la secuencia."
+      }
     },
     {
       "id": "V02",
@@ -320,7 +526,12 @@
       "status": "in_progress",
       "evidence": [
         "Eventos de variantes, luces y comportamientos por tiempo con reconstrucción al retroceder; audio espacial mezclado en PCM estéreo. Helper Windows emite H264/AAC con pista importada. .local-test/audio-1.0.json"
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Verificar luces, variantes, puertas y audio en vídeo final, seek hacia atrás y sincronía de pistas, incluidos recursos ausentes.",
+        "acceptance": "Buscar hacia atrás/adelante o exportar frames fuera de orden reproduce el mismo estado. Audio A/V dentro de un frame del perfil y recursos persistentes al compartir el proyecto."
+      }
     },
     {
       "id": "V03",
@@ -331,7 +542,12 @@
         "Rust verifica que un fallo conserva PNG y que un último fotograma corrupto se regenera al continuar.",
         "Pausa conserva fotogramas y snapshot; cancelar elimina solo su trabajo. Pruebas de reanudación con el proyecto original y limpieza de renderizadores pasan."
       ],
-      "condition": "4K y redistribución opcional de FFmpeg requieren evaluación técnica y de licencias de los binarios elegidos."
+      "condition": "4K y redistribución opcional de FFmpeg requieren evaluación técnica y de licencias de los binarios elegidos.",
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar cola de trabajos y QA end-to-end 1080p con helper Windows: pausa/reinicio/reintento, disco insuficiente, cancelación y decodificación completa. Límite actual 1920 px/180 s; 4K condicional.",
+        "acceptance": "Trabajo largo, disco insuficiente, encoder ausente y cierre/reinicio recuperables. Resultado solo tras validar archivo. 1080p completo obligatorio; 4K habilitado tras ensayo específico de memoria/tiempo/decodificación."
+      }
     },
     {
       "id": "V04",
@@ -340,13 +556,26 @@
       "evidence": [
         "Papelera de exportaciones con recuperación de archivo; prueba nativa de eliminar/recuperar y límites de ruta pasa.",
         "Papelera recuperable y registros individuales resistentes a corrupción; pruebas de interrupción tras mover y antes de registrar pasan."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Completar reconexión de archivos movidos/ausentes, procedencia/revisión, repetir ajustes y agrupación; comprobar papelera e historial tras reinicio y concurrencia.",
+        "acceptance": "Renombrar/mover un MP4 fuera de la app no rompe la galería; exportaciones simultáneas no pierden registros. Vista y archivo correctos tras reiniciar, fallar o cancelar."
+      }
     },
     {
       "id": "V05",
       "title": "Web y documentos derivados del mismo proyecto",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Web/PNG/GLB/presupuesto PDF existentes. Faltan PDF técnico a escala, cantidades netas/brutas, CSV y preflight completo; comprobar publicación autónoma y URL real.",
+        "acceptance": "Publicación independiente sin editor y con rutas Unicode; URL inaccesible no se presenta como publicada. PDF multipágina/idiomas inspeccionado, fotos HD y antes/después incluidos cuando se eligen, totales derivados de geometría/entradas reales sin precios inventados.",
+        "integrationFindings": [
+          "PRESENTATION_ASSETS"
+        ]
+      }
     },
     {
       "id": "V06",
@@ -355,26 +584,46 @@
       "evidence": [
         "GLB y USDZ reales del sofá: dimensiones preservadas, base Y=0, metersPerUnit=1. Publicación mantiene privados excluidos. Sesión de colocación AR física pendiente."
       ],
-      "condition": "1.0 incluye piezas y conjuntos acotados. AR de un piso completo sobre el espacio real se evalúa después; no hay hosting automático implícito. No espera a terminar V05: aprovecha el publicador actual y se integra con él."
+      "condition": "1.0 incluye piezas y conjuntos acotados. AR de un piso completo sobre el espacio real se evalúa después; no hay hosting automático implícito. No espera a terminar V05: aprovecha el publicador actual y se integra con él.",
+      "closureReview": {
+        "implementation": "external_validation",
+        "remaining": "GLB/USDZ y QR implementados para piezas. Ensayar Android/iPhone físicos a escala, variante, permisos, cancelación y retorno con URL HTTPS accesible.",
+        "acceptance": "Escanear desde Android e iPhone físicos, colocar y comprobar escala 1:1, orientación, material y variante; cancelar/volver, permisos denegados, recurso ausente y dispositivo sin AR. El QR no apunta a localhost ni a un blob del PC. La UI del configurador no se promete dentro de Quick Look/Scene Viewer; registrar variante y límites de materiales antes de abrir."
+      }
     },
     {
       "id": "Q01",
       "title": "Ocho idiomas completos",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "missing",
+        "remaining": "Implementar los ocho idiomas completos, mensajes/formatos, persistencia y fuentes PDF CJK/hindi; no hay infraestructura de traducción completa.",
+        "acceptance": "Cada idioma anunciado cubre todas las pantallas, errores y exportaciones. Pruebas de expansión de texto, CJK/hindi, fuentes embebidas y selección persistente sin reinicio destructivo."
+      }
     },
     {
       "id": "Q02",
       "title": "Accesibilidad y regresión visual",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Auditar todas las pantallas y estados, DPI, teclado, lector de pantalla, contraste y movimiento; corregir antes de aceptar la candidata.",
+        "acceptance": "Las ocho tareas críticas se completan por teclado; modales atrapan/restauran foco correctamente, mensajes tienen contexto y toda acción principal permanece accesible. Ensayo real de lector de pantalla."
+      }
     },
     {
       "id": "Q03",
       "title": "Instalación limpia y actualización",
       "status": "not_started",
       "evidence": [],
-      "condition": "Aplicar Authenticode cuando se disponga del certificado/servicio; no afirmar que elimina cualquier aviso de Windows."
+      "condition": "Aplicar Authenticode cuando se disponga del certificado/servicio; no afirmar que elimina cualquier aviso de Windows.",
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Unificar versiones y comprobar instalación limpia, actualización/recuperación, asociación/segunda instancia, rutas Unicode, WebView2 y conservación de datos con binario exacto. Resolver discrepancia de instalación actual.",
+        "acceptance": "Instalar, abrir portable, activar, exportar, actualizar y desinstalar sin perder proyectos/autoridad. Ensayar paquete exacto en máquina limpia con WebView2/FFmpeg ausentes y rutas Unicode."
+      }
     },
     {
       "id": "Q04",
@@ -382,13 +631,23 @@
       "status": "in_progress",
       "evidence": [
         "Copia cifrada Argon2id 64 MiB/3 pasos + AES-256-GCM, archivo portable de autoridad y licencias, restauración DPAPI con conservación previa. 4 pruebas nativas de emisor pasan, incluyendo perfil/carpeta nueva, firma anterior, contraseña incorrecta, manipulación y rutas maliciosas. UI añadida; falta validación instalada."
-      ]
+      ],
+      "closureReview": {
+        "implementation": "implemented_pending_acceptance",
+        "remaining": "Compilar e instalar emisor actualizado y ensayar UI de emisión 30 días/Llaves/renovación/backup/restauración; preservar autoridad y probar rechazo en otro equipo.",
+        "acceptance": "Restaurar una copia de prueba y verificar licencias emitidas anteriormente sin revelar clave. Renovación no duplica accidentalmente; otro equipo/reloj alterado/firma dañada se tratan con mensajes concretos. Transferencia implica política explícita; offline no equivale a revocación."
+      }
     },
     {
       "id": "Q05",
       "title": "Release candidata basada en evidencia",
       "status": "not_started",
-      "evidence": []
+      "evidence": [],
+      "closureReview": {
+        "implementation": "partial",
+        "remaining": "Ejecutar gates completos y workflow de distribución; no existe candidata 1.0 aceptada. Verificar binario/ZIP/hash, instalación y acceso reales, entregar solo instalador.",
+        "acceptance": "Cada P0/P1 aceptado o condición resuelta antes de etiquetar; ninguna función solo visual se marca terminada. Instalador y ZIP sin claves, generador, documentos internos o puertos de QA, con avisos legales necesarios. Foto HD, cortina, calco PDF, pasos, secciones y AR de piezas cuentan con evidencia específica."
+      }
     }
   ],
   "externalValidation": [
@@ -401,7 +660,7 @@
     "installed": false,
     "zipPrepared": false
   },
-  "updated": "2026-09-26T19:44:19.382Z",
+  "updated": "2026-09-26T20:04:39.838Z",
   "additions": {
     "gamepad": {
       "status": "in_progress",
@@ -428,8 +687,92 @@
       "private": true,
       "evidence": [
         "Repositorio privado publicado en calinrus-dev/Atelier-3D. CI de main c34d5c8 completada en GitHub: Linux (editor/documentos/navegador) y Windows (pruebas nativas) correctos. https://github.com/calinrus-dev/Atelier-3D/actions/runs/36265695564",
-        "Publicación/instalación de release todavía no ejecutada."
+        "Publicación/instalación de release todavía no ejecutada.",
+        "CI del código auditado a8b845a completada: Linux y Windows correctos. https://github.com/calinrus-dev/Atelier-3D/actions/runs/36267129578. Workflow de distribución final aún pendiente."
       ]
     }
+  },
+  "lastRecordedInstalledBaseline": "0.9.5",
+  "closureAudit": {
+    "sourceCommit": "a8b845a56697903d66fe432d2e32e7c47bfdae0e",
+    "document": "docs/CIERRE_1_0_ES.md",
+    "releaseReady": false,
+    "scopeTasks": 48,
+    "installation": {
+      "status": "unverified_context_discrepancy",
+      "historical": "Informes 0.9.5 presentes; no equivalen a comprobación actual.",
+      "toolContextVersion": "0.6.0",
+      "normalWindowsProcess": "Ejecutable no encontrado en ruta esperada.",
+      "desktopAppShortcut": false,
+      "desktopDistributionZip": false,
+      "issuerVersion": "0.9.5",
+      "issuerKeysFolder": true,
+      "evidence": "C:/Users/calin/.codex/atelier-desktop-audit-fixed.json"
+    },
+    "verification": {
+      "unit": {
+        "passed": 131,
+        "files": 35,
+        "rerun": "2026-09-26",
+        "command": "npm test -- --reporter=dot"
+      },
+      "production": {
+        "files": 295,
+        "models": 109,
+        "command": "node scripts/check-production.mjs",
+        "limit": "Build web existente, no instalador 1.0."
+      },
+      "e2e": {
+        "passed": 4,
+        "scope": "Mismo commit, ejecución anterior; editor, IFC/PDF, tutorial y workspace."
+      },
+      "ci": {
+        "commit": "a8b845a56697903d66fe432d2e32e7c47bfdae0e",
+        "linux": "success",
+        "windows": "success",
+        "url": "https://github.com/calinrus-dev/Atelier-3D/actions/runs/36267129578"
+      }
+    },
+    "versionMismatch": {
+      "manifests": "0.9.5",
+      "publication": "0.9.5",
+      "aboutText": "1.0"
+    },
+    "acceptanceOrder": [
+      "fixtures_ci",
+      "editing_data",
+      "visual_navigation_languages",
+      "exports",
+      "candidate_install_issuer",
+      "desktop_delivery"
+    ],
+    "exclusions": "Condiciones del plan conservadas: reproductor nativo según matriz XR, 4K tras ensayo, Authenticode cuando haya certificado, AR de piezas sin hosting implícito. No se eliminan tareas aceptadas por estar pendientes.",
+    "integrationFindings": [
+      {
+        "id": "PRESENTATION_ASSETS",
+        "priority": "P0",
+        "status": "code_review_not_reproduced",
+        "path": "apps/desktop/src/workspace/usePresentation.ts",
+        "finding": "El cargador ignora el hash y additionalAssets; devuelve bytes de la escena al solicitar HDR/audio/lightmaps.",
+        "tasks": [
+          "R01",
+          "R02",
+          "R04",
+          "N03",
+          "V05"
+        ]
+      },
+      {
+        "id": "PRESENTATION_SCENARIOS",
+        "priority": "P0",
+        "status": "code_review_not_reproduced",
+        "path": "apps/desktop/src/workspace/usePresentation.ts",
+        "finding": "publication se invoca sin scenarios; snapshots quedan vacíos en la presentación interna.",
+        "tasks": [
+          "N03",
+          "N06"
+        ]
+      }
+    ]
   }
 }

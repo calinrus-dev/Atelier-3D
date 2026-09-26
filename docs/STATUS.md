@@ -1,6 +1,12 @@
-# Estado real · 0.9.5 · 26/09/2026
+# Estado actual · preparación de 1.0 · 26/09/2026
 
-## Entrega 0.9.5
+**La 1.0 sigue en desarrollo, sin instalador/ZIP final ni instalación aceptada.** Véase la [auditoría completa de cierre](CIERRE_1_0_ES.md) y la revisión individual de las 48 tareas en [RELEASE_1_0_PROGRESS.json](RELEASE_1_0_PROGRESS.json).
+
+Sobre `a8b845a`: App.tsx modularizado (33 líneas), 131 pruebas unitarias repetidas correctamente, cuatro E2E del mismo commit y 109 modelos presentes en el build web comprobado. Quedan implementación, validación integral y entrega; el refactor no cierra esos bloques.
+
+**La instalación histórica no se considera verificada hoy.** El escritorio observado no contiene acceso a la app ni ZIP. Las lecturas desde la sesión de herramientas y un proceso Windows separado discrepan sobre el ejecutable; el emisor 0.9.5 y `Llaves` sí están. Resolver rutas/contextos y verificar la candidata instalada sin perder proyectos, activación o autoridad. Las afirmaciones siguientes son el registro histórico de 0.9.5, no una comprobación actual.
+
+## Registro histórico de entrega 0.9.5
 
 La aplicación Windows x64 y el generador privado están actualizados a 0.9.5. La instalación conserva el proyecto anterior, la activación y la autoridad emisora. La distribución pública contiene únicamente el instalador; documentación interna, informes, generador y licencias quedan fuera. Los avisos legales necesarios siguen accesibles dentro de la aplicación. Integración Authenticode preparada, **binarios sin firmar** al no disponer de certificado.
 

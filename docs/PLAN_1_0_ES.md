@@ -1,5 +1,7 @@
 # Atelier 3D · Plan 1.0
 
+**Revisión posterior de cierre:** [Qué falta para instalar y distribuir la 1.0](CIERRE_1_0_ES.md). Este documento conserva la propuesta y auditoría de base; el estado actualizado de las 48 tareas está en [RELEASE_1_0_PROGRESS.json](RELEASE_1_0_PROGRESS.json).
+
 26 de septiembre de 2026. Base auditada: **0.9.5 · ec95554**. Plan propuesto; no cambia el estado de implementación de la 0.9.5.
 
 [Abrir la vista navegable](plan-1.0/index.html) · [Estado de producto](STATUS.md) · [Informe de pruebas](QA_REPORT.md)

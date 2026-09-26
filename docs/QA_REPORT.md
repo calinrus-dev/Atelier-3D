@@ -1,4 +1,12 @@
-# Informe de pruebas · Atelier 3D 0.9.5
+# Informe de pruebas · Atelier 3D
+
+## Revisión de cierre 1.0 · 26/09/2026
+
+Base `a8b845a56697903d66fe432d2e32e7c47bfdae0e`. Se repiten `npm test -- --reporter=dot`: **131/131, 35 archivos**; `node scripts/check-production.mjs`: **295 archivos, 109 modelos**, sin documentación interna, emisor ni API de desarrollo en el build web existente. Los cuatro E2E, tipos, lint y build correctos pertenecen a la ejecución anterior del mismo commit; no se presentan como una nueva prueba instalada.
+
+La [auditoría de cierre](CIERRE_1_0_ES.md) distingue código pendiente, pruebas locales parciales, condiciones físicas y entrega. Los 48 criterios se conservan en `RELEASE_1_0_PROGRESS.json`, campo `closureReview` por tarea. Todavía no se han ejecutado la candidata 1.0 instalada, su MP4 completo 1080p, la matriz física ni su ZIP final. Los informes de 0.9.5 siguientes no acreditan esas comprobaciones. La instalación actual también requiere reconciliar los contextos/rutas de Windows observados.
+
+CI del código auditado `a8b845a` completada en GitHub: Linux y Windows correctos ([ejecución 36267129578](https://github.com/calinrus-dev/Atelier-3D/actions/runs/36267129578)). La compilación y prueba de distribución final sigue pendiente.
 
 ## Pruebas 0.9.5 · 26/09/2026
 

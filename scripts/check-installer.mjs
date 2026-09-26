@@ -61,7 +61,13 @@ try {
     }
   }
   if (!browser) throw Error("No se pudo abrir el ejecutable instalado.");
-  const page = browser.contexts()[0].pages()[0];
+  const context = browser.contexts()[0];
+  if (!context) throw Error("WebView2 no ha creado su contexto de navegador.");
+  // CDP can accept a connection before Tauri creates the first page on a clean
+  // Windows profile. Wait for that page instead of racing WebView2 startup.
+  const page =
+    context.pages()[0] ??
+    (await context.waitForEvent("page", { timeout: 30000 }));
   page.on("pageerror", (e) => errors.push(e.message));
   await expect(
     page.getByRole("heading", { name: "Licencia de este equipo" }),

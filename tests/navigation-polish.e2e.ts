@@ -37,9 +37,19 @@ test("controller works from the walk toolbar, pauses for fields and resumes with
     .toBeTruthy();
   await page.waitForTimeout(250);
   const camera = () => page.locator("body").getAttribute("data-camera");
+  const frames = () =>
+    page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+  // A software GPU can spend seconds compiling the first frame. Keep the
+  // virtual stick neutral until the polling loop has actually run.
+  await frames();
   const before = await camera();
   await page.evaluate("window.testPadAxes = [0, 0, 1, 0]");
-  await expect.poll(camera).not.toBe(before);
+  await expect.poll(camera, { timeout: 30000 }).not.toBe(before);
   await page.evaluate(() => {
     const field = document.createElement("input");
     field.id = "navigation-field";
@@ -52,8 +62,8 @@ test("controller works from the walk toolbar, pauses for fields and resumes with
   expect(await camera()).toBe(paused);
   await button.focus();
   await page.evaluate("window.testPadAxes = [0, 0, 0, 0]");
-  await page.waitForTimeout(250);
+  await frames();
   await page.evaluate("window.testPadAxes = [0, 0, -1, 0]");
-  await expect.poll(camera).not.toBe(paused);
+  await expect.poll(camera, { timeout: 30000 }).not.toBe(paused);
   expect(errors).toEqual([]);
 });

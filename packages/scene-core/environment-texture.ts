@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   DataTexture,
   EquirectangularReflectionMapping,
@@ -15,15 +16,17 @@ export const setEnvironmentTexture = (root: Object3D, texture: DataTexture) =>
   textures.set(root, texture);
 export function parseEnvironment(bytes: ArrayBuffer) {
   if (bytes.byteLength > 50 * 1024 * 1024)
-    throw Error("El HDR admite hasta 50 MB.");
+    throw Error(uiText("El HDR admite hasta 50 MB."));
   const header = new TextDecoder().decode(
     new Uint8Array(bytes, 0, Math.min(4096, bytes.byteLength)),
   );
   const dimensions = header.match(/\n-Y (\d+) \+X (\d+)\s/);
   if (!header.startsWith("#?RADIANCE") && !header.startsWith("#?RGBE"))
-    throw Error("Se requiere un entorno Radiance HDR.");
+    throw Error(uiText("Se requiere un entorno Radiance HDR."));
   if (!dimensions)
-    throw Error("Orientación HDR no compatible. Exporta una panorámica -Y +X.");
+    throw Error(
+      uiText("Orientación HDR no compatible. Exporta una panorámica -Y +X."),
+    );
   const height = Number(dimensions[1]),
     width = Number(dimensions[2]);
   if (
@@ -34,7 +37,7 @@ export function parseEnvironment(bytes: ArrayBuffer) {
     width * height > 8388608
   )
     throw Error(
-      "El entorno admite hasta 8 megapíxeles y 8192 píxeles por lado.",
+      uiText("El entorno admite hasta 8 megapíxeles y 8192 píxeles por lado."),
     );
   const parsed = new HDRLoader().setDataType(FloatType).parse(bytes);
   if (
@@ -43,7 +46,7 @@ export function parseEnvironment(bytes: ArrayBuffer) {
     parsed.width !== width ||
     parsed.height !== height
   )
-    throw Error("HDR incompleto.");
+    throw Error(uiText("HDR incompleto."));
   // PMREM's minimum cube face is 16 px; pad tiny HDR fixtures without changing radiance.
   const w = Math.max(64, width),
     h = Math.max(32, height);

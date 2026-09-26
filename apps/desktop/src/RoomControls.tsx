@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { RoomConfig } from "../../../packages/document";
 import { roomConfigSchema } from "../../../packages/document";
 import {
@@ -32,7 +33,7 @@ export function RoomControls({
         <svg
           viewBox="0 0 300 240"
           role="img"
-          aria-label={`Planta de ${w} por ${d} metros`}
+          aria-label={uiText("Planta de {0} por {1} metros", [w, d])}
         >
           <defs>
             <pattern
@@ -107,14 +108,16 @@ export function RoomControls({
           </text>
         </svg>
         <small>
-          Medidas interiores · Altura libre {value.height.toFixed(2)} m
+          {uiText("Medidas interiores · Altura libre")}{" "}
+          {value.height.toFixed(2)} m
         </small>
       </div>
       <div className="room-fields">
         {value.cells && (
           <p className="field-help">
-            Planta combinada: la envolvente no escala los muebles. Altura,
-            espesor y huecos siguen siendo editables.
+            {uiText(
+              "Planta combinada: la envolvente no escala los muebles. Altura, espesor y huecos siguen siendo editables.",
+            )}
           </p>
         )}
         <div className="double">
@@ -123,10 +126,10 @@ export function RoomControls({
               key={k}
               label={
                 [
-                  "Ancho interior",
-                  "Fondo interior",
-                  "Altura libre",
-                  "Espesor de pared",
+                  uiText("Ancho interior"),
+                  uiText("Fondo interior"),
+                  uiText("Altura libre"),
+                  uiText("Espesor de pared"),
                 ][i]
               }
               unit="m"
@@ -137,9 +140,14 @@ export function RoomControls({
           ))}
         </div>
         <fieldset>
-          <legend>Paredes</legend>
+          <legend>{uiText("Paredes")}</legend>
           <div className="wall-toggles">
-            {["Norte", "Este", "Sur", "Oeste"].map((label, i) => (
+            {[
+              uiText("Norte"),
+              uiText("Este"),
+              uiText("Sur"),
+              uiText("Oeste"),
+            ].map((label, i) => (
               <label className="check" key={label}>
                 <input
                   type="checkbox"
@@ -161,12 +169,13 @@ export function RoomControls({
             checked={value.ceiling}
             onChange={(e) => set({ ...value, ceiling: e.target.checked })}
           />
-          Incluir techo
+          {uiText("Incluir techo")}
         </label>
         <SlabOpeningsPanel value={value} onChange={set} />
         <p className="field-help">
-          La vista abierta oculta las caras que tapan el interior. El recorrido
-          muestra la estancia completa.
+          {uiText(
+            "La vista abierta oculta las caras que tapan el interior. El recorrido muestra la estancia completa.",
+          )}
         </p>
       </div>
     </div>

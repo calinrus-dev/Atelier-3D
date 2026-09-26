@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { descendants, libraryVisible } from "../../../../../packages/document";
 import { saveLibrary } from "../../backend";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -51,19 +52,19 @@ export function LibraryDrawer(props: Input) {
                 aria-pressed={resourceTab === "library"}
                 onClick={() => setResourceTab("library")}
               >
-                Biblioteca
+                {uiText("Biblioteca")}
               </button>
               <button
                 aria-pressed={resourceTab === "scene"}
                 onClick={() => setResourceTab("scene")}
               >
-                Recursos de esta escena
+                {uiText("Recursos de esta escena")}
               </button>
-              <span>Recursos disponibles en este proyecto</span>
+              <span>{uiText("Recursos disponibles en este proyecto")}</span>
             </div>
             <input
-              placeholder="Buscar recursos…"
-              aria-label="Buscar recursos"
+              placeholder={uiText("Buscar recursos…")}
+              aria-label={uiText("Buscar recursos")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -72,7 +73,7 @@ export function LibraryDrawer(props: Input) {
             className="asset-strip"
             ref={stripRef}
             tabIndex={0}
-            aria-label="Recursos desplazables"
+            aria-label={uiText("Recursos desplazables")}
           >
             {resourceTab === "scene" &&
               doc.nodes
@@ -92,8 +93,8 @@ export function LibraryDrawer(props: Input) {
                       {n.name}
                     </button>
                     <small>
-                      {descendants(doc.nodes, n.id).size - 1} elementos de
-                      jerarquía
+                      {descendants(doc.nodes, n.id).size - 1}{" "}
+                      {uiText("elementos de jerarquía")}
                     </small>
                     <button
                       onClick={() => {
@@ -102,7 +103,7 @@ export function LibraryDrawer(props: Input) {
                         setDialog("library");
                       }}
                     >
-                      Confirmar como modelo ↗
+                      {uiText("Confirmar como modelo ↗")}
                     </button>
                   </article>
                 ))}
@@ -120,33 +121,38 @@ export function LibraryDrawer(props: Input) {
                     <article key={a.id} className="asset-card">
                       <button
                         onClick={() =>
-                          void run("Preparando recurso…", () => insert(a))
+                          void run(uiText("Preparando recurso…"), () =>
+                            insert(a),
+                          )
                         }
-                        title="Insertar una instancia"
+                        title={uiText("Insertar una instancia")}
                       >
                         <img src={a.thumbnail} alt={a.name} />
                         <span>{a.name}</span>
                         <small>
                           {a.category} ·{" "}
                           {a.scope.kind === "all-projects"
-                            ? "Todos los proyectos"
+                            ? uiText("Todos los proyectos")
                             : a.scope.kind === "single-project"
-                              ? "Este proyecto"
-                              : "Varios proyectos"}
+                              ? uiText("Este proyecto")
+                              : uiText("Varios proyectos")}
                         </small>
                       </button>
                       <button
                         className="favorite"
-                        aria-label={`Favorito ${a.name}`}
+                        aria-label={uiText("Favorito {0}", [a.name])}
                         aria-pressed={a.favorite}
                         onClick={() =>
-                          void run("Actualizando biblioteca…", async () => {
-                            await saveLibrary({
-                              ...a,
-                              favorite: !a.favorite,
-                            });
-                            await refresh();
-                          })
+                          void run(
+                            uiText("Actualizando biblioteca…"),
+                            async () => {
+                              await saveLibrary({
+                                ...a,
+                                favorite: !a.favorite,
+                              });
+                              await refresh();
+                            },
+                          )
                         }
                       >
                         {a.favorite ? "★" : "☆"}
@@ -156,10 +162,11 @@ export function LibraryDrawer(props: Input) {
                 {!library.filter((a) => libraryVisible(a.scope, doc.id))
                   .length && (
                   <div className="library-empty">
-                    <h3>Tu biblioteca empieza en esta escena.</h3>
+                    <h3>{uiText("Tu biblioteca empieza en esta escena.")}</h3>
                     <p>
-                      Selecciona un grupo y pulsa «Guardar recurso». Sus
-                      originales se comparten sin duplicarlos.
+                      {uiText(
+                        "Selecciona un grupo y pulsa «Guardar recurso». Sus originales se comparten sin duplicarlos.",
+                      )}
                     </p>
                   </div>
                 )}

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { Project, SceneNode } from "../../../packages/document";
 import { nodeSchema } from "../../../packages/document";
 import { NumberField } from "./Fields";
@@ -13,12 +14,19 @@ export function StairPanel({
     tread = stairs.depth / stairs.steps;
   return (
     <section>
-      <h3>Escalera recta</h3>
+      <h3>{uiText("Escalera recta")}</h3>
       <div className="double">
         {(["width", "height", "depth", "steps"] as const).map((key, i) => (
           <NumberField
             key={key}
-            label={["Ancho útil", "Desnivel", "Desarrollo", "Peldaños"][i]}
+            label={
+              [
+                uiText("Ancho útil"),
+                uiText("Desnivel"),
+                uiText("Desarrollo"),
+                uiText("Peldaños"),
+              ][i]
+            }
             unit={key === "steps" ? "" : "m"}
             value={stairs[key]}
             onChange={(value) =>
@@ -34,18 +42,20 @@ export function StairPanel({
         ))}
       </div>
       <p className="field-help">
-        Contrahuella {(rise * 100).toFixed(1)} cm · Huella{" "}
-        {(tread * 100).toFixed(1)} cm
+        {uiText("Contrahuella")} {(rise * 100).toFixed(1)}{" "}
+        {uiText("cm · Huella")} {(tread * 100).toFixed(1)} cm
       </p>
       {(rise > 0.24 || tread < 0.2) && (
         <p role="status">
-          Revisa las proporciones. El recorrido admite escalones de hasta 24 cm;
-          una huella corta dificulta el paso.
+          {uiText(
+            "Revisa las proporciones. El recorrido admite escalones de hasta 24 cm; una huella corta dificulta el paso.",
+          )}
         </p>
       )}
       <p className="field-help">
-        La altura es el desnivel entre suelos. Ajusta los huecos de ambas
-        plantas para dejar libre el paso.
+        {uiText(
+          "La altura es el desnivel entre suelos. Ajusta los huecos de ambas plantas para dejar libre el paso.",
+        )}
       </p>
     </section>
   );

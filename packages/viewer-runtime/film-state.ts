@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Light, Mesh, MeshStandardMaterial, type Material } from "three";
 import type { Project } from "../document";
 import type { Shot, FilmEvent } from "../document/film";
@@ -15,7 +16,9 @@ export function compileEvents(shots: readonly Shot[], doc: Project) {
   for (const shot of shots.filter((s) => s.enabled)) {
     for (const event of shot.events ?? []) {
       if (event.at > shot.duration)
-        throw Error(`El evento de «${shot.name}» está fuera de su duración.`);
+        throw Error(
+          uiText("El evento de «{0}» está fuera de su duración.", [shot.name]),
+        );
       if (
         event.kind === "variant" &&
         !doc.options.some(
@@ -24,17 +27,19 @@ export function compileEvents(shots: readonly Shot[], doc: Project) {
             o.values.some((v) => v.id === event.valueId),
         )
       )
-        throw Error(`La variante de «${shot.name}» ya no existe.`);
+        throw Error(uiText("La variante de «{0}» ya no existe.", [shot.name]));
       if (
         event.kind === "light" &&
         !doc.lights?.some((l) => l.id === event.lightId)
       )
-        throw Error(`La luminaria de «${shot.name}» ya no existe.`);
+        throw Error(uiText("La luminaria de «{0}» ya no existe.", [shot.name]));
       if (
         event.kind === "behavior" &&
         !doc.nodes.some((n) => n.id === event.nodeId && n.behavior?.enabled)
       )
-        throw Error(`La interacción de «${shot.name}» ya no existe.`);
+        throw Error(
+          uiText("La interacción de «{0}» ya no existe.", [shot.name]),
+        );
       result.push({ time: start + event.at, event });
     }
     start += shot.duration;

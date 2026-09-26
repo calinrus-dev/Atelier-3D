@@ -1,4 +1,7 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { Project } from "../../../packages/document";
+import { PlanReferencesPanel } from "./PlanReferencesPanel";
+import { PassageAnalysis } from "./PassageAnalysis";
 import { defaultLighting } from "../../../packages/document";
 import {
   defaultSection,
@@ -54,7 +57,10 @@ export function PrecisionPanel({
         end[axis] = b.max[axis];
         d.measurements.push({
           id: crypto.randomUUID(),
-          name: `${doc.nodes.find((n) => n.id === selected)?.name ?? "Selección"} · ${axis.toUpperCase()}`,
+          name: uiText("{0} · {1}", [
+            doc.nodes.find((n) => n.id === selected)?.name ?? "Selección",
+            axis.toUpperCase(),
+          ]),
           a: a.toArray(),
           b: end.toArray(),
           visible: true,
@@ -73,7 +79,8 @@ export function PrecisionPanel({
     });
   return (
     <div className="precision-panel">
-      <h3>Medir y seccionar</h3>
+      <h3>{uiText("Medir y seccionar")}</h3>
+      <PlanReferencesPanel doc={doc} commit={commit} />
       {doc.nodes.some((n) => n.referenceImage) && (
         <label className="check">
           <input
@@ -86,26 +93,26 @@ export function PrecisionPanel({
               })
             }
           />
-          Mostrar plano calibrado
+          {uiText("Mostrar plano calibrado")}
         </label>
       )}
       <div className="row">
         <label>
-          Unidad de las nuevas cotas
+          {uiText("Unidad de las nuevas cotas")}
           <select
             value={unit}
             onChange={(e) => setUnit(e.target.value as typeof unit)}
           >
-            <option value="m">Metros</option>
-            <option value="cm">Centímetros</option>
-            <option value="mm">Milímetros</option>
+            <option value="m">{uiText("Metros")}</option>
+            <option value="cm">{uiText("Centímetros")}</option>
+            <option value="mm">{uiText("Milímetros")}</option>
           </select>
         </label>
         <button
           disabled={!selected || !built || (doc.measurements?.length ?? 0) > 97}
           onClick={addDimensions}
         >
-          Acotar selección · X, Y, Z
+          {uiText("Acotar selección · X, Y, Z")}
         </button>
       </div>
       <button
@@ -114,37 +121,40 @@ export function PrecisionPanel({
         disabled={!measuring && (doc.measurements?.length ?? 0) >= 100}
         onClick={() => setMeasuring(!measuring)}
       >
-        {measuring ? "Terminar medición · Esc" : "Medir dos puntos"}
+        {measuring
+          ? uiText("Terminar medición · Esc")
+          : uiText("Medir dos puntos")}
       </button>
       <p className="field-help">
-        Marca dos puntos sobre la geometría. Las cotas se guardan en coordenadas
-        del proyecto y aparecen en la imagen exportada.
+        {uiText(
+          "Marca dos puntos sobre la geometría. Las cotas se guardan en coordenadas del proyecto y aparecen en la imagen exportada.",
+        )}
       </p>
       <section>
-        <h4>Corte de sección</h4>
+        <h4>{uiText("Corte de sección")}</h4>
         <label className="check">
           <input
             type="checkbox"
             checked={section.enabled}
             onChange={(e) => change({ enabled: e.target.checked })}
           />
-          Activar sección
+          {uiText("Activar sección")}
         </label>
         <label>
-          Eje del corte
+          {uiText("Eje del corte")}
           <select
             value={section.axis}
             onChange={(e) =>
               change({ axis: e.target.value as Section["axis"] })
             }
           >
-            <option value="x">X · Lateral</option>
-            <option value="y">Y · Altura</option>
-            <option value="z">Z · Profundidad</option>
+            <option value="x">{uiText("X · Lateral")}</option>
+            <option value="y">{uiText("Y · Altura")}</option>
+            <option value="z">{uiText("Z · Profundidad")}</option>
           </select>
         </label>
         <NumberField
-          label="Posición del corte"
+          label={uiText("Posición del corte")}
           value={section.position}
           onChange={(position) => change({ position })}
         />
@@ -154,21 +164,23 @@ export function PrecisionPanel({
             checked={section.flip}
             onChange={(e) => change({ flip: e.target.checked })}
           />
-          Invertir lado visible
+          {uiText("Invertir lado visible")}
         </label>
         <p className="field-help">
-          El corte afecta al visor y al render; conserva la geometría del
-          proyecto.
+          {uiText(
+            "El corte afecta al visor y al render; conserva la geometría del proyecto.",
+          )}
         </p>
       </section>
       <section>
-        <h4>Revisar pasos</h4>
+        <h4>{uiText("Revisar pasos")}</h4>
+        <PassageAnalysis doc={doc} built={built} width={clearance} />
         <NumberField
-          label="Ancho de referencia"
+          label={uiText("Ancho de referencia")}
           unit="m"
           value={clearance}
           onChange={(n) => {
-            if (n < 0.3 || n > 2) throw Error("Usa entre 0,3 y 2 m");
+            if (n < 0.3 || n > 2) throw Error(uiText("Usa entre 0,3 y 2 m"));
             scan.current?.abort();
             setGeometry([]);
             setBusy(false);
@@ -184,12 +196,16 @@ export function PrecisionPanel({
             ))}
           </ul>
         ) : (
-          <p>No hay huecos parametrizados por debajo de esta referencia.</p>
+          <p>
+            {uiText(
+              "No hay huecos parametrizados por debajo de esta referencia.",
+            )}
+          </p>
         )}
         <p className="field-help">
-          Comprueba el ancho geométrico de puertas y pasos. No certifica
-          accesibilidad ni descuenta el espacio ocupado por muebles u hojas
-          abiertas.
+          {uiText(
+            "Comprueba el ancho geométrico de puertas y pasos. No certifica accesibilidad ni descuenta el espacio ocupado por muebles u hojas abiertas.",
+          )}
         </p>
         <button
           disabled={!built || busy}
@@ -217,19 +233,19 @@ export function PrecisionPanel({
               });
           }}
         >
-          Analizar separación entre muebles y paredes
+          {uiText("Analizar separación entre muebles y paredes")}
         </button>
         {busy && (
           <progress
             value={progress}
             max={1}
-            aria-label="Análisis de separaciones"
+            aria-label={uiText("Análisis de separaciones")}
           />
         )}
         <p className="field-help">
-          Se muestrean superficies reales a 65, 90 y 110 cm del suelo. Revisa
-          cada separación en su contexto antes de interpretarla como zona de
-          paso.
+          {uiText(
+            "Se muestrean superficies reales a 65, 90 y 110 cm del suelo. Revisa cada separación en su contexto antes de interpretarla como zona de paso.",
+          )}
         </p>
         {error && <p role="alert">{error}</p>}
         {geometry.map((g, i) => (
@@ -244,7 +260,7 @@ export function PrecisionPanel({
                   d.measurements ??= [];
                   d.measurements.push({
                     id: crypto.randomUUID(),
-                    name: `Separación ${i + 1}`,
+                    name: uiText("Separación {0}", [i + 1]),
                     a: g.a,
                     b: g.b,
                     visible: true,
@@ -254,12 +270,12 @@ export function PrecisionPanel({
                 })
               }
             >
-              Marcar
+              {uiText("Marcar")}
             </button>
           </div>
         ))}
       </section>
-      <h4>Cotas guardadas</h4>
+      <h4>{uiText("Cotas guardadas")}</h4>
       {(doc.measurements ?? []).map((m) => (
         <div className="measurement-row" key={m.id}>
           <label className="check">
@@ -276,7 +292,7 @@ export function PrecisionPanel({
             {m.name} · {measurementLabel(m)}
           </label>
           <button
-            aria-label={`Eliminar ${m.name}`}
+            aria-label={uiText("Eliminar {0}", [m.name])}
             onClick={() =>
               commit((d) => {
                 d.measurements = d.measurements?.filter((v) => v.id !== m.id);

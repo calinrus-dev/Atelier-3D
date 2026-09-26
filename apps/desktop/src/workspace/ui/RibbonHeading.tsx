@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { CommandMenu } from "../../CommandMenu";
 import { defaultLighting } from "../../../../../packages/document";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -33,7 +34,7 @@ export function RibbonHeading(props: Input) {
       <div
         className="command-tabs"
         role="tablist"
-        aria-label="Herramientas del estudio"
+        aria-label={uiText("Herramientas del estudio")}
       >
         {(["edit", "room", "view", "video"] as const).map((tab, i) => (
           <button
@@ -63,19 +64,30 @@ export function RibbonHeading(props: Input) {
               }
             }}
           >
-            {["Edición", "Estancia", "Vistas", "Vídeo"][i]}
+            {
+              [
+                uiText("Edición"),
+                uiText("Estancia"),
+                uiText("Vistas"),
+                uiText("Vídeo"),
+              ][i]
+            }
           </button>
         ))}
       </div>
-      <div className="ribbon-menus" aria-label="Ajustes de escena">
-        <CommandMenu label="Ambiente" title="Ambiente">
+      <div className="ribbon-menus" aria-label={uiText("Ajustes de escena")}>
+        <CommandMenu label={uiText("Ambiente")} title={uiText("Ambiente")}>
           <div className="environment-settings">
-            <h3>Luz y fondo</h3>
-            <p>Se guardan con el proyecto y se usan al presentar y exportar.</p>
+            <h3>{uiText("Luz y fondo")}</h3>
+            <p>
+              {uiText(
+                "Se guardan con el proyecto y se usan al presentar y exportar.",
+              )}
+            </p>
             <label>
-              Iluminación de estudio
+              {uiText("Iluminación de estudio")}
               <select
-                aria-label="Iluminación de estudio"
+                aria-label={uiText("Iluminación de estudio")}
                 value={(doc.lighting ?? defaultLighting).exposure}
                 onChange={(e) =>
                   state.commit((d) => {
@@ -86,24 +98,24 @@ export function RibbonHeading(props: Input) {
                   })
                 }
               >
-                <option value={0.75}>Suave</option>
-                <option value={0.9}>Equilibrada</option>
-                <option value={1.1}>Luminosa</option>
+                <option value={0.75}>{uiText("Suave")}</option>
+                <option value={0.9}>{uiText("Equilibrada")}</option>
+                <option value={1.1}>{uiText("Luminosa")}</option>
               </select>
             </label>
             <fieldset>
-              <legend>Fondo del estudio</legend>
+              <legend>{uiText("Fondo del estudio")}</legend>
               <div className="backdrop-swatches">
                 {[
-                  { name: "Automático", color: "auto" },
-                  { name: "Salvia", color: "#aeb3ab" },
-                  { name: "Arena", color: "#bbb1a2" },
-                  { name: "Piedra", color: "#989c9e" },
-                  { name: "Grafito", color: "#343c3b" },
+                  { name: uiText("Automático"), color: "auto" },
+                  { name: uiText("Salvia"), color: "#aeb3ab" },
+                  { name: uiText("Arena"), color: "#bbb1a2" },
+                  { name: uiText("Piedra"), color: "#989c9e" },
+                  { name: uiText("Grafito"), color: "#343c3b" },
                 ].map((b) => (
                   <button
                     key={b.name}
-                    aria-label={`Fondo ${b.name}`}
+                    aria-label={uiText("Fondo {0}", [b.name])}
                     aria-pressed={
                       (doc.lighting ?? defaultLighting).background === b.color
                     }
@@ -132,25 +144,25 @@ export function RibbonHeading(props: Input) {
           </div>
         </CommandMenu>
         <CommandMenu
-          label={compareDoc ? compareDoc.label : "Propuestas"}
-          title="Propuestas"
+          label={compareDoc ? compareDoc.label : uiText("Propuestas")}
+          title={uiText("Propuestas")}
         >
           <div className="proposal-settings">
             <button onClick={() => setDialog("scenarios")}>
-              Comparar y gestionar escenarios…
+              {uiText("Comparar y gestionar escenarios…")}
             </button>
             <button
               disabled={!selected && !isolated}
               aria-pressed={!!isolated}
               onClick={() => setIsolated(isolated ? null : state.selection)}
             >
-              {isolated ? "Volver a escena" : "Aislar"}
+              {isolated ? uiText("Volver a escena") : uiText("Aislar")}
             </button>
             <button
               onClick={snapshot}
               disabled={!doc.nodes.length || doc.snapshots.length >= 12}
             >
-              Guardar propuesta
+              {uiText("Guardar propuesta")}
             </button>
             {doc.snapshots.map((s) => (
               <button
@@ -162,7 +174,9 @@ export function RibbonHeading(props: Input) {
               </button>
             ))}
             {compare && (
-              <button onClick={() => setCompare(null)}>Actual</button>
+              <button onClick={() => setCompare(null)}>
+                {uiText("Actual")}
+              </button>
             )}
           </div>
         </CommandMenu>

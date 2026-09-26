@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import {
   defaultNavigation,
   type NavigationSettings,
@@ -13,12 +14,12 @@ export function NavigationPreferences({
 }) {
   return (
     <section className="navigation-settings">
-      <h3>Navegación y selección</h3>
+      <h3>{uiText("Navegación y selección")}</h3>
       <div className="settings-fields">
         <label>
-          Dispositivo
+          {uiText("Dispositivo")}
           <select
-            aria-label="Dispositivo de navegación"
+            aria-label={uiText("Dispositivo de navegación")}
             value={value.device}
             onChange={(e) =>
               onChange({
@@ -26,16 +27,16 @@ export function NavigationPreferences({
               })
             }
           >
-            <option value="mouse">Ratón · rueda para zoom</option>
+            <option value="mouse">{uiText("Ratón · rueda para zoom")}</option>
             <option value="touchpad">
-              Touchpad · dos dedos para desplazar
+              {uiText("Touchpad · dos dedos para desplazar")}
             </option>
           </select>
         </label>
         <label>
-          Al seleccionar en el gestor
+          {uiText("Al seleccionar en el gestor")}
           <select
-            aria-label="Al seleccionar en el gestor"
+            aria-label={uiText("Al seleccionar en el gestor")}
             value={value.treeSelection}
             onChange={(e) =>
               onChange({
@@ -44,29 +45,31 @@ export function NavigationPreferences({
               })
             }
           >
-            <option value="frame">Encuadrar la estancia o pieza</option>
-            <option value="keep">Conservar la cámara</option>
-            <option value="isolate">Aislar y encuadrar</option>
+            <option value="frame">
+              {uiText("Encuadrar la estancia o pieza")}
+            </option>
+            <option value="keep">{uiText("Conservar la cámara")}</option>
+            <option value="isolate">{uiText("Aislar y encuadrar")}</option>
           </select>
         </label>
         <label>
-          Sensibilidad
+          {uiText("Sensibilidad")}
           <select
-            aria-label="Sensibilidad de navegación"
+            aria-label={uiText("Sensibilidad de navegación")}
             value={value.sensitivity}
             onChange={(e) => onChange({ sensitivity: Number(e.target.value) })}
           >
             {[0.5, 0.75, 1, 1.5, 2].map((v) => (
               <option key={v} value={v}>
-                {v === 1 ? "Normal" : `${v}×`}
+                {v === 1 ? uiText("Normal") : `${v}×`}
               </option>
             ))}
           </select>
         </label>
         <label>
-          Distancia de ajuste
+          {uiText("Distancia de ajuste")}
           <select
-            aria-label="Distancia de ajuste"
+            aria-label={uiText("Distancia de ajuste")}
             value={value.snapStep}
             onChange={(e) => onChange({ snapStep: Number(e.target.value) })}
           >
@@ -80,9 +83,9 @@ export function NavigationPreferences({
       </div>
       <div className="settings-fields">
         <label>
-          Arrastre con botón derecho
+          {uiText("Arrastre con botón derecho")}
           <select
-            aria-label="Arrastre con botón derecho"
+            aria-label={uiText("Arrastre con botón derecho")}
             value={value.rightDrag}
             onChange={(e) =>
               onChange({
@@ -90,15 +93,15 @@ export function NavigationPreferences({
               })
             }
           >
-            <option value="orbit">Girar vista</option>
-            <option value="pan">Desplazar vista</option>
-            <option value="menu">Solo menú contextual</option>
+            <option value="orbit">{uiText("Girar vista")}</option>
+            <option value="pan">{uiText("Desplazar vista")}</option>
+            <option value="menu">{uiText("Solo menú contextual")}</option>
           </select>
         </label>
         <label>
-          Velocidad del zoom
+          {uiText("Velocidad del zoom")}
           <select
-            aria-label="Velocidad del zoom"
+            aria-label={uiText("Velocidad del zoom")}
             value={value.zoomSpeed}
             onChange={(e) => onChange({ zoomSpeed: Number(e.target.value) })}
           >
@@ -116,7 +119,7 @@ export function NavigationPreferences({
           checked={value.smoothZoom}
           onChange={(e) => onChange({ smoothZoom: e.target.checked })}
         />
-        Zoom suave
+        {uiText("Zoom suave")}
       </label>
       <label className="check">
         <input
@@ -124,7 +127,7 @@ export function NavigationPreferences({
           checked={value.zoomToCursor}
           onChange={(e) => onChange({ zoomToCursor: e.target.checked })}
         />
-        Acercar hacia el cursor
+        {uiText("Acercar hacia el cursor")}
       </label>
       <label className="check">
         <input
@@ -132,7 +135,7 @@ export function NavigationPreferences({
           checked={value.invertZoom}
           onChange={(e) => onChange({ invertZoom: e.target.checked })}
         />
-        Invertir dirección del zoom
+        {uiText("Invertir dirección del zoom")}
       </label>
       <label className="check">
         <input
@@ -140,17 +143,17 @@ export function NavigationPreferences({
           checked={value.advancedAxes}
           onChange={(e) => onChange({ advancedAxes: e.target.checked })}
         />
-        Mostrar todos los ejes de transformación
+        {uiText("Mostrar todos los ejes de transformación")}
       </label>
       <p className="field-help">
-        Clic selecciona · Alt + arrastre o rueda pulsada gira la vista · Espacio
-        + arrastre desplaza · pinch acerca. Los clics sobre muebles dentro del
-        visor conservan la cámara.
+        {uiText(
+          "Clic selecciona · Alt + arrastre o rueda pulsada gira la vista · Espacio + arrastre desplaza · pinch acerca. Los clics sobre muebles dentro del visor conservan la cámara.",
+        )}
       </p>
       <button onClick={() => onChange(defaultNavigation)}>
-        Restablecer navegación
+        {uiText("Restablecer navegación")}
       </button>
-      <h3>Recorrido y XR</h3>
+      <h3>{uiText("Recorrido y XR")}</h3>
       <WalkPreferences value={value} onChange={onChange} />
     </section>
   );

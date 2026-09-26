@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useState } from "react";
 import { descendants, type Project } from "../document";
 import { AssetCache } from "../scene-core";
@@ -6,6 +7,7 @@ import { furnitureSelection, containingRoom } from "../document/organization";
 import { ScenarioCompare } from "./ScenarioCompare";
 import { ARPanel } from "./ARPanel";
 import type { ARModel } from "../export-core/ar";
+import type { CameraJump, SavedView } from "./PlanNavigator";
 export function Configurator({
   scene,
   cache,
@@ -22,10 +24,24 @@ export function Configurator({
   const [doc, setDoc] = useState(scene);
   const [comparing, setComparing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [jump, setJump] = useState<CameraJump>();
+  const [activeView, setActiveView] = useState<string | null>(null);
+  const [reset, setReset] = useState(0);
   const [view, setView] = useState<ViewMode>(
     scene.camera.projection === "orthographic" ? "plan" : "scene",
   );
   const products = doc.nodes.filter((n) => n.catalogId);
+  const views = (doc.views ?? []).filter((v) => v.published);
+  const goToView = (v: SavedView) => {
+    setComparing(false);
+    setSelected(null);
+    setView(v.mode);
+    setActiveView(v.id);
+    setJump({
+      id: crypto.randomUUID(),
+      camera: v.camera,
+    });
+  };
   const options = doc.options.filter((o) => o.published);
   const selectedIds = selected
     ? descendants(doc.nodes, selected)
@@ -47,6 +63,10 @@ export function Configurator({
         ) : (
           <>
             <Viewport
+              key={reset}
+              cameraJump={jump}
+              camera={jump?.camera}
+              onTourView={goToView}
               document={doc}
               onVariant={(id, value) =>
                 setDoc((d) => ({
@@ -66,7 +86,7 @@ export function Configurator({
               <div className="floating-variants">
                 <button
                   className="variant-close"
-                  aria-label="Cerrar variantes de la pieza"
+                  aria-label={uiText("Cerrar variantes de la pieza")}
                   onClick={() => setSelected(null)}
                 >
                   ×
@@ -105,27 +125,58 @@ export function Configurator({
       </div>
       <aside className="configurator-panel">
         <h1>{title}</h1>
+        {!!views.length && (
+          <nav
+            className="tour-chapters"
+            aria-label={uiText("Recorrido por capítulos")}
+          >
+            {[...new Set(views.map((v) => v.chapter || "Recorrido"))].map(
+              (chapter) => (
+                <section key={chapter}>
+                  <h2>{chapter}</h2>
+                  {views
+                    .filter((v) => (v.chapter || "Recorrido") === chapter)
+                    .map((v) => (
+                      <div key={v.id}>
+                        <button
+                          aria-pressed={activeView === v.id}
+                          onClick={() => goToView(v)}
+                        >
+                          {v.name}
+                        </button>
+                        {activeView === v.id && v.description && (
+                          <p>{v.description}</p>
+                        )}
+                      </div>
+                    ))}
+                </section>
+              ),
+            )}
+          </nav>
+        )}
         {!!ar?.length && <ARPanel models={ar} />}
         {scene.snapshots.length > 0 && (
           <button
             aria-pressed={comparing}
             onClick={() => setComparing((v) => !v)}
           >
-            {comparing ? "Volver a la escena" : "Comparar escenarios"}
+            {comparing
+              ? uiText("Volver a la escena")
+              : uiText("Comparar escenarios")}
           </button>
         )}
         {products.length > 0 && (
           <label>
-            Ver mueble
+            {uiText("Ver mueble")}
             <select
-              aria-label="Ver mueble"
+              aria-label={uiText("Ver mueble")}
               value={products.some((n) => n.id === selected) ? selected! : ""}
               onChange={(e) => {
                 setSelected(e.target.value || null);
                 setView(e.target.value ? "product" : "scene");
               }}
             >
-              <option value="">Escena completa</option>
+              <option value="">{uiText("Escena completa")}</option>
               {products.map((n) => (
                 <option key={n.id} value={n.id}>
                   {n.name}
@@ -160,15 +211,26 @@ export function Configurator({
           </fieldset>
         ))}
         {!options.length && (
-          <p>Esta presentación no tiene opciones publicadas.</p>
+          <p>{uiText("Esta presentación no tiene opciones publicadas.")}</p>
         )}
-        <button className="secondary" onClick={() => setDoc(scene)}>
-          Restablecer propuesta
+        <button
+          className="secondary"
+          onClick={() => {
+            setDoc(scene);
+            setSelected(null);
+            setActiveView(null);
+            setJump(undefined);
+            setView(
+              scene.camera.projection === "orthographic" ? "plan" : "scene",
+            );
+            setReset((v) => v + 1);
+          }}
+        >
+          {uiText("Restablecer propuesta")}
         </button>
-        <small>Presentación local · Atelier 3D</small>
         {Object.values(doc.resources).some((r) => r.credits?.length) && (
           <details className="asset-credits">
-            <summary>Modelos y licencias</summary>
+            <summary>{uiText("Modelos y licencias")}</summary>
             {[
               ...new Map(
                 Object.values(doc.resources)

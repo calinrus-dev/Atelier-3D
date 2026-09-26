@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { TourPanel } from "../../TourPanel";
 import type { EditorSession } from "../useEditorSession";
 import type { Film } from "../useFilm";
@@ -13,18 +14,18 @@ export function WalkInspector(props: Input) {
   if (!doc) return null;
   return (
     <section className="walk-inspector">
-      <h3>Recorrer la estancia</h3>
-      <p>Arrastra para mirar y usa el teclado para caminar.</p>
+      <h3>{uiText("Recorrer la estancia")}</h3>
+      <p>{uiText("Arrastra para mirar y usa el teclado para caminar.")}</p>
       <dl>
-        <dt>W A S D / flechas</dt>
-        <dd>Avanzar y desplazarse</dd>
-        <dt>Mayús</dt>
-        <dd>Caminar más rápido</dd>
-        <dt>V / Esc</dt>
-        <dd>Volver a editar</dd>
+        <dt>{uiText("W A S D / flechas")}</dt>
+        <dd>{uiText("Avanzar y desplazarse")}</dd>
+        <dt>{uiText("Mayús")}</dt>
+        <dd>{uiText("Caminar más rápido")}</dd>
+        <dt>{uiText("V / Esc")}</dt>
+        <dd>{uiText("Volver a editar")}</dd>
       </dl>
       <p className="field-help">
-        Ajusta la altura de los ojos en los controles de la vista.
+        {uiText("Ajusta la altura de los ojos en los controles de la vista.")}
       </p>
       <TourPanel
         built={built}
@@ -35,7 +36,7 @@ export function WalkInspector(props: Input) {
         commit={state.commit}
       />
       <button className="primary" onClick={() => setViewMode("scene")}>
-        Volver a editar
+        {uiText("Volver a editar")}
       </button>
     </section>
   );

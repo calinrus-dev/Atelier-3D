@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
 import type { Feedback } from "../useFeedback";
@@ -41,34 +42,38 @@ export function LibraryDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title="Guardar recurso"
-      description="Confirma que este grupo representa una pieza reutilizable. La revisión conserva sus matrices y referencias."
+      title={uiText("Guardar recurso")}
+      description={uiText(
+        "Confirma que este grupo representa una pieza reutilizable. La revisión conserva sus matrices y referencias.",
+      )}
       open={dialog === "library"}
       onClose={() => setDialog(null)}
       footer={
         <button
           className="primary"
           disabled={!!busy}
-          onClick={() => void run("Guardando recurso…", register)}
+          onClick={() => void run(uiText("Guardando recurso…"), register)}
         >
-          Guardar revisión
+          {uiText("Guardar revisión")}
         </button>
       }
     >
       <label>
-        Nombre
+        {uiText("Nombre")}
         <input value={libName} onChange={(e) => setLibName(e.target.value)} />
       </label>
       <label>
-        Categoría
+        {uiText("Categoría")}
         <input value={category} onChange={(e) => setCategory(e.target.value)} />
       </label>
       <label>
-        Disponible en
+        {uiText("Disponible en")}
         <select value={scope} onChange={(e) => setScope(e.target.value)}>
-          <option value="all-projects">Todos los proyectos</option>
-          <option value="selected-projects">Proyectos elegidos</option>
-          <option value="single-project">Solo este proyecto</option>
+          <option value="all-projects">{uiText("Todos los proyectos")}</option>
+          <option value="selected-projects">
+            {uiText("Proyectos elegidos")}
+          </option>
+          <option value="single-project">{uiText("Solo este proyecto")}</option>
         </select>
       </label>
       {scope === "selected-projects" &&

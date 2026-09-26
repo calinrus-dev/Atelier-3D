@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import type {
   CatalogCollection,
@@ -77,17 +78,17 @@ export function CatalogManager({
     <div className="catalog-manager">
       <div className="row">
         <label>
-          Origen
+          {uiText("Origen")}
           <select
-            aria-label="Origen del catálogo"
+            aria-label={uiText("Origen del catálogo")}
             value={source}
             onChange={(e) => {
               setSource(e.target.value);
               setChosen(new Set());
             }}
           >
-            <option value="included">Muebles incluidos · 56</option>
-            <option value="resources">Recursos guardados</option>
+            <option value="included">{uiText("Muebles incluidos · 56")}</option>
+            <option value="resources">{uiText("Recursos guardados")}</option>
             {collections.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.scope} · {c.name}
@@ -96,20 +97,22 @@ export function CatalogManager({
           </select>
         </label>
         <input
-          aria-label="Buscar en catálogos"
-          placeholder="Buscar pieza…"
+          aria-label={uiText("Buscar en catálogos")}
+          placeholder={uiText("Buscar pieza…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <button onClick={() => setChosen(new Set(filtered.map((i) => i.key)))}>
-          Seleccionar todos
+          {uiText("Seleccionar todos")}
         </button>
-        <button onClick={() => setChosen(new Set())}>Limpiar selección</button>
+        <button onClick={() => setChosen(new Set())}>
+          {uiText("Limpiar selección")}
+        </button>
       </div>
       <p className="field-help">
-        Los catálogos personales se reutilizan entre proyectos. Los del proyecto
-        guardan su propia selección de piezas. Añadir al catálogo no coloca los
-        muebles en la estancia.
+        {uiText(
+          "Los catálogos personales se reutilizan entre proyectos. Los del proyecto guardan su propia selección de piezas. Añadir al catálogo no coloca los muebles en la estancia.",
+        )}
       </p>
       <div className="collection-grid">
         {filtered.map((a) => (
@@ -117,7 +120,7 @@ export function CatalogManager({
             <label>
               <input
                 type="checkbox"
-                aria-label={`Incluir ${a.name}`}
+                aria-label={uiText("Incluir {0}", [a.name])}
                 checked={chosen.has(a.key)}
                 onChange={(e) =>
                   setChosen((current) => {
@@ -133,15 +136,19 @@ export function CatalogManager({
               <small>{a.detail}</small>
             </label>
             {onInsert && (
-              <button onClick={() => onInsert(a.key)}>Usar esta pieza</button>
+              <button onClick={() => onInsert(a.key)}>
+                {uiText("Usar esta pieza")}
+              </button>
             )}
           </article>
         ))}
       </div>
       <div className="collection-actions">
-        <span>{chosen.size} piezas elegidas</span>
+        <span>
+          {chosen.size} {uiText("piezas elegidas")}
+        </span>
         <input
-          aria-label="Nombre del catálogo"
+          aria-label={uiText("Nombre del catálogo")}
           value={name}
           maxLength={100}
           onChange={(e) => setName(e.target.value)}
@@ -150,14 +157,14 @@ export function CatalogManager({
           disabled={!chosen.size || !name.trim()}
           onClick={() => void create(false)}
         >
-          Crear catálogo personal
+          {uiText("Crear catálogo personal")}
         </button>
         {onLocal && (
           <button
             disabled={!chosen.size || !name.trim()}
             onClick={() => void create(true)}
           >
-            Copiar al proyecto
+            {uiText("Copiar al proyecto")}
           </button>
         )}
         {collection && (
@@ -180,7 +187,7 @@ export function CatalogManager({
                   );
               }}
             >
-              Actualizar catálogo
+              {uiText("Actualizar catálogo")}
             </button>
             <button
               onClick={() => {
@@ -195,7 +202,7 @@ export function CatalogManager({
                 setSource("included");
               }}
             >
-              Eliminar catálogo
+              {uiText("Eliminar catálogo")}
             </button>
           </>
         )}

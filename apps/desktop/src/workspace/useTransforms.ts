@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { type SceneNode } from "../../../../packages/document";
 import { useMemo } from "react";
 import { createPlacementValidator } from "../../../../packages/scene-core/constraints";
@@ -99,10 +100,12 @@ export function useTransforms(props: Input) {
     if (part === "scale") {
       if (selected.roomConfig)
         throw Error(
-          "Edita ancho, fondo y altura con «Editar medidas de estancia».",
+          uiText(
+            "Edita ancho, fondo y altura con «Editar medidas de estancia».",
+          ),
         );
       if (value <= 0 || value > 100)
-        throw Error("Escala permitida: mayor que 0 y hasta 100");
+        throw Error(uiText("Escala permitida: mayor que 0 y hasta 100"));
       const signed = value * Math.sign(s.getComponent(axis));
       if (proportions && !selected.wallConfig)
         s.multiplyScalar(signed / s.getComponent(axis));

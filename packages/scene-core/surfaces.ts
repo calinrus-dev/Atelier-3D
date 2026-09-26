@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   DataTexture,
   RepeatWrapping,
@@ -21,7 +22,7 @@ export const surfacePresets: {
 }[] = [
   {
     id: "oak",
-    name: "Roble en lamas",
+    name: uiText("Roble en lamas"),
     color: "#c4a070",
     roughness: 0.62,
     tileSize: 1.2,
@@ -29,7 +30,7 @@ export const surfacePresets: {
   },
   {
     id: "parquet",
-    name: "Parquet en damero",
+    name: uiText("Parquet en damero"),
     color: "#b98e5f",
     roughness: 0.6,
     tileSize: 0.8,
@@ -37,7 +38,7 @@ export const surfacePresets: {
   },
   {
     id: "terrazzo",
-    name: "Terrazo",
+    name: uiText("Terrazo"),
     color: "#e1d8c9",
     roughness: 0.52,
     tileSize: 1,
@@ -45,7 +46,7 @@ export const surfacePresets: {
   },
   {
     id: "tiles",
-    name: "Baldosa cerámica",
+    name: uiText("Baldosa cerámica"),
     color: "#d8d4c9",
     roughness: 0.34,
     tileSize: 0.6,
@@ -53,7 +54,7 @@ export const surfacePresets: {
   },
   {
     id: "marble",
-    name: "Mármol",
+    name: uiText("Mármol"),
     color: "#eee9df",
     roughness: 0.26,
     tileSize: 1.2,
@@ -61,7 +62,7 @@ export const surfacePresets: {
   },
   {
     id: "concrete",
-    name: "Microcemento",
+    name: uiText("Microcemento"),
     color: "#ada79c",
     roughness: 0.84,
     tileSize: 1,
@@ -69,7 +70,7 @@ export const surfacePresets: {
   },
   {
     id: "carpet",
-    name: "Moqueta",
+    name: uiText("Moqueta"),
     color: "#8c9285",
     roughness: 1,
     tileSize: 0.5,
@@ -77,7 +78,7 @@ export const surfacePresets: {
   },
   {
     id: "stone",
-    name: "Piedra natural",
+    name: uiText("Piedra natural"),
     color: "#b8af9d",
     roughness: 0.86,
     tileSize: 0.8,
@@ -85,7 +86,7 @@ export const surfacePresets: {
   },
   {
     id: "paint",
-    name: "Pintura mate",
+    name: uiText("Pintura mate"),
     color: "#e5e2db",
     roughness: 0.88,
     tileSize: 1,
@@ -93,7 +94,7 @@ export const surfacePresets: {
   },
   {
     id: "plaster",
-    name: "Estuco",
+    name: uiText("Estuco"),
     color: "#d9cbbb",
     roughness: 0.94,
     tileSize: 1,
@@ -101,7 +102,7 @@ export const surfacePresets: {
   },
   {
     id: "brick",
-    name: "Ladrillo visto",
+    name: uiText("Ladrillo visto"),
     color: "#b77d61",
     roughness: 0.9,
     tileSize: 0.6,
@@ -109,7 +110,7 @@ export const surfacePresets: {
   },
   {
     id: "linen",
-    name: "Lino",
+    name: uiText("Lino"),
     color: "#cec3ae",
     roughness: 0.92,
     tileSize: 0.4,

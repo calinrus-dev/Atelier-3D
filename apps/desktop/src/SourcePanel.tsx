@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useRef, useState } from "react";
 import type { JSONDocument } from "@gltf-transform/core";
 import type { Project, SceneNode } from "../../../packages/document";
@@ -50,14 +51,14 @@ export function SourcePanel({
     setError("");
     try {
       if (buffer.byteLength > 200 * 1024 * 1024)
-        throw Error("Límite: 200 MB por archivo");
+        throw Error(uiText("Límite: 200 MB por archivo"));
       if (/\.ifc$/i.test(name)) {
         const { convertIFC } = await import("../../../packages/scene-core/ifc");
         buffer = await convertIFC(buffer, name);
       }
       const hash = await storeAsset(buffer);
       if (hash === root.sourceBinding!.revision)
-        throw Error("Este archivo ya es la revisión vinculada.");
+        throw Error(uiText("Este archivo ya es la revisión vinculada."));
       setPlan(await prepareReimport(doc, root.id, hash, name, cache, all));
       setBytes(buffer.byteLength);
       setChoices({});
@@ -123,16 +124,16 @@ export function SourcePanel({
   if (node.surfaceRole || node.roomConfig || node.referenceImage) return null;
   return (
     <details className="model-metadata">
-      <summary>Archivo de origen</summary>
+      <summary>{uiText("Archivo de origen")}</summary>
       {root ? (
         <>
           <strong>{root.sourceBinding!.name}</strong>
           <p className="field-help">
             {instances.length}{" "}
             {instances.length === 1
-              ? "instancia vinculada"
-              : "instancias vinculadas"}{" "}
-            · Unidades de origen: {root.sourceBinding!.units}
+              ? uiText("instancia vinculada")
+              : uiText("instancias vinculadas")}{" "}
+            {uiText("· Unidades de origen:")} {root.sourceBinding!.units}
           </p>
           {instances.length > 1 && (
             <>
@@ -142,17 +143,19 @@ export function SourcePanel({
                   checked={all}
                   onChange={(e) => setAll(e.target.checked)}
                 />
-                Actualizar todas las instancias vinculadas
+                {uiText("Actualizar todas las instancias vinculadas")}
               </label>
               <button
                 onClick={() => commit((d) => makeSourceUnique(d, root.id))}
               >
-                Hacer única esta instancia
+                {uiText("Hacer única esta instancia")}
               </button>
             </>
           )}
           <button disabled={busy} onClick={() => void choose()}>
-            {busy ? "Comparando archivo…" : "Actualizar desde archivo…"}
+            {busy
+              ? uiText("Comparando archivo…")
+              : uiText("Actualizar desde archivo…")}
           </button>
           <input
             ref={input}
@@ -170,8 +173,9 @@ export function SourcePanel({
       ) : (
         <>
           <p className="field-help">
-            Esta pieza conserva su recurso original. Vincúlala para revisar
-            futuras actualizaciones del archivo.
+            {uiText(
+              "Esta pieza conserva su recurso original. Vincúlala para revisar futuras actualizaciones del archivo.",
+            )}
           </p>
           <button
             onClick={() => {
@@ -194,7 +198,7 @@ export function SourcePanel({
               }
             }}
           >
-            Vincular al recurso original
+            {uiText("Vincular al recurso original")}
           </button>
         </>
       )}
@@ -216,7 +220,7 @@ export function SourcePanel({
                 .finally(() => setBusy(false));
             }}
           >
-            Abrir origen en Blender
+            {uiText("Abrir origen en Blender")}
           </button>
           {external && (
             <button
@@ -239,7 +243,7 @@ export function SourcePanel({
                   .finally(() => setBusy(false));
               }}
             >
-              Recuperar cambios de Blender
+              {uiText("Recuperar cambios de Blender")}
             </button>
           )}
           <button
@@ -248,20 +252,20 @@ export function SourcePanel({
               void invoke("blender_choose").catch((e) => setError(String(e)));
             }}
           >
-            Elegir Blender…
+            {uiText("Elegir Blender…")}
           </button>
           <small>
-            Abre una copia del archivo de origen. En Blender: panel Atelier →
-            Guardar para Atelier. Después revisa aquí las diferencias antes de
-            aplicarlas.
+            {uiText(
+              "Abre una copia del archivo de origen. En Blender: panel Atelier → Guardar para Atelier. Después revisa aquí las diferencias antes de aplicarlas.",
+            )}
           </small>
         </div>
       )}
       {error && !plan && <p role="alert">{error}</p>}
       <DialogBox
         open={!!plan}
-        title="Revisar actualización"
-        description="Compara la nueva fuente con tus cambios locales"
+        title={uiText("Revisar actualización")}
+        description={uiText("Compara la nueva fuente con tus cambios locales")}
         onClose={() => setPlan(null)}
         footer={
           <>
@@ -274,7 +278,7 @@ export function SourcePanel({
               }
               onClick={apply}
             >
-              Aplicar actualización
+              {uiText("Aplicar actualización")}
             </button>
           </>
         }
@@ -283,16 +287,17 @@ export function SourcePanel({
           <>
             <p>
               <strong>{plan.name}</strong> · {plan.instanceIds.length}{" "}
-              instancias
+              {uiText("instancias")}
             </p>
             <p>
-              {Object.keys(plan.matches).length} nodos conservan su identidad ·{" "}
-              {plan.added.length} añadidos · {plan.removed.length} ausentes
+              {Object.keys(plan.matches).length}{" "}
+              {uiText("nodos conservan su identidad ·")} {plan.added.length}{" "}
+              {uiText("añadidos ·")} {plan.removed.length} {uiText("ausentes")}
             </p>
             <p className="field-help">
-              La colocación de cada instancia, sus acabados y variantes locales
-              se conservan. Los cambios sin conflicto se actualizan desde el
-              archivo.
+              {uiText(
+                "La colocación de cada instancia, sus acabados y variantes locales se conservan. Los cambios sin conflicto se actualizan desde el archivo.",
+              )}
             </p>
             {plan.ambiguous && (
               <label className="check warning">
@@ -301,12 +306,13 @@ export function SourcePanel({
                   checked={paths}
                   onChange={(e) => setPaths(e.target.checked)}
                 />
-                La jerarquía cambió y faltan identificadores estables. Aceptar
-                la correspondencia por posición en el árbol.
+                {uiText(
+                  "La jerarquía cambió y faltan identificadores estables. Aceptar la correspondencia por posición en el árbol.",
+                )}
               </label>
             )}
             <details>
-              <summary>Correspondencias del archivo</summary>
+              <summary>{uiText("Correspondencias del archivo")}</summary>
               {plan.oldNodes
                 .filter(
                   (n) =>
@@ -327,21 +333,28 @@ export function SourcePanel({
                     )!;
                   return (
                     <p key={n.id}>
-                      {n.name} [{n.path || "raíz"}] → {next.name} [
-                      {next.path || "raíz"}] ·{" "}
-                      {n.sourceKey ? "Identificador" : "Jerarquía"}
+                      {n.name} [{n.path || uiText("raíz")}
+                      {uiText("] →")} {next.name} [{next.path || uiText("raíz")}
+                      {uiText("] ·")}{" "}
+                      {n.sourceKey
+                        ? uiText("Identificador")
+                        : uiText("Jerarquía")}
                     </p>
                   );
                 })}
             </details>
             {(plan.added.length > 0 || plan.removed.length > 0) && (
               <details>
-                <summary>Contenido añadido o ausente</summary>
+                <summary>{uiText("Contenido añadido o ausente")}</summary>
                 {plan.added.length > 0 && (
-                  <p>Añadidos: {plan.added.join(", ")}</p>
+                  <p>
+                    {uiText("Añadidos:")} {plan.added.join(", ")}
+                  </p>
                 )}
                 {plan.removed.length > 0 && (
-                  <p>Ausentes: {plan.removed.join(", ")}</p>
+                  <p>
+                    {uiText("Ausentes:")} {plan.removed.join(", ")}
+                  </p>
                 )}
               </details>
             )}
@@ -352,8 +365,9 @@ export function SourcePanel({
                   checked={remove}
                   onChange={(e) => setRemove(e.target.checked)}
                 />
-                Eliminar los nodos ausentes, su contenido descendiente y sus
-                opciones dependientes. Desmarcado los conserva.
+                {uiText(
+                  "Eliminar los nodos ausentes, su contenido descendiente y sus opciones dependientes. Desmarcado los conserva.",
+                )}
               </label>
             )}
             {plan.conflicts.map((c) => (
@@ -362,7 +376,7 @@ export function SourcePanel({
                 {
                   {
                     matrix: "Transformación",
-                    name: "Nombre",
+                    name: uiText("Nombre"),
                     visible: "Visibilidad",
                   }[c.field]
                 }
@@ -376,10 +390,10 @@ export function SourcePanel({
                   }
                 >
                   <option value="" disabled>
-                    Elegir qué conservar
+                    {uiText("Elegir qué conservar")}
                   </option>
-                  <option value="local">Mi edición</option>
-                  <option value="source">Cambio del archivo</option>
+                  <option value="local">{uiText("Mi edición")}</option>
+                  <option value="source">{uiText("Cambio del archivo")}</option>
                 </select>
               </label>
             ))}
@@ -394,7 +408,7 @@ export function SourcePanel({
                     )
                   }
                 >
-                  Conservar mis cambios
+                  {uiText("Conservar mis cambios")}
                 </button>
                 <button
                   onClick={() =>
@@ -405,7 +419,7 @@ export function SourcePanel({
                     )
                   }
                 >
-                  Usar cambios de origen
+                  {uiText("Usar cambios de origen")}
                 </button>
               </div>
             )}

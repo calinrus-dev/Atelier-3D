@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   Color,
   DirectionalLight,
@@ -16,7 +17,9 @@ export function environmentBakeLights(
 ) {
   const { data, width, height } = texture.image;
   if (!(data instanceof Float32Array) || !width || !height)
-    throw Error("El entorno de iluminación requiere datos HDR lineales");
+    throw Error(
+      uiText("El entorno de iluminación requiere datos HDR lineales"),
+    );
   const cells: {
     color: Color;
     direction: Vector3;
@@ -40,7 +43,7 @@ export function environmentBakeLights(
           color.r * 0.2126 + color.g * 0.7152 + color.b * 0.0722,
         );
       if (!Number.isFinite(lum))
-        throw Error("El entorno HDR contiene valores inválidos");
+        throw Error(uiText("El entorno HDR contiene valores inválidos"));
       if (lum < 1e-8) continue;
       total += lum * Math.sin(theta) * solid;
       // HDR pixels are top-to-bottom; Three's equirectangular lookup points +X at u=0.5.

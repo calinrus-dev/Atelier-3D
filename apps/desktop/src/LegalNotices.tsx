@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useState } from "react";
 export function LegalNotices() {
   const [sections, setSections] = useState<string[]>([]),
@@ -11,6 +12,8 @@ export function LegalNotices() {
       import("../../../docs/THIRD_PARTY_NOTICES.txt?raw"),
       import("../../../public/fonts/OFL.txt?raw"),
       import("../../../public/asset-credits.txt?raw"),
+      import("../../../public/fonts/OFL-CJK.txt?raw"),
+      import("../../../public/fonts/OFL-Devanagari.txt?raw"),
     ])
       .then((parts) => {
         if (active)
@@ -21,10 +24,13 @@ export function LegalNotices() {
               .filter(Boolean),
             "Noto Sans · SIL Open Font License\n" + parts[1].default,
             "Recursos gráficos\n" + parts[2].default,
+            "Noto Sans CJK · SIL Open Font License\n" + parts[3].default,
+            "Noto Sans Devanagari · SIL Open Font License\n" + parts[4].default,
           ]);
       })
       .catch(() => {
-        if (active) setError("No se pudieron cargar los avisos de terceros.");
+        if (active)
+          setError(uiText("No se pudieron cargar los avisos de terceros."));
       });
     return () => {
       active = false;
@@ -35,13 +41,13 @@ export function LegalNotices() {
       className="legal-notices"
       onToggle={(e) => setOpen(e.currentTarget.open)}
     >
-      <summary>Avisos de terceros</summary>
+      <summary>{uiText("Avisos de terceros")}</summary>
       {open && (
         <>
           {sections.length ? (
             <>
               <label>
-                Componente
+                {uiText("Componente")}
                 <select
                   value={index}
                   onChange={(e) => setIndex(Number(e.target.value))}
@@ -56,7 +62,7 @@ export function LegalNotices() {
               <pre tabIndex={0}>{sections[index]}</pre>
             </>
           ) : (
-            <p>{error || "Cargando avisos…"}</p>
+            <p>{error || uiText("Cargando avisos…")}</p>
           )}
         </>
       )}

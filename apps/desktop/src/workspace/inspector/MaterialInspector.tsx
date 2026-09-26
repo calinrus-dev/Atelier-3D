@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import {
   type Surface,
   surfacePresets,
@@ -5,13 +6,20 @@ import {
 import { NumberField } from "../../Fields";
 import { ColorField } from "../../../../../packages/ui/ColorField";
 import { PhysicalMaterialPanel } from "../../PhysicalMaterialPanel";
+import { TextureMapsPanel } from "../../TextureMapsPanel";
+import type { EditorSession } from "../useEditorSession";
+import { Mesh } from "three";
 import type { Selection } from "../useSelection";
 import type { NavigationState } from "../useNavigationState";
 import type { Transforms } from "../useTransforms";
 import type { Options } from "../useOptions";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
 
-type Input = Pick<Selection, "isMesh" | "materials" | "material" | "selected"> &
+type Input = Pick<
+  Selection,
+  "isMesh" | "materials" | "material" | "selected" | "object"
+> &
+  Pick<EditorSession, "doc" | "state"> &
   Pick<NavigationState, "slot" | "setSlot"> &
   Pick<Transforms, "updateNode"> &
   Pick<Options, "setOptionType" | "setOptionName"> &
@@ -23,6 +31,9 @@ export function MaterialInspector(props: Input) {
     materials,
     material,
     selected,
+    doc,
+    state,
+    object,
     slot,
     setSlot,
     updateNode,
@@ -33,18 +44,18 @@ export function MaterialInspector(props: Input) {
   if (!selected) return null;
   return (
     <section>
-      <h3>Apariencia</h3>
+      <h3>{uiText("Apariencia")}</h3>
       {isMesh ? (
         <>
           <label>
-            Superficie
+            {uiText("Superficie")}
             <select
               value={slot}
               onChange={(e) => setSlot(Number(e.target.value))}
             >
               {materials.map((m, i) => (
                 <option key={i} value={i}>
-                  {m.name || `Material ${i + 1}`} · {i + 1}
+                  {m.name || uiText("Material {0}", [i + 1])} · {i + 1}
                 </option>
               ))}
             </select>
@@ -52,9 +63,9 @@ export function MaterialInspector(props: Input) {
           {material && (
             <>
               <label>
-                Textura y relieve
+                {uiText("Textura y relieve")}
                 <select
-                  aria-label="Textura y relieve"
+                  aria-label={uiText("Textura y relieve")}
                   value={
                     selected.materials[String(slot)]?.surface ?? "original"
                   }
@@ -82,7 +93,9 @@ export function MaterialInspector(props: Input) {
                     })
                   }
                 >
-                  <option value="original">Original del modelo</option>
+                  <option value="original">
+                    {uiText("Original del modelo")}
+                  </option>
                   {surfacePresets.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -91,13 +104,13 @@ export function MaterialInspector(props: Input) {
                 </select>
               </label>
               <details className="material-gallery">
-                <summary>Ver revestimientos</summary>
+                <summary>{uiText("Ver revestimientos")}</summary>
                 <div className="surface-grid">
                   {surfacePresets.map((p) => (
                     <button
                       key={p.id}
                       title={p.use}
-                      aria-label={`Aplicar ${p.name}`}
+                      aria-label={uiText("Aplicar {0}", [p.name])}
                       onClick={() =>
                         updateNode(selected.id, (n) => {
                           n.materials[String(slot)] = {
@@ -116,45 +129,44 @@ export function MaterialInspector(props: Input) {
                   ))}
                 </div>
               </details>
-              {selected.materials[String(slot)]?.surface &&
-                selected.materials[String(slot)].surface !== "original" && (
-                  <div className="double">
-                    <NumberField
-                      label={
-                        selected.surfaceRole
-                          ? "Tamaño de patrón"
-                          : "Escala de textura"
-                      }
-                      unit={selected.surfaceRole ? "m" : ""}
-                      value={selected.materials[String(slot)]?.tileSize ?? 1}
-                      onChange={(v) => {
-                        if (v < 0.05 || v > 10)
-                          throw Error("Tamaño entre 0,05 y 10");
-                        updateNode(selected.id, (n) => {
-                          n.materials[String(slot)] = {
-                            ...n.materials[String(slot)],
-                            tileSize: v,
-                          };
-                        });
-                      }}
-                    />
-                    <NumberField
-                      label="Giro de textura"
-                      unit="°"
-                      value={selected.materials[String(slot)]?.rotation ?? 0}
-                      onChange={(v) =>
-                        updateNode(selected.id, (n) => {
-                          n.materials[String(slot)] = {
-                            ...n.materials[String(slot)],
-                            rotation: ((v % 360) + 360) % 360,
-                          };
-                        })
-                      }
-                    />
-                  </div>
-                )}
+              {
+                <div className="double">
+                  <NumberField
+                    label={
+                      selected.surfaceRole
+                        ? uiText("Tamaño de patrón")
+                        : uiText("Escala de textura")
+                    }
+                    unit={selected.surfaceRole ? "m" : ""}
+                    value={selected.materials[String(slot)]?.tileSize ?? 1}
+                    onChange={(v) => {
+                      if (v < 0.05 || v > 10)
+                        throw Error(uiText("Tamaño entre 0,05 y 10"));
+                      updateNode(selected.id, (n) => {
+                        n.materials[String(slot)] = {
+                          ...n.materials[String(slot)],
+                          tileSize: v,
+                        };
+                      });
+                    }}
+                  />
+                  <NumberField
+                    label={uiText("Giro de textura")}
+                    unit="°"
+                    value={selected.materials[String(slot)]?.rotation ?? 0}
+                    onChange={(v) =>
+                      updateNode(selected.id, (n) => {
+                        n.materials[String(slot)] = {
+                          ...n.materials[String(slot)],
+                          rotation: ((v % 360) + 360) % 360,
+                        };
+                      })
+                    }
+                  />
+                </div>
+              }
               <ColorField
-                label="Color del material"
+                label={uiText("Color del material")}
                 value={`#${material.color.getHexString()}`}
                 onChange={(color) =>
                   updateNode(selected.id, (n) => {
@@ -166,9 +178,9 @@ export function MaterialInspector(props: Input) {
                 }
               />
               <label>
-                Rugosidad
+                {uiText("Rugosidad")}
                 <input
-                  aria-label="Rugosidad"
+                  aria-label={uiText("Rugosidad")}
                   type="range"
                   min="0"
                   max="1"
@@ -185,9 +197,9 @@ export function MaterialInspector(props: Input) {
                 />
               </label>
               <label>
-                Metal
+                {uiText("Metal")}
                 <input
-                  aria-label="Metal"
+                  aria-label={uiText("Metal")}
                   type="range"
                   min="0"
                   max="1"
@@ -214,13 +226,27 @@ export function MaterialInspector(props: Input) {
                   })
                 }
               />
+              {doc && (
+                <TextureMapsPanel
+                  doc={doc}
+                  node={selected}
+                  slot={slot}
+                  material={material}
+                  hasUV={
+                    object instanceof Mesh &&
+                    !!object.geometry.getAttribute("uv")
+                  }
+                  commit={state.commit}
+                />
+              )}
             </>
           )}
         </>
       ) : (
         <p>
-          Selecciona una superficie en el árbol o directamente en el visor para
-          editar su material.
+          {uiText(
+            "Selecciona una superficie en el árbol o directamente en el visor para editar su material.",
+          )}
         </p>
       )}
       <button
@@ -230,7 +256,7 @@ export function MaterialInspector(props: Input) {
           setDialog("option");
         }}
       >
-        + Crear variante
+        {uiText("+ Crear variante")}
       </button>
     </section>
   );

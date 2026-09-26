@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { CatalogManager } from "../../CatalogManager";
 import { libraryVisible } from "../../../../../packages/document";
@@ -32,17 +33,21 @@ export function CatalogManagerDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title={replaceId ? "Sustituir pieza" : "Mis catálogos"}
+      title={replaceId ? uiText("Sustituir pieza") : uiText("Mis catálogos")}
       description={
         replaceId
-          ? "Elige la nueva pieza. Se conservan posición y giro; las opciones ligadas a la geometría sustituida se retiran. Puedes deshacer."
-          : "Organiza colecciones personales y selecciones de cada proyecto."
+          ? uiText(
+              "Elige la nueva pieza. Se conservan posición y giro; las opciones ligadas a la geometría sustituida se retiran. Puedes deshacer.",
+            )
+          : uiText(
+              "Organiza colecciones personales y selecciones de cada proyecto.",
+            )
       }
       open={dialog === "catalog-manager"}
       onClose={() => setDialog(null)}
     >
       <button onClick={() => setDialog("resource-packs")}>
-        Paquetes de recursos…
+        {uiText("Paquetes de recursos…")}
       </button>
       <CatalogManager
         items={catalogItems}

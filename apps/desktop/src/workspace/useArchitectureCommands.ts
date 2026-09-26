@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import {
   configureRoom,
   wallMatrix,
@@ -84,7 +85,7 @@ export function useArchitectureCommands(props: Input) {
     playSound("complete");
   };
   const finishWall = (a: Vector3, b: Vector3) => {
-    void run("Creando pared…", async () => {
+    void run(uiText("Creando pared…"), async () => {
       const part = await roomNodes(defaultRoom),
         wall = part.nodes.find((n) => n.surfaceRole === "north")!;
       wall.name = "Pared";

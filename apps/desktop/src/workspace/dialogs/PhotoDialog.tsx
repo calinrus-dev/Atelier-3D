@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { PhotoPanel } from "../../PhotoPanel";
 import { cache } from "../scene-cache";
@@ -13,8 +14,8 @@ export function PhotoDialog(props: Input) {
   const { dialog, setDialog, doc, cameraRef, displayed } = props;
   return (
     <DialogBox
-      title="Foto HD"
-      description="Captura progresiva en este equipo"
+      title={uiText("Foto HD")}
+      description={uiText("Captura progresiva en este equipo")}
       open={dialog === "photo"}
       onClose={() => setDialog(null)}
     >

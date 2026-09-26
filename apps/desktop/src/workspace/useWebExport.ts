@@ -1,6 +1,7 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { native, invoke, base64 } from "../backend";
 import { publication, framerWrapper } from "../../../../packages/export-core";
-import { AssetCache } from "../../../../packages/scene-core";
+import { createPublicationCache } from "../../../../packages/export-core/publication-cache";
 import { playSound } from "../../../../packages/ui/sound";
 import { cache } from "./scene-cache";
 import type { ExportResult } from "./contracts";
@@ -40,15 +41,15 @@ export function useWebExport(props: Input) {
     if (!doc) return;
     if (!native)
       throw Error(
-        "La publicación con vista previa está disponible en el ejecutable de escritorio.",
+        uiText(
+          "La publicación con vista previa está disponible en el ejecutable de escritorio.",
+        ),
       );
     const frozen = { ...doc, camera: cameraRef.current ?? doc.camera };
     const pub = await publication(frozen, cache, {
       scenarios: publishScenarios,
     });
-    const exportCache = new AssetCache(
-      async (h) => pub.additionalAssets[h] ?? pub.bytes,
-    );
+    const exportCache = await createPublicationCache(pub);
     let arFiles: Record<string, ArrayBuffer> = {};
     let poster: Uint8Array;
     try {
@@ -64,7 +65,9 @@ export function useWebExport(props: Input) {
           .map((n) => n.id);
         if (!ids.length)
           throw Error(
-            "La publicación no contiene piezas de catálogo apoyadas en el suelo para AR.",
+            uiText(
+              "La publicación no contiene piezas de catálogo apoyadas en el suelo para AR.",
+            ),
           );
         const { exportARObjects } =
           await import("../../../../packages/export-core/ar");

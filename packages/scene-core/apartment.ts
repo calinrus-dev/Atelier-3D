@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "../document/clone";
 import { Matrix4, Vector3 } from "three";
 import {
@@ -26,7 +27,9 @@ function translation(node: SceneNode) {
     )
   )
     throw Error(
-      "Para construir el piso, las estancias deben estar al mismo nivel, sin giro ni escala. Los muebles conservan sus transformaciones.",
+      uiText(
+        "Para construir el piso, las estancias deben estar al mismo nivel, sin giro ni escala. Los muebles conservan sus transformaciones.",
+      ),
     );
   return new Vector3(m[12], m[13], m[14]);
 }
@@ -79,7 +82,10 @@ export function validateRoomPosition(doc: Project, candidate: SceneNode) {
             Math.max(a.z + p.z, b.z + q.z);
         if (dx > 0.001 && dz > 0.001)
           throw Error(
-            `La nueva estancia se solapa con «${other.name}». Elige otro lado o reduce sus medidas.`,
+            uiText(
+              "La nueva estancia se solapa con «{0}». Elige otro lado o reduce sus medidas.",
+              [other.name],
+            ),
           );
       }
   }
@@ -90,7 +96,7 @@ function sharedEdge(a: SceneNode, b: SceneNode) {
     ca = a.roomConfig!,
     cb = b.roomConfig!;
   if (Math.abs(pa.y - pb.y) > 0.001)
-    throw Error("Las estancias deben estar al mismo nivel");
+    throw Error(uiText("Las estancias deben estar al mismo nivel"));
   for (const ea of roomTiles(ca).edges)
     for (const eb of roomTiles(cb).edges) {
       if (!(
@@ -131,11 +137,13 @@ export function connectRooms(
 ) {
   const a = doc.nodes.find((n) => n.id === aId && n.roomConfig),
     b = doc.nodes.find((n) => n.id === bId && n.roomConfig);
-  if (!a || !b || a === b) throw Error("Elige dos estancias diferentes");
+  if (!a || !b || a === b)
+    throw Error(uiText("Elige dos estancias diferentes"));
   const join = sharedEdge(a, b);
-  if (!join) throw Error("Acerca las estancias hasta que compartan una pared");
+  if (!join)
+    throw Error(uiText("Acerca las estancias hasta que compartan una pared"));
   if (join.end - join.start < width + 0.16)
-    throw Error("La pared común es demasiado corta para esa puerta");
+    throw Error(uiText("La pared común es demasiado corta para esa puerta"));
   const center = (join.start + join.end) / 2,
     link = crypto.randomUUID();
   for (const [node, e, p] of [
@@ -166,7 +174,7 @@ export function mergeRooms(doc: Project, ids: string[]) {
     doc.nodes.find((n) => n.id === id && n.roomConfig),
   );
   if (rooms.length < 2 || rooms.some((r) => !r))
-    throw Error("Selecciona al menos dos estancias paramétricas");
+    throw Error(uiText("Selecciona al menos dos estancias paramétricas"));
   const primary = rooms[0]!,
     p = translation(primary),
     original = cloneData(primary.roomConfig!);
@@ -182,7 +190,9 @@ export function mergeRooms(doc: Project, ids: string[]) {
       Math.abs(c.thickness - original.thickness) > 0.001 ||
       Math.abs(pos.y - p.y) > 0.001
     )
-      throw Error("Iguala altura y espesor antes de combinar las estancias");
+      throw Error(
+        uiText("Iguala altura y espesor antes de combinar las estancias"),
+      );
     cells.push(
       ...roomCells(c).map((cell) => ({
         ...cell,
@@ -236,7 +246,9 @@ export function mergeRooms(doc: Project, ids: string[]) {
     }
   if (connected.size !== valid.length)
     throw Error(
-      "Solo puedes combinar estancias contiguas; añade un pasillo para unirlas",
+      uiText(
+        "Solo puedes combinar estancias contiguas; añade un pasillo para unirlas",
+      ),
     );
   const xs = [...new Set(cells.flatMap((c) => [c.x, c.x + c.width]))].sort(
       (a, b) => a - b,
@@ -270,7 +282,7 @@ export function mergeRooms(doc: Project, ids: string[]) {
         cells.push({ x, z, width, depth });
     }
   if (cells.length > 64)
-    throw Error("Esta estancia supera el límite de 64 celdas");
+    throw Error(uiText("Esta estancia supera el límite de 64 celdas"));
   const bounds = limits(cells),
     config = {
       ...original,

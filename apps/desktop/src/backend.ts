@@ -1,4 +1,24 @@
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { t as uiText } from "../../../packages/i18n";
+import {
+  invoke as tauriInvoke,
+  isTauri,
+  type InvokeArgs,
+  type InvokeOptions,
+} from "@tauri-apps/api/core";
+import { nativeMessage } from "../../../packages/i18n";
+export async function invoke<T>(
+  command: string,
+  args?: InvokeArgs,
+  options?: InvokeOptions,
+): Promise<T> {
+  try {
+    return await tauriInvoke<T>(command, args, options);
+  } catch (error) {
+    throw Error(
+      nativeMessage(error instanceof Error ? error.message : String(error)),
+    );
+  }
+}
 import {
   validateProject,
   type LibraryAsset,
@@ -53,7 +73,7 @@ export async function readAsset(hash: string): Promise<ArrayBuffer> {
     r.onsuccess = () => {
       db.close();
       if (r.result) resolve(r.result);
-      else reject(Error("Recurso local ausente"));
+      else reject(Error(uiText("Recurso local ausente")));
     };
     r.onerror = () => reject(r.error);
   });
@@ -127,7 +147,7 @@ export async function saveLibrary(asset: LibraryAsset) {
   localStorage.setItem("atelier-library", JSON.stringify(all));
 }
 export async function saveOutput(
-  kind: "png" | "glb" | "pdf",
+  kind: "png" | "glb" | "pdf" | "csv",
   bytes: ArrayBuffer | Uint8Array,
 ): Promise<{ id: string; path: string }> {
   if (native) return invoke("save_output", { kind, data: base64(bytes) });
@@ -142,4 +162,3 @@ export async function saveOutput(
     path: "Descargado mediante el navegador",
   };
 }
-export { invoke };

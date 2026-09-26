@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import {
@@ -46,7 +47,7 @@ export function AnchorControls(props: {
       roots = selectionRoots(doc.nodes, ids);
     if (roots.some((n) => transformLocked(doc.nodes, n.id))) {
       latest.current.onHint?.(
-        "Desbloquea la selección para ajustar por puntos.",
+        uiText("Desbloquea la selección para ajustar por puntos."),
       );
       latest.current.onDone();
       return;
@@ -185,11 +186,16 @@ export function AnchorControls(props: {
         });
         if (valid)
           latest.current.onHint?.(
-            `Destino: ${found.kind}. Clic para colocar · Esc cancela.`,
+            uiText("Destino: {0}. Clic para colocar · Esc cancela.", [
+              found.kind,
+            ]),
           );
       } else
         latest.current.onHint?.(
-          `Origen: ${found.kind}. Marca el punto de la pieza que quieres apoyar.`,
+          uiText(
+            "Origen: {0}. Marca el punto de la pieza que quieres apoyar.",
+            [found.kind],
+          ),
         );
       invalidate();
     };
@@ -215,7 +221,9 @@ export function AnchorControls(props: {
         a.scale.copy(b.scale);
         a.visible = true;
         latest.current.onHint?.(
-          "Origen fijado. Elige un punto de destino en otra superficie.",
+          uiText(
+            "Origen fijado. Elige un punto de destino en otra superficie.",
+          ),
         );
         invalidate();
         return;
@@ -241,7 +249,9 @@ export function AnchorControls(props: {
     canvas.addEventListener("click", click, true);
     window.addEventListener("keydown", key, true);
     latest.current.onHint?.(
-      "Marca primero un punto de la pieza seleccionada. Después, el punto de destino.",
+      uiText(
+        "Marca primero un punto de la pieza seleccionada. Después, el punto de destino.",
+      ),
     );
     return () => {
       clearTimeout(moveTimer);

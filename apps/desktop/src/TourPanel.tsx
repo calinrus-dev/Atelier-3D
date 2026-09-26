@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { CameraState, Project } from "../../../packages/document";
 import { makeShot } from "../../../packages/document/film";
@@ -35,12 +36,15 @@ export function TourPanel({
   return (
     <details className="architecture-panel">
       <summary>
-        Recorrido del piso <small>{points.length} puntos</small>
+        {uiText("Recorrido del piso")}{" "}
+        <small>
+          {points.length} {uiText("puntos")}
+        </small>
       </summary>
       <p className="field-help">
-        Entra en «Recorrer», sitúate en la entrada, puertas y estancias, y
-        guarda cada punto. La cámara sigue esos tramos; el vídeo comprueba los
-        obstáculos.
+        {uiText(
+          "Entra en «Recorrer», sitúate en la entrada, puertas y estancias, y guarda cada punto. La cámara sigue esos tramos; el vídeo comprueba los obstáculos.",
+        )}
       </p>
       <button
         disabled={busy || points.length >= 60}
@@ -55,13 +59,13 @@ export function TourPanel({
           setMessage("");
         }}
       >
-        + Guardar punto desde esta vista
+        {uiText("+ Guardar punto desde esta vista")}
       </button>
       {!!views?.some((v) => v.mode === "walk") && (
         <label>
-          Añadir vista guardada
+          {uiText("Añadir vista guardada")}
           <select
-            aria-label="Añadir vista al recorrido"
+            aria-label={uiText("Añadir vista al recorrido")}
             value=""
             disabled={busy || points.length >= 60}
             onChange={(e) => {
@@ -69,7 +73,7 @@ export function TourPanel({
               if (v) setPoints((p) => [...p, structuredClone(v.camera)]);
             }}
           >
-            <option value="">Elegir punto…</option>
+            <option value="">{uiText("Elegir punto…")}</option>
             {views
               .filter((v) => v.mode === "walk")
               .map((v) => (
@@ -83,10 +87,11 @@ export function TourPanel({
       {points.map((p, i) => (
         <div className="tour-point" key={i}>
           <span>
-            Punto {i + 1} · {p.position.map((v) => v.toFixed(1)).join(" / ")} m
+            {uiText("Punto")} {i + 1} ·{" "}
+            {p.position.map((v) => v.toFixed(1)).join(" / ")} m
           </span>
           <button
-            aria-label={`Subir punto ${i + 1}`}
+            aria-label={uiText("Subir punto {0}", [i + 1])}
             disabled={busy || i === 0}
             onClick={() =>
               setPoints((v) => {
@@ -99,7 +104,7 @@ export function TourPanel({
             ↑
           </button>
           <button
-            aria-label={`Eliminar punto ${i + 1}`}
+            aria-label={uiText("Eliminar punto {0}", [i + 1])}
             disabled={busy}
             onClick={() => setPoints((v) => v.filter((_, j) => i !== j))}
           >
@@ -125,7 +130,9 @@ export function TourPanel({
             .then((route) => {
               if (!abort.signal.aborted) {
                 onDraft({ ...draft, points: route });
-                setMessage(`Ruta calculada: ${route.length} puntos.`);
+                setMessage(
+                  uiText("Ruta calculada: {0} puntos.", [route.length]),
+                );
               }
             })
             .catch((e) => {
@@ -136,23 +143,27 @@ export function TourPanel({
             });
         }}
       >
-        Buscar paso entre puntos
+        {uiText("Buscar paso entre puntos")}
       </button>
       {busy && (
         <>
-          <progress value={progress} max={1} aria-label="Cálculo de ruta" />
+          <progress
+            value={progress}
+            max={1}
+            aria-label={uiText("Cálculo de ruta")}
+          />
           <button
             onClick={() => {
               request.current?.abort();
               setBusy(false);
             }}
           >
-            Cancelar cálculo
+            {uiText("Cancelar cálculo")}
           </button>
         </>
       )}
       <NumberField
-        label="Duración del recorrido"
+        label={uiText("Duración del recorrido")}
         unit="s"
         value={duration}
         onChange={(n) => {
@@ -173,12 +184,14 @@ export function TourPanel({
             });
           });
           setMessage(
-            "Añadido a Vídeo. Previsualiza el recorrido antes de exportar.",
+            uiText(
+              "Añadido a Vídeo. Previsualiza el recorrido antes de exportar.",
+            ),
           );
           setPoints(() => []);
         }}
       >
-        Añadir al vídeo
+        {uiText("Añadir al vídeo")}
       </button>
       {message && (
         <p role="status" className="field-help">

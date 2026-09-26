@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { ArrangementPanel } from "../../ArrangementPanel";
 import { mergeRooms } from "../../../../../packages/scene-core/apartment";
 import { NumberField } from "../../Fields";
@@ -58,14 +59,17 @@ export function MultipleInspector(props: Input) {
   if (!doc) return null;
   return (
     <section className="multiple-inspector">
-      <h3>{state.selection.length} piezas seleccionadas</h3>
+      <h3>
+        {state.selection.length} {uiText("piezas seleccionadas")}
+      </h3>
       <p>
-        Se mueven, giran y cambian de tamaño juntas alrededor de su centro. Ctrl
-        o Mayús + clic añade o quita piezas.
+        {uiText(
+          "Se mueven, giran y cambian de tamaño juntas alrededor de su centro. Ctrl o Mayús + clic añade o quita piezas.",
+        )}
       </p>
       <div className="row">
-        <button onClick={duplicate}>Duplicar selección</button>
-        <button onClick={removeSelection}>Quitar selección</button>
+        <button onClick={duplicate}>{uiText("Duplicar selección")}</button>
+        <button onClick={removeSelection}>{uiText("Quitar selección")}</button>
       </div>
       <ArrangementPanel
         doc={doc}
@@ -97,7 +101,7 @@ export function MultipleInspector(props: Input) {
               }
             }}
           >
-            Combinar estancias
+            {uiText("Combinar estancias")}
           </button>
         )}
       <button
@@ -106,21 +110,22 @@ export function MultipleInspector(props: Input) {
           setDialog("library");
         }}
       >
-        Guardar conjunto
+        {uiText("Guardar conjunto")}
       </button>
       {selectionLocked && (
         <p className="warning">
-          Hay una pieza o un grupo padre bloqueado. Desbloquéalo para
-          transformar el conjunto.
+          {uiText(
+            "Hay una pieza o un grupo padre bloqueado. Desbloquéalo para transformar el conjunto.",
+          )}
         </p>
       )}
       <fieldset disabled={selectionLocked || !!compare}>
-        <h3>Centro del conjunto</h3>
+        <h3>{uiText("Centro del conjunto")}</h3>
         <div className="triple">
           {["X", "Y", "Z"].map((axis, i) => (
             <NumberField
               key={axis}
-              label={`Centro ${axis}`}
+              label={uiText("Centro {0}", [axis])}
               unit="m"
               value={selectionPivot.getComponent(i)}
               onChange={(v) => {
@@ -134,7 +139,7 @@ export function MultipleInspector(props: Input) {
           ))}
         </div>
         <NumberField
-          label="Girar conjunto"
+          label={uiText("Girar conjunto")}
           unit="°"
           value={0}
           onChange={(v) =>
@@ -156,7 +161,7 @@ export function MultipleInspector(props: Input) {
             checked={proportions}
             onChange={(e) => setProportions(e.target.checked)}
           />
-          Mantener proporciones
+          {uiText("Mantener proporciones")}
         </label>
         <button
           onClick={() => {
@@ -168,7 +173,7 @@ export function MultipleInspector(props: Input) {
               );
           }}
         >
-          Apoyar conjunto en suelo
+          {uiText("Apoyar conjunto en suelo")}
         </button>
       </fieldset>
     </section>

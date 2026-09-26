@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "../document/clone";
 import { z } from "zod";
 import { Matrix4, Mesh, Vector3, type Object3D } from "three";
@@ -65,7 +66,7 @@ export function applyEditorTransaction(
   };
   for (const op of transaction.operations) {
     const node = next.nodes.find((n) => n.id === op.id);
-    if (!node) throw Error(`No existe el nodo ${op.id}`);
+    if (!node) throw Error(uiText("No existe el nodo {0}", [op.id]));
     changed.add(node.id);
     if (op.type === "rename") node.name = op.name;
     else if (op.type === "material") {
@@ -76,14 +77,15 @@ export function applyEditorTransaction(
               ? object.material.length
               : 1
             : 0;
-      if (op.slot >= count) throw Error("El nodo no tiene ese material");
+      if (op.slot >= count)
+        throw Error(uiText("El nodo no tiene ese material"));
       node.materials[op.slot] = { ...node.materials[op.slot], ...op.value };
     } else {
       if (transformLocked(next.nodes, node.id))
-        throw Error("El nodo está bloqueado");
+        throw Error(uiText("El nodo está bloqueado"));
       if (node.roomConfig)
         throw Error(
-          "Mueve las estancias desde las herramientas de arquitectura.",
+          uiText("Mueve las estancias desde las herramientas de arquitectura."),
         );
       for (const id of moved)
         if (
@@ -92,7 +94,9 @@ export function applyEditorTransaction(
             descendants(next.nodes, node.id).has(id))
         )
           throw Error(
-            "Mueve el conjunto o sus partes en transacciones separadas.",
+            uiText(
+              "Mueve el conjunto o sus partes en transacciones separadas.",
+            ),
           );
       moved.add(node.id);
       const multiplier = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254, ft: 0.3048 }[

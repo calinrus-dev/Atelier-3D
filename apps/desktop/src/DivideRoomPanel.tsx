@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useMemo, useState } from "react";
 import type { Object3D } from "three";
 import type { Project, SceneNode } from "../../../packages/document";
@@ -38,26 +39,27 @@ export function DivideRoomPanel({
     scale = Math.min(250 / width, 145 / depth);
   return (
     <details className="architecture-panel">
-      <summary>Dividir estancia</summary>
+      <summary>{uiText("Dividir estancia")}</summary>
       <p className="field-help">
-        Elige la dirección y pulsa en la planta para situar el tabique. El
-        contenido se asigna según su posición.
+        {uiText(
+          "Elige la dirección y pulsa en la planta para situar el tabique. El contenido se asigna según su posición.",
+        )}
       </p>
       <label>
-        Dirección
+        {uiText("Dirección")}
         <select
           value={axis}
           onChange={(e) => setAxis(e.target.value as "x" | "z")}
         >
-          <option value="x">Norte–sur</option>
-          <option value="z">Este–oeste</option>
+          <option value="x">{uiText("Norte–sur")}</option>
+          <option value="z">{uiText("Este–oeste")}</option>
         </select>
       </label>
       <svg
         className="apartment-plan"
         viewBox="0 0 280 165"
         role="img"
-        aria-label="Previsualización del tabique"
+        aria-label={uiText("Previsualización del tabique")}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect(),
             v =
@@ -96,14 +98,14 @@ export function DivideRoomPanel({
         />
       </svg>
       <NumberField
-        label={`Posición ${axis.toUpperCase()}`}
+        label={uiText("Posición {0}", [axis.toUpperCase()])}
         unit="m desde el origen"
         value={position}
         onChange={setPosition}
       />
       {preview.result ? (
         <p className="field-help">
-          Dos estancias de{" "}
+          {uiText("Dos estancias de")}{" "}
           {roomArea(
             preview.result.doc.nodes.find((n) => n.id === room.id)!.roomConfig!,
           ).toFixed(2)}{" "}
@@ -113,7 +115,8 @@ export function DivideRoomPanel({
               (n) => n.id === preview.result!.roomId,
             )!.roomConfig!,
           ).toFixed(2)}{" "}
-          m² · tabique de {(room.roomConfig!.thickness * 100).toFixed(0)} cm.
+          {uiText("m² · tabique de")}{" "}
+          {(room.roomConfig!.thickness * 100).toFixed(0)} {uiText("cm.")}
         </p>
       ) : (
         <p className="field-help" role="status">
@@ -127,7 +130,9 @@ export function DivideRoomPanel({
             const proposal = preview.result!;
             commit((d) => {
               if (JSON.stringify(d) !== JSON.stringify(doc))
-                throw Error("La escena ha cambiado; revisa el tabique.");
+                throw Error(
+                  uiText("La escena ha cambiado; revisa el tabique."),
+                );
               Object.assign(d, proposal.doc);
             });
             onSelect(proposal.roomId);
@@ -137,7 +142,7 @@ export function DivideRoomPanel({
           }
         }}
       >
-        Dividir con este tabique
+        {uiText("Dividir con este tabique")}
       </button>
       {error && <p role="alert">{error}</p>}
     </details>

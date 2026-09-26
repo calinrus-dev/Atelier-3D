@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { stableCutawayMask } from "../scene-core/architecture";
 import { FilmState } from "./film-state";
 import { Box3, Vector3, type Object3D } from "three";
@@ -96,7 +97,8 @@ export function compileFilm(
   built: FilmScene,
   aspect: number,
 ) {
-  if (!shots.some((s) => s.enabled)) throw Error("Activa al menos un plano.");
+  if (!shots.some((s) => s.enabled))
+    throw Error(uiText("Activa al menos un plano."));
   let time = 0;
   return shots
     .filter((s) => s.enabled)
@@ -104,7 +106,9 @@ export function compileFilm(
       const object = shot.targetId ? built.map.get(shot.targetId) : built.group;
       if (!object)
         throw Error(
-          `El plano «${shot.name}» necesita una estancia o pieza disponible.`,
+          uiText("El plano «{0}» necesita una estancia o pieza disponible.", [
+            shot.name,
+          ]),
         );
       if (
         !shots.some((s) => s.events?.length) &&
@@ -137,7 +141,7 @@ export function compileFilm(
     });
 }
 export function sampleFilm(plan: CompiledShot[], time: number) {
-  if (!plan.length) throw Error("Secuencia vacía");
+  if (!plan.length) throw Error(uiText("Secuencia vacía"));
   const t = Math.max(0, Math.min(time, plan.at(-1)!.end)),
     index = Math.max(
       0,
@@ -229,11 +233,11 @@ export class FilmRenderer {
           validateTour(this.built.group, [previous, camera], part.shot.height);
         } catch {
           throw Error(
-            "El plano «" +
+            uiText("El plano «") +
               part.shot.name +
-              "» encuentra un obstáculo a " +
+              uiText("» encuentra un obstáculo a ") +
               (t * part.shot.duration).toFixed(1) +
-              " s. Ajusta el recorrido o el momento de apertura.",
+              uiText(" s. Ajusta el recorrido o el momento de apertura."),
           );
         }
         previous = camera;
@@ -311,7 +315,9 @@ export class FilmRenderer {
     const blob = await new Promise<Blob>((resolve, reject) =>
       this.canvas.toBlob(
         (b) =>
-          b ? resolve(b) : reject(Error("No se pudo componer el fotograma")),
+          b
+            ? resolve(b)
+            : reject(Error(uiText("No se pudo componer el fotograma"))),
         "image/png",
       ),
     );

@@ -1,4 +1,6 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "../document/clone";
+import { applyTextureMaps } from "./material-textures";
 import { unpackMedia } from "./media-resource";
 import { parseEnvironment, setEnvironmentTexture } from "./environment-texture";
 import { attachLightmaps } from "./lightmaps";
@@ -63,9 +65,9 @@ export function inspectGLB(buffer: ArrayBuffer) {
     v.getUint32(8, true) !== buffer.byteLength ||
     v.getUint32(16, true) !== 0x4e4f534a
   )
-    throw Error("GLB 2.0 inválido o incompleto");
+    throw Error(uiText("GLB 2.0 inválido o incompleto"));
   const length = v.getUint32(12, true);
-  if (length + 20 > buffer.byteLength) throw Error("JSON truncado");
+  if (length + 20 > buffer.byteLength) throw Error(uiText("JSON truncado"));
   const json = JSON.parse(
     new TextDecoder().decode(new Uint8Array(buffer, 20, length)),
   ) as {
@@ -79,19 +81,24 @@ export function inspectGLB(buffer: ArrayBuffer) {
   };
   for (const ext of json.extensionsRequired ?? [])
     if (!supported.has(ext))
-      throw Error(`Extensión requerida no soportada: ${ext}`);
+      throw Error(uiText("Extensión requerida no soportada: {0}", [ext]));
   if (
     [...(json.buffers ?? []), ...(json.images ?? [])].some(
       (r) => r.uri && !r.uri.startsWith("data:"),
     )
   )
     throw Error(
-      "Este GLB tiene dependencias externas. Integra sus texturas antes de importarlo.",
+      uiText(
+        "Este GLB tiene dependencias externas. Integra sus texturas antes de importarlo.",
+      ),
     );
-  if ((json.nodes?.length ?? 0) > 10000) throw Error("Límite de 10.000 nodos");
+  if ((json.nodes?.length ?? 0) > 10000)
+    throw Error(uiText("Límite de 10.000 nodos"));
   if (json.skins?.length || json.animations?.length)
     throw Error(
-      "Esta versión edita escenas estáticas; skins y animaciones aún no se admiten.",
+      uiText(
+        "Esta versión edita escenas estáticas; skins y animaciones aún no se admiten.",
+      ),
     );
   return json;
 }
@@ -100,7 +107,7 @@ export async function loadGLB(buffer: ArrayBuffer): Promise<LoadedAsset> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.parseAsync(buffer, "");
   const visit = (node: Object3D, path: string, depth: number) => {
-    if (depth > 100) throw Error("Jerarquía demasiado profunda");
+    if (depth > 100) throw Error(uiText("Jerarquía demasiado profunda"));
     node.userData.atelierPath = path;
     const assoc = gltf.parser.associations.get(node);
     if (assoc?.nodes !== undefined) {
@@ -280,7 +287,7 @@ export async function buildScene(
       await cache.get(hash);
     for (const n of doc.nodes) {
       const source = nodeAt((await cache.get(n.asset)).root, n.path);
-      if (!source) throw Error(`No se encuentra el nodo ${n.name}`);
+      if (!source) throw Error(uiText("No se encuentra el nodo {0}", [n.name]));
       const o = source.clone(false);
       o.name = n.name;
       o.userData = {
@@ -370,10 +377,30 @@ export async function buildScene(
         ).map((m, i) => editableMaterial(m, n.materials[String(i)]));
         owned.push(...mats);
         o.material = Array.isArray(o.material) ? mats : mats[0];
+        if (n.referenceImage) {
+          let owner: SceneNode | undefined = n;
+          while (owner && !owner.referenceSettings && owner.parentId)
+            owner = doc.nodes.find((p) => p.id === owner?.parentId);
+          const settings = owner?.referenceSettings;
+          if (settings)
+            for (const material of mats) {
+              material.transparent = true;
+              material.opacity = settings.opacity;
+              material.depthWrite = false;
+            }
+        }
         o.castShadow = o.receiveShadow = true;
         Object.entries(n.materials).forEach(([s, e]) =>
           applyMaterial(o, Number(s), e, ownedTextures),
         );
+        for (const [slot, edit] of Object.entries(n.materials))
+          await applyTextureMaps(
+            o,
+            Number(slot),
+            edit,
+            cache.resolve,
+            ownedTextures,
+          );
       }
       map.set(n.id, o);
     }
@@ -461,6 +488,7 @@ export function sceneBuildKey(doc: Project) {
       materials: n.materials,
       surfaceRole: n.surfaceRole,
       roomConfig: n.roomConfig,
+      referenceSettings: n.referenceSettings,
       matrix: n.surfaceRole || n.roomConfig ? n.matrix : undefined,
     })),
     lights: doc.lights,
@@ -567,7 +595,8 @@ export async function exportGLB(root: Object3D, onlyVisible = false) {
     onlyVisible,
     trs: false,
   });
-  if (!(result instanceof ArrayBuffer)) throw Error("Exportación GLB inválida");
+  if (!(result instanceof ArrayBuffer))
+    throw Error(uiText("Exportación GLB inválida"));
   inspectGLB(result);
   return result;
 }

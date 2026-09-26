@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useState } from "react";
 import { readProject, saveProject } from "../backend";
 import { newProject, defaultRoom } from "../../../../packages/document";
@@ -101,9 +102,9 @@ export function useTutorial(props: Input) {
         useEditor.setState({ tool: "translate" });
       }
     }
-    if (action === "save") void run("Guardando proyecto…", save);
+    if (action === "save") void run(uiText("Guardando proyecto…"), save);
     if (action === "present")
-      void run("Preparando presentación…", showPresentation);
+      void run(uiText("Preparando presentación…"), showPresentation);
     if (action === "export") setDialog("export");
   };
   return { tutorialRequest, setTutorialRequest, startTutorial, tutorialAction };

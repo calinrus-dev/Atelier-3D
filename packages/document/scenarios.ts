@@ -1,10 +1,11 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "./clone";
 import { validateProject, type Project } from "./index";
 
 export type Scenario = Project["snapshots"][number];
 export function captureScenario(doc: Project, label: string): Scenario {
   const name = label.trim().slice(0, 80);
-  if (!name) throw Error("Escribe un nombre para el escenario.");
+  if (!name) throw Error(uiText("Escribe un nombre para el escenario."));
   return cloneData({
     id: crypto.randomUUID(),
     label: name,

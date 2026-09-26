@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import { Vector3 } from "three";
 import type { Project } from "../../../packages/document";
@@ -74,7 +75,7 @@ export function ArrangementPanel({
         added.push(...duplicateNodes(next, ids, matrices));
       }
       if (next.nodes.length > 10000)
-        throw Error("La repetición supera 10.000 elementos.");
+        throw Error(uiText("La repetición supera 10.000 elementos."));
       if (limits) {
         candidate = await buildScene(next, cache);
         validatePlacement(
@@ -90,7 +91,7 @@ export function ArrangementPanel({
       }
       commit((d) => {
         if (d.modified !== doc.modified)
-          throw Error("El proyecto cambió. Repite la operación.");
+          throw Error(uiText("El proyecto cambió. Repite la operación."));
         d.nodes = next.nodes;
         d.options = next.options;
         d.selections = next.selections;
@@ -106,34 +107,35 @@ export function ArrangementPanel({
   };
   return (
     <details className="inspector-disclosure">
-      <summary>Alinear y repetir</summary>
+      <summary>{uiText("Alinear y repetir")}</summary>
       <fieldset disabled={!built || locked || busy}>
         <label>
-          Eje
+          {uiText("Eje")}
           <select
             value={axis}
             onChange={(e) => setAxis(e.target.value as typeof axis)}
           >
-            <option value="x">X · Ancho</option>
-            <option value="y">Y · Altura</option>
-            <option value="z">Z · Fondo</option>
+            <option value="x">{uiText("X · Ancho")}</option>
+            <option value="y">{uiText("Y · Altura")}</option>
+            <option value="z">{uiText("Z · Fondo")}</option>
           </select>
         </label>
         {roots.length > 1 && (
           <>
             <label>
-              Alineación
+              {uiText("Alineación")}
               <select
                 value={edge}
                 onChange={(e) => setEdge(e.target.value as typeof edge)}
               >
-                <option value="min">Borde inferior</option>
-                <option value="center">Centro</option>
-                <option value="max">Borde superior</option>
+                <option value="min">{uiText("Borde inferior")}</option>
+                <option value="center">{uiText("Centro")}</option>
+                <option value="max">{uiText("Borde superior")}</option>
               </select>
             </label>
             <small>
-              Referencia: {doc.nodes.find((n) => n.id === primary)?.name}
+              {uiText("Referencia:")}{" "}
+              {doc.nodes.find((n) => n.id === primary)?.name}
             </small>
             <button
               onClick={() =>
@@ -142,7 +144,7 @@ export function ArrangementPanel({
                 )
               }
             >
-              Alinear selección
+              {uiText("Alinear selección")}
             </button>
             <button
               disabled={roots.length < 3}
@@ -150,32 +152,34 @@ export function ArrangementPanel({
                 action(() => transforms(distributeObjects(objects, axis)))
               }
             >
-              Igualar espacios
+              {uiText("Igualar espacios")}
             </button>
           </>
         )}
         <NumberField
-          label="Copias adicionales"
+          label={uiText("Copias adicionales")}
           unit=""
           value={count}
           onChange={(n) => {
             if (!Number.isInteger(n) || n < 1 || n > 20)
-              throw Error("Usa de 1 a 20 copias");
+              throw Error(uiText("Usa de 1 a 20 copias"));
             setCount(n);
           }}
         />
         <NumberField
-          label="Distancia entre copias"
+          label={uiText("Distancia entre copias")}
           unit="m"
           value={spacing}
           onChange={(n) => {
             if (Math.abs(n) < 0.01 || Math.abs(n) > 100)
-              throw Error("Usa entre 1 cm y 100 m");
+              throw Error(uiText("Usa entre 1 cm y 100 m"));
             setSpacing(n);
           }}
         />
         <button onClick={() => void repeat()}>
-          {busy ? "Comprobando posiciones…" : "Crear repetición"}
+          {busy
+            ? uiText("Comprobando posiciones…")
+            : uiText("Crear repetición")}
         </button>
       </fieldset>
       {error && <p role="alert">{error}</p>}

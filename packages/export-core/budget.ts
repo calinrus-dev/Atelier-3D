@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Matrix4, Vector3 } from "three";
 import type { Project } from "../document";
 import { roomArea, roomTiles } from "../document/spatial";
@@ -86,7 +87,7 @@ export function budgetLines(doc: Project) {
   }
   if (settings.floorRate > 0)
     lines.push({
-      name: "Suelo · superficie de estancias",
+      name: uiText("Suelo · superficie de estancias"),
       sku: "",
       manufacturer: "",
       quantity: floor,
@@ -96,7 +97,7 @@ export function budgetLines(doc: Project) {
     });
   if (settings.wallRate > 0)
     lines.push({
-      name: "Paredes · estimación bruta",
+      name: uiText("Paredes · estimación bruta"),
       sku: "",
       manufacturer: "",
       quantity: walls,

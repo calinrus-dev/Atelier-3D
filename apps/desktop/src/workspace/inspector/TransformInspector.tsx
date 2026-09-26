@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { NumberField } from "../../Fields";
 import type { Support } from "../../../../../packages/viewer-runtime/Placement";
 import { Box3, Vector3, Matrix4 } from "three";
@@ -67,7 +68,9 @@ export function TransformInspector(props: Input) {
   if (!selected || !doc) return null;
   return (
     <section>
-      <h3>{selected.surfaceRole ? "Geometría" : "Colocación"}</h3>
+      <h3>
+        {selected.surfaceRole ? uiText("Geometría") : uiText("Colocación")}
+      </h3>
       {selected.roomConfig && (
         <button
           className="room-edit-button"
@@ -80,13 +83,14 @@ export function TransformInspector(props: Input) {
             setDialog("room");
           }}
         >
-          Editar medidas de estancia
+          {uiText("Editar medidas de estancia")}
         </button>
       )}
       {shear ? (
         <p>
-          Este nodo contiene cizallamiento. Se conserva su matriz; la edición
-          TRS está bloqueada.
+          {uiText(
+            "Este nodo contiene cizallamiento. Se conserva su matriz; la edición TRS está bloqueada.",
+          )}
         </p>
       ) : (
         <fieldset disabled={selectionLocked || !!compare}>
@@ -94,7 +98,7 @@ export function TransformInspector(props: Input) {
             {["X", "Y", "Z"].map((axis, i) => (
               <NumberField
                 key={axis}
-                label={`Posición ${axis}`}
+                label={uiText("Posición {0}", [axis])}
                 value={pos.getComponent(i)}
                 unit="m"
                 onChange={(v) => editTransform("position", i, v)}
@@ -102,7 +106,7 @@ export function TransformInspector(props: Input) {
             ))}
           </div>
           <NumberField
-            label="Giro Y"
+            label={uiText("Giro Y")}
             value={(euler.y * 180) / Math.PI}
             unit="°"
             onChange={(v) => editTransform("rotation", 1, v)}
@@ -117,12 +121,12 @@ export function TransformInspector(props: Input) {
                 })
               }
             />
-            Mostrar ejes avanzados
+            {uiText("Mostrar ejes avanzados")}
           </label>
           <label>
-            Superficie de movimiento
+            {uiText("Superficie de movimiento")}
             <select
-              aria-label="Apoyo de la pieza"
+              aria-label={uiText("Apoyo de la pieza")}
               value={selected.support ?? "floor"}
               onChange={(e) =>
                 updateNode(selected.id, (n) => {
@@ -130,40 +134,52 @@ export function TransformInspector(props: Input) {
                 })
               }
             >
-              <option value="floor">Suelo · movimiento horizontal</option>
-              <option value="surface">Superficie · mantener altura</option>
-              <option value="wall">Pared · movimiento vertical</option>
-              <option value="ceiling">Techo · mantener altura</option>
+              <option value="floor">
+                {uiText("Suelo · movimiento horizontal")}
+              </option>
+              <option value="surface">
+                {uiText("Superficie · mantener altura")}
+              </option>
+              <option value="wall">
+                {uiText("Pared · movimiento vertical")}
+              </option>
+              <option value="ceiling">
+                {uiText("Techo · mantener altura")}
+              </option>
             </select>
           </label>
-          <h3>Medidas del modelo</h3>
+          <h3>{uiText("Medidas del modelo")}</h3>
           <div className="triple">
-            {["Ancho", "Alto", "Fondo"].map((label, i) => (
-              <NumberField
-                key={label}
-                label={label}
-                disabled={!!selected.roomConfig}
-                value={
-                  dims.getComponent(i) * Math.abs(physicalScale.getComponent(i))
-                }
-                unit="m"
-                onChange={(v) => {
-                  if (dims.getComponent(i) > 0)
-                    editTransform(
-                      "scale",
-                      i,
-                      v /
-                        dims.getComponent(i) /
-                        (physicalScale.getComponent(i) /
-                          Math.abs(scale.getComponent(i))),
-                    );
-                }}
-              />
-            ))}
+            {[uiText("Ancho"), uiText("Alto"), uiText("Fondo")].map(
+              (label, i) => (
+                <NumberField
+                  key={label}
+                  label={label}
+                  disabled={!!selected.roomConfig}
+                  value={
+                    dims.getComponent(i) *
+                    Math.abs(physicalScale.getComponent(i))
+                  }
+                  unit="m"
+                  onChange={(v) => {
+                    if (dims.getComponent(i) > 0)
+                      editTransform(
+                        "scale",
+                        i,
+                        v /
+                          dims.getComponent(i) /
+                          (physicalScale.getComponent(i) /
+                            Math.abs(scale.getComponent(i))),
+                      );
+                  }}
+                />
+              ),
+            )}
           </div>
           <p className="field-help">
-            Ancho, alto y fondo en metros. Puedes escribir cm o mm. Ajusta una
-            medida conocida para calibrar la escala.
+            {uiText(
+              "Ancho, alto y fondo en metros. Puedes escribir cm o mm. Ajusta una medida conocida para calibrar la escala.",
+            )}
           </p>
           <label className="check">
             <input
@@ -175,7 +191,7 @@ export function TransformInspector(props: Input) {
                 })
               }
             />
-            He contrastado las medidas reales
+            {uiText("He contrastado las medidas reales")}
           </label>
           <label className="check">
             <input
@@ -183,12 +199,13 @@ export function TransformInspector(props: Input) {
               checked={proportions}
               onChange={(e) => setProportions(e.target.checked)}
             />
-            Mantener proporciones
+            {uiText("Mantener proporciones")}
           </label>
           {!proportions && (
             <p className="warning">
-              La escala no uniforme deforma geometría y texturas. No crea una
-              talla comercial nueva.
+              {uiText(
+                "La escala no uniforme deforma geometría y texturas. No crea una talla comercial nueva.",
+              )}
             </p>
           )}
           <button
@@ -211,7 +228,7 @@ export function TransformInspector(props: Input) {
               );
             }}
           >
-            Apoyar en suelo
+            {uiText("Apoyar en suelo")}
           </button>
         </fieldset>
       )}

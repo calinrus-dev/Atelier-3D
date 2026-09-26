@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import {
@@ -375,10 +376,10 @@ export function CameraControls(props: {
     const keyboardHint = () =>
       latest.current.onHint(
         latest.current.view === "plan"
-          ? "Desplazando planta · suelta para detener · Esc cancela"
+          ? uiText("Desplazando planta · suelta para detener · Esc cancela")
           : keyboard.current.shift
-            ? "Girando cámara · suelta para detener · Esc cancela"
-            : "Desplazando cámara · Mayús + flechas gira · Esc cancela",
+            ? uiText("Girando cámara · suelta para detener · Esc cancela")
+            : uiText("Desplazando cámara · Mayús + flechas gira · Esc cancela"),
       );
     keyboardStep.current = (seconds) => {
       const { x, y } = keyboard.current.direction();
@@ -521,7 +522,9 @@ export function CameraControls(props: {
           (-y / Math.max(canvas.clientHeight, 200)) * Math.PI,
         );
       latest.current.onHint(
-        drag.kind === "pan" ? "Desplazando vista" : "Girando vista",
+        drag.kind === "pan"
+          ? uiText("Desplazando vista")
+          : uiText("Girando vista"),
       );
     };
     const release = (e?: PointerEvent) => {

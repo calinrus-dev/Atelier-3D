@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useState } from "react";
 import type { ARModel } from "../export-core/ar";
 
@@ -28,7 +29,7 @@ export function ARPanel({ models }: { models: ARModel[] }) {
           if (active) setQR(data);
         })
         .catch(() => {
-          if (active) setMessage("No se pudo generar el QR.");
+          if (active) setMessage(uiText("No se pudo generar el QR."));
         });
     }
     return () => {
@@ -40,9 +41,9 @@ export function ARPanel({ models }: { models: ARModel[] }) {
     usdz = new URL(model.usdz, base).href;
   return (
     <section className="ar-panel">
-      <h3>Ver en mi espacio</h3>
+      <h3>{uiText("Ver en mi espacio")}</h3>
       <label>
-        Pieza
+        {uiText("Pieza")}
         <select value={model.id} onChange={(e) => setId(e.target.value)}>
           {models.map((m) => (
             <option key={m.id} value={m.id}>
@@ -52,8 +53,8 @@ export function ARPanel({ models }: { models: ARModel[] }) {
         </select>
       </label>
       <small>
-        {model.dimensions.map((n) => (n * 100).toFixed(1)).join(" × ")} cm ·
-        ancho × alto × fondo
+        {model.dimensions.map((n) => (n * 100).toFixed(1)).join(" × ")}{" "}
+        {uiText("cm · ancho × alto × fondo")}
       </small>
       <button
         onClick={() => {
@@ -62,24 +63,33 @@ export function ARPanel({ models }: { models: ARModel[] }) {
             .catch((e) => setMessage(String(e)));
         }}
       >
-        Colocar con la cámara
+        {uiText("Colocar con la cámara")}
       </button>
       <a rel="ar" href={`${usdz}#allowsContentScaling=0`}>
-        <img src={new URL("poster.png", base).href} alt="Abrir en Quick Look" />
-        Abrir en iPhone o iPad
+        <img
+          src={new URL("poster.png", base).href}
+          alt={uiText("Abrir en Quick Look")}
+        />
+        {uiText("Abrir en iPhone o iPad")}
       </a>
       {remote && (
         <a
           href={`intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(glb)}&mode=ar_preferred&resizable=false#Intent;scheme=https;package=com.google.android.googlequicksearchbox;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(glb)};end;`}
         >
-          Abrir en Android
+          {uiText("Abrir en Android")}
         </a>
       )}
       {qr ? (
-        <img className="ar-qr" src={qr} alt={`QR de ${model.name}`} />
+        <img
+          className="ar-qr"
+          src={qr}
+          alt={uiText("QR de {0}", [model.name])}
+        />
       ) : (
         <small>
-          El QR estará disponible al alojar esta publicación en HTTPS.
+          {uiText(
+            "El QR estará disponible al alojar esta publicación en HTTPS.",
+          )}
         </small>
       )}
       {message && <p role="status">{message}</p>}

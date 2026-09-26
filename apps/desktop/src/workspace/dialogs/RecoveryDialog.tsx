@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { RecoveryPanel } from "../../RecoveryPanel";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -10,8 +11,10 @@ export function RecoveryDialog(props: Input) {
   const { dialog, setDialog, openDoc, refresh } = props;
   return (
     <DialogBox
-      title="Recuperación de proyectos"
-      description="Abre una copia de recuperación sin sustituir el proyecto original."
+      title={uiText("Recuperación de proyectos")}
+      description={uiText(
+        "Abre una copia de recuperación sin sustituir el proyecto original.",
+      )}
       open={dialog === "recovery"}
       onClose={() => setDialog(null)}
     >

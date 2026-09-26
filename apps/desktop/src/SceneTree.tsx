@@ -1,6 +1,9 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { SceneNode, Project } from "../../../packages/document";
 import { NodeIcon } from "../../../packages/ui/Icons";
 import { CommandMenu } from "./CommandMenu";
+import { useEffect, useMemo, useRef } from "react";
+import { filterTree } from "../../../packages/document/tree-filter";
 type Rename = { id: string; value: string } | null;
 export function SceneTree(p: {
   doc: Project;
@@ -18,15 +21,29 @@ export function SceneTree(p: {
   toggle: (id: string, key: "visible" | "locked") => void;
   move: (id: string, room: string) => void;
   disabled: boolean;
+  query?: string;
 }) {
+  const host = useRef<HTMLDivElement>(null);
+  const index = useMemo(
+    () => filterTree(p.doc.nodes, p.query ?? "", p.selection, p.hidden),
+    [p.doc.nodes, p.query, p.selection, p.hidden],
+  );
+  const selectionKey = p.selection.join("|");
+  useEffect(() => {
+    host.current
+      ?.querySelector(".tree-node.selected")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selectionKey]);
   const rooms = new Set(p.rooms.map((r) => r.id));
   const childrenOf = (parent: string | null) =>
-    p.doc.nodes.filter((n) => n.parentId === parent && !p.hidden.has(n.id));
+    index.children.get(parent) ?? [];
   const tree = (parent: string | null, depth = 0): React.ReactNode =>
     childrenOf(parent).map((n) => {
       const children = childrenOf(n.id),
         isRoom = rooms.has(n.id),
-        open = p.expanded[n.id] ?? ((isRoom || depth === 0) && !n.catalogId);
+        open =
+          index.parents.has(n.id) ||
+          (p.expanded[n.id] ?? ((isRoom || depth === 0) && !n.catalogId));
       if (
         !parent &&
         !isRoom &&
@@ -38,6 +55,10 @@ export function SceneTree(p: {
         <div key={n.id}>
           <div
             className="tree-row"
+            role="treeitem"
+            aria-level={depth + 1}
+            aria-selected={p.selection.includes(n.id)}
+            aria-expanded={children.length ? open : undefined}
             style={{ paddingLeft: 6 + depth * 9 }}
             onDragOver={(e) => {
               if (
@@ -60,7 +81,10 @@ export function SceneTree(p: {
             {children.length ? (
               <button
                 className="tree-toggle"
-                aria-label={`${open ? "Ocultar" : "Mostrar"} contenido de ${n.name}`}
+                aria-label={uiText("{0} contenido de {1}", [
+                  open ? "Ocultar" : "Mostrar",
+                  n.name,
+                ])}
                 aria-expanded={open}
                 onClick={() => p.expand(n.id, !open)}
               >
@@ -76,7 +100,7 @@ export function SceneTree(p: {
             {p.renaming?.id === n.id ? (
               <input
                 className="tree-rename"
-                aria-label={`Renombrar ${n.name}`}
+                aria-label={uiText("Renombrar {0}", [n.name])}
                 autoFocus
                 value={p.renaming.value}
                 onFocus={(e) => e.target.select()}
@@ -125,45 +149,45 @@ export function SceneTree(p: {
                   />
                 </span>
                 <span>{n.name}</span>
-                {!n.visible && <small>oculto</small>}
+                {!n.visible && <small>{uiText("oculto")}</small>}
                 {n.locked && <small>🔒</small>}
               </button>
             )}
             {isRoom && (
               <CommandMenu
                 label="+"
-                title={`Añadir a ${n.name}`}
+                title={uiText("Añadir a {0}", [n.name])}
                 className="tree-add"
                 closeOnAction
                 disabled={p.disabled}
               >
                 <strong>{n.name}</strong>
                 <button onClick={() => p.add(n.id, "catalog")}>
-                  Mueble del catálogo…
+                  {uiText("Mueble del catálogo…")}
                 </button>
                 <button onClick={() => p.add(n.id, "library")}>
-                  Recurso de biblioteca
+                  {uiText("Recurso de biblioteca")}
                 </button>
                 <button onClick={() => p.add(n.id, "import")}>
-                  Importar modelo…
+                  {uiText("Importar modelo…")}
                 </button>
               </CommandMenu>
             )}
             <CommandMenu
               label="⋯"
-              title={`Opciones de ${n.name}`}
+              title={uiText("Opciones de {0}", [n.name])}
               className="tree-more"
               closeOnAction
               disabled={p.disabled}
             >
               <button onClick={() => p.toggle(n.id, "visible")}>
-                {n.visible ? "Ocultar" : "Mostrar"}
+                {n.visible ? uiText("Ocultar") : uiText("Mostrar")}
               </button>
               <button onClick={() => p.toggle(n.id, "locked")}>
-                {n.locked ? "Desbloquear" : "Bloquear"}
+                {n.locked ? uiText("Desbloquear") : uiText("Bloquear")}
               </button>
               <button onClick={() => p.rename({ id: n.id, value: n.name })}>
-                Renombrar
+                {uiText("Renombrar")}
               </button>
             </CommandMenu>
           </div>
@@ -171,5 +195,15 @@ export function SceneTree(p: {
         </div>
       );
     });
-  return <>{tree(null)}</>;
+  return (
+    <div ref={host}>
+      {index.filtered && (
+        <p className="tree-search-result" role="status">
+          {index.matches}{" "}
+          {uiText("coincidencias · la selección permanece visible")}
+        </p>
+      )}
+      {tree(null)}
+    </div>
+  );
 }

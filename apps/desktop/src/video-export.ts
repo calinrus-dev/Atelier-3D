@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { Vector3 } from "three";
 import { stableCutawayMask } from "../../../packages/scene-core/architecture";
 import { filmAudio } from "../../../packages/viewer-runtime/audio";
@@ -82,7 +83,7 @@ export async function renderVideo({
       resumed?.id ?? (await invoke<string>("video_start", { spec, snapshot }));
     onJob(id);
     if (spec.mp4) {
-      onPhase("Comprobando codificador…");
+      onPhase(uiText("Comprobando codificador…"));
       await invoke("encoder_probe");
     }
     if (
@@ -90,7 +91,7 @@ export async function renderVideo({
       (spec.soundtrack &&
         (doc.film?.audio || doc.nodes.some((n) => n.audio?.enabled)))
     ) {
-      onPhase("Preparando escena…");
+      onPhase(uiText("Preparando escena…"));
       built = await buildScene(doc, cache);
       if (snapshot.source === "sequence") {
         film = new FilmRenderer(
@@ -124,9 +125,9 @@ export async function renderVideo({
           );
         await image.warm(doc.camera);
       }
-      onPhase("Renderizando fotogramas…");
+      onPhase(uiText("Renderizando fotogramas…"));
       for (let frame = next; frame < spec.frames; frame++) {
-        if (canceled()) throw Error("Exportación cancelada");
+        if (canceled()) throw Error(uiText("Exportación cancelada"));
         const png = film
           ? await film.png(frame / spec.fps)
           : await image!.png(
@@ -149,7 +150,7 @@ export async function renderVideo({
       spec.soundtrack &&
       (doc.film?.audio?.enabled || doc.nodes.some((n) => n.audio?.enabled))
     ) {
-      onPhase("Mezclando audio…");
+      onPhase(uiText("Mezclando audio…"));
       const mixed = await filmAudio(
         doc,
         cache,
@@ -169,10 +170,12 @@ export async function renderVideo({
       );
       await invoke("video_audio", mixed, { headers: { "x-job-id": id } });
     }
-    if (canceled()) throw Error("Exportación cancelada");
+    if (canceled()) throw Error(uiText("Exportación cancelada"));
     onEncoding?.();
     onPhase(
-      spec.mp4 ? "Codificando y verificando MP4…" : "Finalizando secuencia…",
+      spec.mp4
+        ? uiText("Codificando y verificando MP4…")
+        : uiText("Finalizando secuencia…"),
     );
     const result = await invoke<VideoResult>("video_finish", { id });
     id = null;
@@ -182,10 +185,14 @@ export async function renderVideo({
         exportId: result.id,
         path: result.path,
         projectId: doc.id,
-        name: `${doc.name} · ${spec.mp4 ? "Vídeo" : "Secuencia"}`,
+        name: uiText("{0} · {1}", [doc.name, spec.mp4 ? "Vídeo" : "Secuencia"]),
         kind: spec.mp4 ? "mp4" : "frames",
         room: snapshot.source === "sequence" ? "Montaje" : "Escena",
-        render: { ...spec, source: snapshot.source },
+        render: {
+          ...spec,
+          source: snapshot.source,
+          orbitDegrees: snapshot.orbitDegrees,
+        },
         projectRevision: doc.modified,
       },
     });

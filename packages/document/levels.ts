@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "./clone";
 import type { Project } from "./index";
 export type Level = NonNullable<Project["levels"]>[number];
@@ -14,7 +15,7 @@ export function projectLevels(doc: Project): Level[] {
       });
   }
   if (!levels.length)
-    levels.push({ id: "level-0", name: "Planta baja", elevation: 0 });
+    levels.push({ id: "level-0", name: uiText("Planta baja"), elevation: 0 });
   return levels.sort((a, b) => a.elevation - b.elevation);
 }
 export function ensureLevels(doc: Project) {
@@ -27,7 +28,7 @@ export function ensureLevels(doc: Project) {
 export function assignLevel(doc: Project, roomIds: string[], levelId: string) {
   ensureLevels(doc);
   const level = doc.levels!.find((l) => l.id === levelId);
-  if (!level) throw Error("Planta inexistente");
+  if (!level) throw Error(uiText("Planta inexistente"));
   for (const room of doc.nodes.filter(
     (n) => roomIds.includes(n.id) && n.roomConfig,
   )) {
@@ -42,7 +43,9 @@ export function assignLevel(doc: Project, roomIds: string[], levelId: string) {
         )
       )
         throw Error(
-          "Hay una puerta conectada a otra estancia. Mueve ambas a la misma planta o quita esa conexión.",
+          uiText(
+            "Hay una puerta conectada a otra estancia. Mueve ambas a la misma planta o quita esa conexión.",
+          ),
         );
   }
   for (const room of doc.nodes.filter(

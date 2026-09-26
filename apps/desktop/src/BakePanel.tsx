@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "../../../packages/document";
 import { bakeInput, bakeRevision } from "../../../packages/document/bake";
@@ -64,15 +65,19 @@ export function BakePanel({
       if (controller.signal.aborted) return;
       if (result.metadata.revision !== (await bakeRevision(latest.current)))
         throw Error(
-          "La escena ha cambiado durante el cálculo. Vuelve a calcular con la distribución actual.",
+          uiText(
+            "La escena ha cambiado durante el cálculo. Vuelve a calcular con la distribución actual.",
+          ),
         );
       const hash = await storeAsset(result.bytes);
       if (controller.signal.aborted) return;
       commit((d) => {
         if (bakeInput(d) !== bakeInput(frozen))
-          throw Error("La escena cambió antes de guardar la iluminación.");
+          throw Error(
+            uiText("La escena cambió antes de guardar la iluminación."),
+          );
         d.resources[hash] = {
-          name: "Iluminación indirecta.glb",
+          name: uiText("Iluminación indirecta.glb"),
           bytes: result.bytes.byteLength,
         };
         d.bake = { ...result.metadata, asset: hash };
@@ -88,7 +93,7 @@ export function BakePanel({
       if (mounted.current)
         setMessage(
           controller.signal.aborted
-            ? "Cálculo cancelado; se conserva el resultado anterior."
+            ? uiText("Cálculo cancelado; se conserva el resultado anterior.")
             : String(e),
         );
     } finally {
@@ -99,35 +104,37 @@ export function BakePanel({
   return (
     <details className="architecture-panel">
       <summary>
-        Luz indirecta{" "}
+        {uiText("Luz indirecta")}{" "}
         <small>
           {doc.bake
             ? valid
-              ? "Calculada"
-              : "Necesita actualizar"
-            : "Sin calcular"}
+              ? uiText("Calculada")
+              : uiText("Necesita actualizar")
+            : uiText("Sin calcular")}
         </small>
       </summary>
       <p>
-        Calcula y guarda los rebotes de luz de las superficies estáticas.
-        Cambiar la distribución, los materiales o las luces requiere recalcular.
+        {uiText(
+          "Calcula y guarda los rebotes de luz de las superficies estáticas. Cambiar la distribución, los materiales o las luces requiere recalcular.",
+        )}
       </p>
       <label>
-        Calidad
+        {uiText("Calidad")}
         <select
           value={quality}
           disabled={!!progress}
           onChange={(e) => setQuality(e.target.value as BakeQuality)}
         >
-          <option value="draft">Borrador · 256 px</option>
-          <option value="balanced">Equilibrada · 512 px</option>
-          <option value="high">Alta · 1024 px</option>
+          <option value="draft">{uiText("Borrador · 256 px")}</option>
+          <option value="balanced">{uiText("Equilibrada · 512 px")}</option>
+          <option value="high">{uiText("Alta · 1024 px")}</option>
         </select>
       </label>
       {doc.bake && (
         <small>
-          {doc.bake.meshCount} superficies · {doc.bake.resolution} px ·{" "}
-          {doc.bake.bounces} rebotes · {Math.round(doc.bake.seconds)} s
+          {doc.bake.meshCount} {uiText("superficies ·")} {doc.bake.resolution}{" "}
+          {uiText("px ·")} {doc.bake.bounces} {uiText("rebotes ·")}{" "}
+          {Math.round(doc.bake.seconds)} s
         </small>
       )}
       {progress ? (
@@ -137,13 +144,13 @@ export function BakePanel({
             <progress max={1} value={progress.fraction} />
           </label>
           <button onClick={() => abort.current?.abort()}>
-            Cancelar cálculo
+            {uiText("Cancelar cálculo")}
           </button>
         </>
       ) : (
         <div className="inspector-actions">
           <button className="primary" onClick={() => void calculate()}>
-            {doc.bake ? "Recalcular" : "Calcular iluminación"}
+            {doc.bake ? uiText("Recalcular") : uiText("Calcular iluminación")}
           </button>
           {doc.bake && (
             <button
@@ -153,7 +160,7 @@ export function BakePanel({
                 })
               }
             >
-              Retirar cálculo
+              {uiText("Retirar cálculo")}
             </button>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { Project, SceneNode } from "../../../packages/document";
 export function ReflectionPanel({
   node,
@@ -18,26 +19,28 @@ export function ReflectionPanel({
     });
   return (
     <details className="model-metadata">
-      <summary>Reflejo planar</summary>
+      <summary>{uiText("Reflejo planar")}</summary>
       <label className="check">
         <input
           type="checkbox"
           checked={value.enabled}
           onChange={(e) => change({ enabled: e.target.checked })}
         />
-        Usar como espejo plano
+        {uiText("Usar como espejo plano")}
       </label>
       {value.enabled && (
         <>
           <label>
-            Normal de la superficie
+            {uiText("Normal de la superficie")}
             <select
               value={value.axis}
               onChange={(e) =>
                 change({ axis: e.target.value as typeof value.axis })
               }
             >
-              <option value="auto">Automática · eje de menor espesor</option>
+              <option value="auto">
+                {uiText("Automática · eje de menor espesor")}
+              </option>
               <option value="x">X</option>
               <option value="y">Y</option>
               <option value="z">Z</option>
@@ -49,12 +52,12 @@ export function ReflectionPanel({
               checked={value.reverse}
               onChange={(e) => change({ reverse: e.target.checked })}
             />
-            Invertir cara
+            {uiText("Invertir cara")}
           </label>
           <p className="field-help">
-            Un espejo activo por vista, sobre una superficie rectangular. Se
-            incluye en PNG y vídeo; XR conserva el material sin esta pasada
-            adicional.
+            {uiText(
+              "Un espejo activo por vista, sobre una superficie rectangular. Se incluye en PNG y vídeo; XR conserva el material sin esta pasada adicional.",
+            )}
           </p>
         </>
       )}

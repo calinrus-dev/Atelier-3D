@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { IfcAPI } from "web-ifc";
 import wasm from "web-ifc/web-ifc.wasm?url";
 export interface IfcPart {
@@ -18,14 +19,15 @@ self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
   let model = -1;
   try {
     const bytes = new Uint8Array(event.data);
-    if (bytes.length > 200 * 1024 * 1024) throw Error("El IFC supera 200 MB");
+    if (bytes.length > 200 * 1024 * 1024)
+      throw Error(uiText("El IFC supera 200 MB"));
     if (
       !new TextDecoder().decode(bytes.subarray(0, 500)).includes("ISO-10303-21")
     )
-      throw Error("El archivo no contiene una cabecera IFC STEP");
+      throw Error(uiText("El archivo no contiene una cabecera IFC STEP"));
     await api.Init(() => new URL(wasm, self.location.href).href, true);
     model = api.OpenModel(bytes, { COORDINATE_TO_ORIGIN: true });
-    if (model < 0) throw Error("No se pudo abrir el modelo IFC");
+    if (model < 0) throw Error(uiText("No se pudo abrir el modelo IFC"));
     const elements: IfcElement[] = [],
       transfers: ArrayBuffer[] = [];
     let triangles = 0;
@@ -51,7 +53,9 @@ self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
             triangles += indices.length / 3;
             if (triangles > 5_000_000 || elements.length >= 20000)
               throw Error(
-                "El modelo supera 5 millones de triángulos o 20.000 elementos; exporta una parte del IFC",
+                uiText(
+                  "El modelo supera 5 millones de triángulos o 20.000 elementos; exporta una parte del IFC",
+                ),
               );
             const count = vertices.length / 6,
               positions = new Float32Array(count * 3),
@@ -92,7 +96,7 @@ self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
       true,
     );
     if (!elements.length)
-      throw Error("El IFC no contiene geometría representable");
+      throw Error(uiText("El IFC no contiene geometría representable"));
     self.postMessage({ elements, triangles }, { transfer: transfers });
   } catch (error) {
     self.postMessage({ error: String(error) });

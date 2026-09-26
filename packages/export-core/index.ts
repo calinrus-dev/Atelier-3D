@@ -1,4 +1,7 @@
+import { t as uiText } from "../i18n";
 import { bakeInput, bakeRevision } from "../document/bake";
+import { APP_VERSION } from "../document/version";
+import { currentLocale, type Locale } from "../i18n";
 import type { Project } from "../document";
 import { publishedNodes, validateProject } from "../document";
 import { captureScenario, scenarioDocument } from "../document/scenarios";
@@ -17,6 +20,7 @@ export interface Publication {
   version: 1;
   runtimeVersion: string;
   title: string;
+  locale?: Locale;
   scene: Project;
   ar?: ARModel[];
 }
@@ -38,7 +42,10 @@ export async function publication(
       for (const id of [...(value.showNodes ?? []), ...(value.hideNodes ?? [])])
         if (!publishedIds.has(id))
           throw Error(
-            `La opción «${option.label}» depende de un objeto privado. Inclúyelo en publicación o retira la opción.`,
+            uiText(
+              "La opción «{0}» depende de un objeto privado. Inclúyelo en publicación o retira la opción.",
+              [option.label],
+            ),
           );
   const filtered = {
     ...doc,
@@ -168,13 +175,19 @@ export async function publication(
         additionalAssets[await sha256(exported.bytes)] = exported.bytes;
         Object.assign(additionalAssets, exported.additionalAssets);
       }
+    // Validation supplies canonical defaults. Hash that persisted representation,
+    // otherwise a valid bake is rejected when the publication is reopened.
+    const validatedScene = validateProject(scene);
+    if (validatedScene.bake)
+      validatedScene.bake.revision = await bakeRevision(validatedScene);
     return {
       manifest: {
         format: "atelier-publication",
         version: 1,
-        runtimeVersion: "0.9.5",
+        runtimeVersion: APP_VERSION,
+        locale: currentLocale(),
         title: doc.name,
-        scene: validateProject(scene),
+        scene: validatedScene,
       },
       bytes,
       additionalAssets,

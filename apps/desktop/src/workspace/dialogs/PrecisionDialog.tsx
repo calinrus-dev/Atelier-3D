@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { PrecisionPanel } from "../../PrecisionPanel";
 import { useEditor } from "../../store";
@@ -32,8 +33,10 @@ export function PrecisionDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title="Medir y seccionar"
-      description="Cotas y cortes del proyecto, conservados al guardar."
+      title={uiText("Medir y seccionar")}
+      description={uiText(
+        "Cotas y cortes del proyecto, conservados al guardar.",
+      )}
       open={dialog === "precision"}
       onClose={() => setDialog(null)}
     >
@@ -52,7 +55,9 @@ export function PrecisionDialog(props: Input) {
             if (v) {
               setDialog(null);
               setNotice(
-                "Marca dos puntos sobre la geometría. Esc termina la medición.",
+                uiText(
+                  "Marca dos puntos sobre la geometría. Esc termina la medición.",
+                ),
               );
             }
           }}

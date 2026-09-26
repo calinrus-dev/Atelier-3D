@@ -282,7 +282,68 @@ pub fn pending(root: &Path) -> Result<Vec<Value>> {
             jobs.push(json!({"id":id,"spec":job.spec,"next":job.next.load(Ordering::SeqCst),"projectId":snapshot.as_ref().map(|s| &s["document"]["id"]),"name":snapshot.as_ref().and_then(|s| s["document"]["name"].as_str()).unwrap_or("Exportación recuperable"),"resumable":snapshot.is_some(),"error":fs::read_to_string(job.dir.join("failure.txt")).unwrap_or_default()}));
         }
     }
+    let order: Vec<String> = fs::read(root.join("video-queue-order.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    jobs.sort_by_key(|job| {
+        (
+            order
+                .iter()
+                .position(|id| job["id"] == id.as_str())
+                .unwrap_or(usize::MAX),
+            job["id"].as_str().unwrap_or("").to_string(),
+        )
+    });
     Ok(jobs)
+}
+pub fn queue_order(root: &Path, ids: &[String]) -> Result<()> {
+    let _guard = crate::storage::mutation_lock()?;
+    let jobs = pending(root)?;
+    let unique: std::collections::HashSet<_> = ids.iter().collect();
+    if unique.len() != ids.len()
+        || jobs.len() != ids.len()
+        || ids
+            .iter()
+            .any(|id| !jobs.iter().any(|j| j["id"] == id.as_str()))
+    {
+        return Err("La cola ha cambiado. Actualiza antes de reordenar.".into());
+    }
+    crate::storage::atomic(
+        &root.join("video-queue-order.json"),
+        &serde_json::to_vec(ids).map_err(err)?,
+    )
+}
+pub fn enqueue(root: &Path, spec: VideoSpec, snapshot: Value) -> Result<String> {
+    let _guard = crate::storage::mutation_lock()?;
+    let queued = pending(root)?;
+    if queued.len() >= 20 {
+        return Err("La cola admite hasta 20 trabajos pendientes.".into());
+    }
+    crate::storage::validate(&snapshot["document"])?;
+    let encoded = serde_json::to_vec(&snapshot).map_err(err)?;
+    if encoded.len() > 20 * 1024 * 1024 {
+        return Err("Estado de render demasiado grande".into());
+    }
+    let job = start(root, spec)?;
+    let result = (|| {
+        crate::storage::atomic(&job.dir.join("render.json"), &encoded)?;
+        job_snapshot(&job)?;
+        let mut order: Vec<String> = queued
+            .iter()
+            .filter_map(|j| j["id"].as_str().map(str::to_string))
+            .collect();
+        order.push(job.id.clone());
+        crate::storage::atomic(
+            &root.join("video-queue-order.json"),
+            &serde_json::to_vec(&order).map_err(err)?,
+        )?;
+        Ok(job.id.clone())
+    })();
+    if result.is_err() {
+        let _ = cancel(&job);
+    }
+    result
 }
 pub fn frame(job: &Job, index: u32, bytes: &[u8]) -> Result<u32> {
     if job.canceled.load(Ordering::SeqCst) {
@@ -603,6 +664,40 @@ pub fn finish(root: &Path, job: Arc<Job>, explicit: Option<PathBuf>) -> Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn queue_survives_restart_reorders_and_preserves_snapshot() {
+        let root = tempfile::tempdir().unwrap();
+        fs::create_dir(root.path().join("jobs")).unwrap();
+        let spec = || VideoSpec {
+            width: 64,
+            height: 64,
+            fps: 30,
+            frames: 1,
+            mp4: false,
+            quality: None,
+            soundtrack: false,
+            volume: None,
+        };
+        let snapshot = |name: &str| json!({"document":{"format":"atelier-project","version":1,"id":"queue-test","name":name,"nodes":[],"resources":{}},"source":"orbit","orbitDegrees":90});
+        let first = enqueue(root.path(), spec(), snapshot("Original")).unwrap();
+        let second = enqueue(root.path(), spec(), snapshot("Segunda")).unwrap();
+        assert_eq!(pending(root.path()).unwrap()[0]["id"], first);
+        queue_order(root.path(), &[second.clone(), first.clone()]).unwrap();
+        assert_eq!(pending(root.path()).unwrap()[0]["id"], second);
+        assert!(queue_order(root.path(), &[first.clone(), first.clone()]).is_err());
+        assert!(queue_order(root.path(), &["../unknown".into()]).is_err());
+        let restored = restore_job(root.path(), &first).unwrap();
+        assert_eq!(
+            job_snapshot(&restored).unwrap()["document"]["name"],
+            "Original"
+        );
+        cancel(&restored).unwrap();
+        assert_eq!(pending(root.path()).unwrap().len(), 1);
+        let mut invalid = snapshot("Invalid");
+        invalid["source"] = json!("invalid");
+        assert!(enqueue(root.path(), spec(), invalid).is_err());
+        assert_eq!(pending(root.path()).unwrap().len(), 1);
+    }
     #[test]
     fn png_sequence_does_not_publish_private_job_snapshot() {
         let root = tempfile::tempdir().unwrap();

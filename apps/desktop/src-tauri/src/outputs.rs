@@ -132,7 +132,65 @@ fn list_inner(root: &Path) -> Result<Vec<Value>> {
 }
 pub fn list(root: &Path) -> Result<Vec<Value>> {
     let _guard = crate::storage::mutation_lock()?;
-    list_inner(root)
+    let mut items = list_inner(root)?;
+    for item in &mut items {
+        item["missing"] = json!(confined(root, item["path"].as_str().unwrap_or("")).is_err());
+    }
+    Ok(items)
+}
+pub fn reconnect(root: &Path, id: &str, source: &Path) -> Result<Value> {
+    let _guard = crate::storage::mutation_lock()?;
+    let mut items = list_inner(root)?;
+    let item = items
+        .iter_mut()
+        .find(|item| item["id"] == id)
+        .ok_or("Salida no encontrada")?;
+    let kind = item["kind"].as_str().ok_or("Formato ausente")?.to_string();
+    if ["web", "frames"].contains(&kind.as_str()) {
+        return Err(
+            "Vuelve a exportar la publicación o secuencia para recuperar todos sus recursos."
+                .into(),
+        );
+    }
+    if source
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_none_or(|e| !e.eq_ignore_ascii_case(&kind))
+        || !source.is_file()
+    {
+        return Err("El archivo elegido no tiene el formato de esta exportación.".into());
+    }
+    let size = fs::metadata(source).map_err(err)?.len();
+    if size == 0 || size > 8 * 1024 * 1024 * 1024 {
+        return Err("Archivo vacío o mayor de 8 GB.".into());
+    }
+    let export_id = format!("reconectado-{}", uuid::Uuid::new_v4());
+    let target = root.join("exports").join(format!("{export_id}.{kind}"));
+    let partial = target.with_extension("partial");
+    // Copy into managed storage; the selected original is never moved or deleted.
+    let copied = (|| {
+        let mut input = fs::File::open(source).map_err(err)?;
+        let mut output = fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&partial)
+            .map_err(err)?;
+        std::io::copy(&mut input, &mut output).map_err(err)?;
+        output.sync_all().map_err(err)?;
+        fs::rename(&partial, &target).map_err(err)
+    })();
+    if copied.is_err() {
+        let _ = fs::remove_file(&partial);
+    }
+    copied?;
+    item["previousPath"] = item["path"].clone();
+    item["path"] = json!(target);
+    item["exportId"] = json!(export_id);
+    item["reconnected"] = json!(true);
+    write_record(root, item)?;
+    let result = item.clone();
+    save(root, &items)?;
+    Ok(result)
 }
 fn save(root: &Path, items: &[Value]) -> Result<()> {
     let path = root.join("output-history.json");
@@ -148,7 +206,7 @@ pub fn record(root: &Path, mut item: Value) -> Result<Value> {
     let _guard = crate::storage::mutation_lock()?;
     confined(root, item["path"].as_str().ok_or("Falta archivo")?)?;
     if !item["projectId"].as_str().is_some_and(valid_id)
-        || !["mp4", "png", "glb", "web", "frames", "pdf"]
+        || !["mp4", "png", "glb", "web", "frames", "pdf", "csv"]
             .contains(&item["kind"].as_str().unwrap_or(""))
     {
         return Err("Registro de exportación inválido".into());
@@ -202,7 +260,16 @@ pub fn get(root: &Path, id: &str) -> Result<Value> {
 pub fn remove(root: &Path, id: &str) -> Result<()> {
     let _guard = crate::storage::mutation_lock()?;
     let item = get_inner(root, id)?;
-    let path = confined(root, item["path"].as_str().ok_or("Falta archivo")?)?;
+    let original = item["path"].as_str().ok_or("Falta archivo")?;
+    if !Path::new(original).exists() {
+        let mut removed = item.clone();
+        removed["deleted"] = json!(true);
+        write_record(root, &removed)?;
+        let mut items = list_inner(root)?;
+        items.retain(|a| a["id"] != id);
+        return save(root, &items);
+    }
+    let path = confined(root, original)?;
     let archive = root
         .join("deleted-outputs")
         .join(uuid::Uuid::new_v4().to_string());
@@ -322,6 +389,7 @@ pub fn preview(root: &Path, id: &str) -> Result<(String, Arc<AtomicBool>)> {
         Some("mp4") => "video/mp4",
         Some("png") => "image/png",
         Some("pdf") => "application/pdf",
+        Some("csv") => "text/plain; charset=utf-8",
         Some("glb") => "model/gltf-binary",
         _ => return Err("Usa Abrir carpeta para esta salida".into()),
     };
@@ -468,6 +536,34 @@ pub fn copy(root: &Path, id: &str) -> Result<Option<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn missing_file_reconnect_keeps_original_and_history() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path();
+        fs::create_dir(root.join("exports")).unwrap();
+        let old = root.join("exports/old.png");
+        fs::write(&old, b"image bytes").unwrap();
+        let item = record(
+            root,
+            json!({"projectId":"test","kind":"png","path":old,"name":"Original"}),
+        )
+        .unwrap();
+        let id = item["id"].as_str().unwrap();
+        let external = root.join("external.png");
+        fs::rename(&old, &external).unwrap();
+        assert_eq!(list(root).unwrap()[0]["missing"], true);
+        assert!(reconnect(root, id, &root.join("output-history.json")).is_err());
+        let repaired = reconnect(root, id, &external).unwrap();
+        assert_eq!(repaired["created"], item["created"]);
+        assert_eq!(
+            fs::read(repaired["path"].as_str().unwrap()).unwrap(),
+            b"image bytes"
+        );
+        assert_eq!(list(root).unwrap()[0]["missing"], false);
+        remove(root, id).unwrap();
+        assert!(external.exists());
+        assert!(list(root).unwrap().is_empty());
+    }
     #[test]
     fn concurrent_output_records_do_not_overwrite_each_other() {
         let root = tempfile::tempdir().unwrap();

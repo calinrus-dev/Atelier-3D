@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Box3, Mesh, Object3D, Vector3 } from "three";
 
 import {
@@ -57,7 +58,9 @@ export function walkStart(
   const free = candidates.find(clear);
   if (!free)
     throw Error(
-      "No hay un punto libre para entrar. Despeja una zona o elige otra estancia.",
+      uiText(
+        "No hay un punto libre para entrar. Despeja una zona o elige otra estancia.",
+      ),
     );
   return free;
 }

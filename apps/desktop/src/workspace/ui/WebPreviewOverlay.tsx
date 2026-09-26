@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { invoke } from "../../backend";
 import type { ExportSettings } from "../useExportSettings";
 import type { Feedback } from "../useFeedback";
@@ -23,28 +24,33 @@ export function WebPreviewOverlay(props: Input) {
         <div className="presentation-overlay">
           <header>
             <div>
-              <strong>Vista previa de la publicación exportada</strong>
-              <small>{output?.path} · servidor local, sin editor</small>
+              <strong>
+                {uiText("Vista previa de la publicación exportada")}
+              </strong>
+              <small>
+                {output?.path} {uiText("· servidor local, sin editor")}
+              </small>
               {externalPreview && (
                 <small>
-                  Mantén Atelier abierto mientras recorres la vista en el
-                  navegador.
+                  {uiText(
+                    "Mantén Atelier abierto mientras recorres la vista en el navegador.",
+                  )}
                 </small>
               )}
             </div>
             <div className="row">
               <button
                 onClick={() =>
-                  void run("Abriendo navegador…", async () => {
+                  void run(uiText("Abriendo navegador…"), async () => {
                     await invoke("preview_open_browser");
                     setExternalPreview(true);
                   })
                 }
               >
-                Abrir en navegador
+                {uiText("Abrir en navegador")}
               </button>
               <button onClick={() => void invoke("reveal_exports")}>
-                Abrir carpeta
+                {uiText("Abrir carpeta")}
               </button>
               <button
                 onClick={() => {
@@ -52,13 +58,13 @@ export function WebPreviewOverlay(props: Input) {
                   void invoke("preview_stop");
                 }}
               >
-                Volver al editor
+                {uiText("Volver al editor")}
               </button>
             </div>
           </header>
           <iframe
             src={preview}
-            title="Publicación exportada independiente"
+            title={uiText("Publicación exportada independiente")}
             allow="xr-spatial-tracking; fullscreen"
             allowFullScreen
           />

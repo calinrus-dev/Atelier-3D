@@ -1,19 +1,24 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Box3, Mesh, Raycaster, Vector3 } from "three";
 import type { CameraState, Project } from "../document";
 import { roomCells } from "../document/spatial";
 import { capsuleClear, physicalVisible } from "../scene-core/spatial-index";
 import type { BuiltScene, ViewMode } from "./Viewport";
+import {
+  importedFloorPlan,
+  type FloorPlanPatch,
+} from "../scene-core/floor-plan";
 
 export type SavedView = NonNullable<Project["views"]>[number];
 export type CameraJump = { id: string; camera: CameraState; floor?: number };
 export function planRooms(doc: Project, built: BuiltScene) {
   built.group.updateMatrixWorld(true);
-  return doc.nodes
+  const rooms: FloorPlanPatch[] = doc.nodes
     .filter((n) => n.roomConfig && n.visible)
     .flatMap((n) => {
       const o = built.map.get(n.id);
-      if (!o) return [];
+      if (!o || !physicalVisible(o)) return [];
       return roomCells(n.roomConfig!).map((c) => ({
         id: n.id,
         name: n.name,
@@ -25,6 +30,13 @@ export function planRooms(doc: Project, built: BuiltScene) {
         ].map(([x, z]) => o.localToWorld(new Vector3(x, 0, z))),
       }));
     });
+  return [
+    ...rooms,
+    ...importedFloorPlan(
+      built.group,
+      new Set(doc.nodes.filter((n) => n.roomConfig).map((n) => n.id)),
+    ),
+  ];
 }
 export function floorCamera(
   built: BuiltScene,
@@ -51,10 +63,10 @@ export function floorCamera(
     1,
   );
   const hit = ray.intersectObjects(floors, false)[0];
-  if (!hit) throw Error("Elige un punto dentro de un suelo visible.");
+  if (!hit) throw Error(uiText("Elige un punto dentro de un suelo visible."));
   const eye = new Vector3(x, hit.point.y + height, z);
   if (!capsuleClear(built.group, eye, hit.point.y, height))
-    throw Error("No hay espacio libre en ese punto.");
+    throw Error(uiText("No hay espacio libre en ese punto."));
   const direction = new Vector3(...camera.target).sub(
     new Vector3(...camera.position),
   );
@@ -85,6 +97,8 @@ export function PlanNavigator({
   onRemove,
   onRename,
   onPublish,
+  onEdit,
+  onOrder,
 }: {
   doc: Project;
   built: BuiltScene | null;
@@ -98,6 +112,11 @@ export function PlanNavigator({
   onRemove?: (id: string) => void;
   onRename?: (id: string, name: string) => void;
   onPublish?: (id: string, value: boolean) => void;
+  onEdit?: (
+    id: string,
+    patch: Partial<Pick<SavedView, "chapter" | "description" | "hotspot">>,
+  ) => void;
+  onOrder?: (id: string, direction: number) => void;
 }) {
   const [open, setOpen] = useState(false),
     [name, setName] = useState(""),
@@ -168,7 +187,7 @@ export function PlanNavigator({
         disabled={disabled}
         popoverTarget={popoverId}
       >
-        Mapa y vistas
+        {uiText("Mapa y vistas")}
       </button>
       <div
         id={popoverId}
@@ -181,9 +200,9 @@ export function PlanNavigator({
           <>
             {floors.length > 1 && (
               <label>
-                Planta
+                {uiText("Planta")}
                 <select
-                  aria-label="Altura de planta en mapa"
+                  aria-label={uiText("Altura de planta en mapa")}
                   value={current}
                   onChange={(e) => setLevel(Number(e.target.value))}
                 >
@@ -198,7 +217,9 @@ export function PlanNavigator({
             <svg
               viewBox={`${left} ${top} ${span} ${span}`}
               role="img"
-              aria-label="Plano de navegación. Pulsa dentro de una estancia para situarte."
+              aria-label={uiText(
+                "Plano de navegación. Pulsa dentro de una estancia para situarte.",
+              )}
               onClick={(e) => {
                 if (!built || disabled) return;
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -222,9 +243,21 @@ export function PlanNavigator({
             >
               {visible.map((r, i) => (
                 <g key={`${r.id}-${i}`}>
-                  <polygon
-                    points={r.points.map((p) => `${p.x},${p.z}`).join(" ")}
-                  />
+                  {r.patches ? (
+                    <path
+                      className="imported-floor-plan"
+                      d={r.patches
+                        .map(
+                          (points) =>
+                            `M${points.map((p) => `${p.x},${p.z}`).join("L")}Z`,
+                        )
+                        .join("")}
+                    />
+                  ) : (
+                    <polygon
+                      points={r.points.map((p) => `${p.x},${p.z}`).join(" ")}
+                    />
+                  )}
                   <text
                     x={r.points.reduce((s, p) => s + p.x, 0) / 4}
                     y={r.points.reduce((s, p) => s + p.z, 0) / 4}
@@ -244,18 +277,18 @@ export function PlanNavigator({
                 />
               </g>
             </svg>
-            <small>Pulsa en una zona libre para situarte.</small>
+            <small>{uiText("Pulsa en una zona libre para situarte.")}</small>
           </>
         )}
         <div className="saved-view-list">
-          {(doc.views ?? []).map((v) => (
+          {(doc.views ?? []).map((v, index) => (
             <div key={v.id}>
               <button disabled={disabled} onClick={() => onView(v)}>
                 {v.name}
               </button>
               {onRename && (
                 <input
-                  aria-label={`Nombre de vista ${v.name}`}
+                  aria-label={uiText("Nombre de vista {0}", [v.name])}
                   defaultValue={v.name}
                   maxLength={100}
                   onBlur={(e) => {
@@ -266,23 +299,74 @@ export function PlanNavigator({
                 />
               )}
               {onPublish && (
-                <label title="Incluir en presentación web">
+                <label title={uiText("Incluir en presentación web")}>
                   <input
                     type="checkbox"
-                    aria-label={`Publicar vista ${v.name}`}
+                    aria-label={uiText("Publicar vista {0}", [v.name])}
                     checked={v.published}
                     onChange={(e) => onPublish(v.id, e.target.checked)}
                   />
-                  Web
+                  {uiText("Web")}
                 </label>
               )}
               {onRemove && (
                 <button
-                  aria-label={`Eliminar vista ${v.name}`}
+                  aria-label={uiText("Eliminar vista {0}", [v.name])}
                   onClick={() => onRemove(v.id)}
                 >
                   ×
                 </button>
+              )}
+              {onEdit && (
+                <details className="saved-view-details">
+                  <summary>{uiText("Presentación")}</summary>
+                  <label>
+                    {uiText("Capítulo")}
+                    <input
+                      defaultValue={v.chapter ?? ""}
+                      maxLength={100}
+                      onBlur={(e) =>
+                        onEdit(v.id, { chapter: e.target.value.trim() })
+                      }
+                    />
+                  </label>
+                  <label>
+                    {uiText("Descripción")}
+                    <textarea
+                      defaultValue={v.description ?? ""}
+                      maxLength={1000}
+                      onBlur={(e) =>
+                        onEdit(v.id, { description: e.target.value.trim() })
+                      }
+                    />
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={v.hotspot ?? false}
+                      onChange={(e) =>
+                        onEdit(v.id, { hotspot: e.target.checked })
+                      }
+                    />
+                    {uiText("Punto navegable en la escena")}
+                  </label>
+                  {onOrder && (
+                    <div className="row">
+                      <button
+                        disabled={index === 0}
+                        onClick={() => onOrder(v.id, -1)}
+                      >
+                        {uiText("Subir")}
+                      </button>
+                      <button
+                        disabled={index === (doc.views?.length ?? 0) - 1}
+                        onClick={() => onOrder(v.id, 1)}
+                      >
+                        {uiText("Bajar")}
+                      </button>
+                    </div>
+                  )}
+                </details>
               )}
             </div>
           ))}
@@ -298,8 +382,8 @@ export function PlanNavigator({
             }}
           >
             <input
-              placeholder="Nombre de la vista"
-              aria-label="Nombre de nueva vista"
+              placeholder={uiText("Nombre de la vista")}
+              aria-label={uiText("Nombre de nueva vista")}
               maxLength={100}
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -309,12 +393,16 @@ export function PlanNavigator({
                 disabled || !name.trim() || (doc.views?.length ?? 0) >= 100
               }
             >
-              Guardar vista
+              {uiText("Guardar vista")}
             </button>
           </form>
         )}
         {!visible.length && !doc.views?.length && (
-          <p>No hay vistas ni estancias parametrizadas.</p>
+          <p>
+            {uiText(
+              "No hay vistas ni suelos identificados. Asigna la función de suelo a las superficies de la escena importada para incluirlas en el mapa.",
+            )}
+          </p>
         )}
         {message && <p role="status">{message}</p>}
       </div>

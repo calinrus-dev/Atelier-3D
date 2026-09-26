@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { EditorSession } from "../useEditorSession";
 import type { NavigationState } from "../useNavigationState";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -43,26 +44,26 @@ export function Inspector(props: Input) {
       <div className="panel-heading">
         <h2>
           {viewMode === "walk"
-            ? "Recorrido"
+            ? uiText("Recorrido")
             : multiple
-              ? "Selección"
+              ? uiText("Selección")
               : sceneContext
-                ? "Estancia"
+                ? uiText("Estancia")
                 : selected?.surfaceRole ||
                     hiddenArchitecture.has(selected?.id ?? "")
-                  ? "Superficie"
-                  : "Mueble"}
+                  ? uiText("Superficie")
+                  : uiText("Mueble")}
         </h2>
         <span>
           {multiple
-            ? `${state.selection.length} piezas`
+            ? uiText("{0} piezas", [state.selection.length])
             : selected
               ? ""
-              : "Escena"}
+              : uiText("Escena")}
         </span>
         <button
-          aria-label="Ocultar inspector"
-          title="Ocultar inspector"
+          aria-label={uiText("Ocultar inspector")}
+          title={uiText("Ocultar inspector")}
           onClick={() => setInspectorOpen(false)}
         >
           ×
@@ -79,11 +80,16 @@ export function Inspector(props: Input) {
       ) : (
         <section className="inspector-empty">
           <span className="outline-object">◇</span>
-          <h3>Selecciona una pieza</h3>
-          <p>Pulsa sobre un objeto o búscalo en la jerarquía para editarlo.</p>
+          <h3>{uiText("Selecciona una pieza")}</h3>
           <p>
-            Las opciones que definas aquí estarán disponibles en la presentación
-            y en la publicación web.
+            {uiText(
+              "Pulsa sobre un objeto o búscalo en la jerarquía para editarlo.",
+            )}
+          </p>
+          <p>
+            {uiText(
+              "Las opciones que definas aquí estarán disponibles en la presentación y en la publicación web.",
+            )}
           </p>
         </section>
       )}

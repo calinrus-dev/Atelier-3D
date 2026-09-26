@@ -1,5 +1,5 @@
 import { publication } from "../../../../packages/export-core";
-import { AssetCache } from "../../../../packages/scene-core";
+import { createPublicationCache } from "../../../../packages/export-core/publication-cache";
 import { cache } from "./scene-cache";
 import type { EditorSession } from "./useEditorSession";
 import type { ExportSettings } from "./useExportSettings";
@@ -14,8 +14,9 @@ export function usePresentation(props: Input) {
     const result = await publication(
       { ...doc, camera: cameraRef.current ?? doc.camera },
       cache,
+      { scenarios: true },
     );
-    const pc = new AssetCache(async () => result.bytes);
+    const pc = await createPublicationCache(result);
     setPresentationCache(pc);
     setPresentation(result.manifest);
   };

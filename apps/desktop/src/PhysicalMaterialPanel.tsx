@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { MeshPhysicalMaterial, type MeshStandardMaterial } from "three";
 import type { MaterialEdit } from "../../../packages/document";
 import { NumberField } from "./Fields";
@@ -14,7 +15,7 @@ export function PhysicalMaterialPanel({
     material instanceof MeshPhysicalMaterial ? material : undefined;
   return (
     <details className="architecture-panel">
-      <summary>Propiedades físicas</summary>
+      <summary>{uiText("Propiedades físicas")}</summary>
       <div className="inspector-actions">
         <button
           onClick={() =>
@@ -29,7 +30,7 @@ export function PhysicalMaterialPanel({
             })
           }
         >
-          Vidrio
+          {uiText("Vidrio")}
         </button>
         <button
           onClick={() =>
@@ -42,7 +43,7 @@ export function PhysicalMaterialPanel({
             })
           }
         >
-          Lacado
+          {uiText("Lacado")}
         </button>
         <button
           onClick={() =>
@@ -54,47 +55,47 @@ export function PhysicalMaterialPanel({
             })
           }
         >
-          Metal cepillado
+          {uiText("Metal cepillado")}
         </button>
       </div>
       <div className="double">
         <NumberField
-          label="Transmisión"
+          label={uiText("Transmisión")}
           value={physical?.transmission ?? 0}
           min={0}
           max={1}
           onChange={(transmission) => change({ transmission })}
         />
         <NumberField
-          label="Índice de refracción"
+          label={uiText("Índice de refracción")}
           value={physical?.ior ?? 1.5}
           min={1}
           max={2.33}
           onChange={(ior) => change({ ior })}
         />
         <NumberField
-          label="Espesor óptico · m"
+          label={uiText("Espesor óptico · m")}
           value={physical?.thickness ?? 0}
           min={0}
           max={10}
           onChange={(thickness) => change({ thickness })}
         />
         <NumberField
-          label="Barniz"
+          label={uiText("Barniz")}
           value={physical?.clearcoat ?? 0}
           min={0}
           max={1}
           onChange={(clearcoat) => change({ clearcoat })}
         />
         <NumberField
-          label="Rugosidad del barniz"
+          label={uiText("Rugosidad del barniz")}
           value={physical?.clearcoatRoughness ?? 0}
           min={0}
           max={1}
           onChange={(clearcoatRoughness) => change({ clearcoatRoughness })}
         />
         <NumberField
-          label="Relieve"
+          label={uiText("Relieve")}
           value={material.normalScale.x}
           min={0}
           max={3}
@@ -104,12 +105,12 @@ export function PhysicalMaterialPanel({
       {!!physical?.transmission && (
         <>
           <ColorField
-            label="Absorción del vidrio"
+            label={uiText("Absorción del vidrio")}
             value={`#${physical.attenuationColor.getHexString()}`}
             onChange={(attenuationColor) => change({ attenuationColor })}
           />
           <NumberField
-            label="Distancia de absorción · m"
+            label={uiText("Distancia de absorción · m")}
             value={
               Number.isFinite(physical.attenuationDistance)
                 ? physical.attenuationDistance
@@ -122,20 +123,21 @@ export function PhysicalMaterialPanel({
         </>
       )}
       <ColorField
-        label="Color de emisión"
+        label={uiText("Color de emisión")}
         value={`#${material.emissive.getHexString()}`}
         onChange={(emissive) => change({ emissive })}
       />
       <NumberField
-        label="Intensidad de emisión"
+        label={uiText("Intensidad de emisión")}
         value={material.emissiveIntensity}
         min={0}
         max={100}
         onChange={(emissiveIntensity) => change({ emissiveIntensity })}
       />
       <small>
-        La emisión ilumina otras superficies al calcular la luz indirecta o
-        capturar una foto HD.
+        {uiText(
+          "La emisión ilumina otras superficies al calcular la luz indirecta o capturar una foto HD.",
+        )}
       </small>
     </details>
   );

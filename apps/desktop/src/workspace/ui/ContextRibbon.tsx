@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { RibbonGroup } from "../../CommandMenu";
 import { defaultRoom } from "../../../../../packages/document";
 import { filmDuration, makeShot } from "../../../../../packages/document/film";
@@ -73,7 +74,7 @@ export function ContextRibbon(props: Input) {
     >
       {toolTab === "room" ? (
         <>
-          <RibbonGroup title="Construir">
+          <RibbonGroup title={uiText("Construir")}>
             <button
               onClick={() => {
                 setRoomEditId(null);
@@ -81,14 +82,14 @@ export function ContextRibbon(props: Input) {
                 setDialog("room");
               }}
             >
-              + Nueva estancia
+              {uiText("+ Nueva estancia")}
             </button>
             <button
               onClick={() => {
                 setDialog("templates");
               }}
             >
-              Plantillas amuebladas
+              {uiText("Plantillas amuebladas")}
             </button>
             <button
               disabled={!activeRoom?.roomConfig}
@@ -98,7 +99,7 @@ export function ContextRibbon(props: Input) {
                 setDialog("room");
               }}
             >
-              Medidas y paredes
+              {uiText("Medidas y paredes")}
             </button>
             <button
               onClick={() => {
@@ -109,10 +110,10 @@ export function ContextRibbon(props: Input) {
                 state.select(null);
               }}
             >
-              Dibujar tabique
+              {uiText("Dibujar tabique")}
             </button>
           </RibbonGroup>
-          <RibbonGroup title="Superficies">
+          <RibbonGroup title={uiText("Superficies")}>
             {["floor", "ceiling", "north"].map((role, i) => (
               <button
                 key={role}
@@ -125,60 +126,73 @@ export function ContextRibbon(props: Input) {
                   setSlot(0);
                 }}
               >
-                {["Suelo", "Techo", "Pintura y acabados"][i]}
+                {
+                  [
+                    uiText("Suelo"),
+                    uiText("Techo"),
+                    uiText("Pintura y acabados"),
+                  ][i]
+                }
               </button>
             ))}
           </RibbonGroup>
         </>
       ) : toolTab === "view" ? (
         <>
-          <RibbonGroup title="Precisión">
+          <RibbonGroup title={uiText("Precisión")}>
             <button onClick={() => setDialog("precision")}>
-              Medir y seccionar…
+              {uiText("Medir y seccionar…")}
             </button>
           </RibbonGroup>
-          <RibbonGroup title="Cámara">
+          <RibbonGroup title={uiText("Cámara")}>
             <button onClick={() => setViewMode("scene")}>
-              Escena completa
+              {uiText("Escena completa")}
             </button>
             <button
               disabled={!state.selection.length}
               onClick={() => setViewMode("product")}
             >
-              {multiple ? "Ver selección" : "Ver mueble"}
+              {multiple ? uiText("Ver selección") : uiText("Ver mueble")}
             </button>
-            <button onClick={() => setViewMode("plan")}>Vista superior</button>
-            <button onClick={() => setViewMode("walk")}>Primera persona</button>
+            <button onClick={() => setViewMode("plan")}>
+              {uiText("Vista superior")}
+            </button>
+            <button onClick={() => setViewMode("walk")}>
+              {uiText("Primera persona")}
+            </button>
           </RibbonGroup>
-          <RibbonGroup title="Comparar">
+          <RibbonGroup title={uiText("Comparar")}>
             <button
               disabled={!doc.nodes.length}
               onClick={() => setDialog("comparison")}
             >
-              Comparar modelos
+              {uiText("Comparar modelos")}
             </button>
           </RibbonGroup>
-          <RibbonGroup title="Distribución">
+          <RibbonGroup title={uiText("Distribución")}>
             <button
               aria-pressed={showGrid}
               onClick={() => setShowGrid(!showGrid)}
             >
-              Cuadrícula
+              {uiText("Cuadrícula")}
             </button>
             <button onClick={() => setInspectorOpen(!inspectorOpen)}>
-              Inspector
+              {uiText("Inspector")}
             </button>
-            <button onClick={() => setFocus(!focus)}>Concentración</button>
+            <button onClick={() => setFocus(!focus)}>
+              {uiText("Concentración")}
+            </button>
           </RibbonGroup>
         </>
       ) : (
         <>
-          <RibbonGroup title="Secuencia">
+          <RibbonGroup title={uiText("Secuencia")}>
             <button className="primary" onClick={openFilm}>
-              Secuencia de vídeo…
+              {uiText("Secuencia de vídeo…")}
             </button>
             <span>
-              {doc.film?.shots.filter((s) => s.enabled).length ?? 0} planos ·{" "}
+              {doc.film?.shots.filter((s) => s.enabled).length ?? 0}{" "}
+              {uiText("planos ·")}{" "}
               {filmDuration(doc.film?.shots ?? []).toFixed(1)} s
             </span>
             <button
@@ -191,13 +205,13 @@ export function ContextRibbon(props: Input) {
                     camera: structuredClone(cameraRef.current ?? d.camera),
                   });
                 });
-                setNotice("Vista añadida a la secuencia.");
+                setNotice(uiText("Vista añadida a la secuencia."));
               }}
             >
-              Guardar esta vista
+              {uiText("Guardar esta vista")}
             </button>
           </RibbonGroup>
-          <RibbonGroup title="Salida">
+          <RibbonGroup title={uiText("Salida")}>
             <button
               onClick={() => {
                 setVideoSource(
@@ -210,7 +224,7 @@ export function ContextRibbon(props: Input) {
                     .catch((e) => setEncoder(String(e)));
               }}
             >
-              Exportar vídeo…
+              {uiText("Exportar vídeo…")}
             </button>
           </RibbonGroup>
         </>

@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { z } from "zod";
 export const cellSchema = z.object({
   x: z.number().finite().min(-100).max(100),
@@ -216,7 +217,7 @@ export function edgeForOpening(edges: WallEdge[], opening: Opening) {
 }
 export function validateRoomShape(room: RoomShape) {
   const { tiles, edges } = roomTiles(room);
-  if (!tiles.length) throw Error("La estancia no tiene superficie");
+  if (!tiles.length) throw Error(uiText("La estancia no tiene superficie"));
   const visited = new Set([0]);
   for (let changed = true; changed;) {
     changed = false;
@@ -236,7 +237,9 @@ export function validateRoomShape(room: RoomShape) {
   }
   if (visited.size !== tiles.length)
     throw Error(
-      "Los espacios deben compartir un lado; no pueden quedar islas separadas",
+      uiText(
+        "Los espacios deben compartir un lado; no pueden quedar islas separadas",
+      ),
     );
   const ids = new Set<string>();
   const holes = new Set<string>();
@@ -252,12 +255,14 @@ export function validateRoomShape(room: RoomShape) {
         0,
       )
     )
-      throw Error("El hueco de forjado debe quedar dentro de la estancia.");
+      throw Error(
+        uiText("El hueco de forjado debe quedar dentro de la estancia."),
+      );
     holes.add(hole.id);
   }
   for (const o of room.openings ?? []) {
     const edge = edgeForOpening(edges, o);
-    if (ids.has(o.id)) throw Error("Hueco duplicado");
+    if (ids.has(o.id)) throw Error(uiText("Hueco duplicado"));
     ids.add(o.id);
     if (
       !edge ||
@@ -266,10 +271,12 @@ export function validateRoomShape(room: RoomShape) {
       o.sill + o.height > room.height - 0.04
     )
       throw Error(
-        "El hueco debe quedar dentro de la pared, con al menos 4 cm de margen",
+        uiText(
+          "El hueco debe quedar dentro de la pared, con al menos 4 cm de margen",
+        ),
       );
     if (o.kind !== "window" && o.sill !== 0)
-      throw Error("Las puertas y pasos deben comenzar en el suelo");
+      throw Error(uiText("Las puertas y pasos deben comenzar en el suelo"));
     for (const other of room.openings ?? [])
       if (
         other.id !== o.id &&
@@ -279,7 +286,7 @@ export function validateRoomShape(room: RoomShape) {
         o.sill < other.sill + other.height + 0.04 &&
         o.sill + o.height + 0.04 > other.sill
       )
-        throw Error("Los huecos no pueden solaparse");
+        throw Error(uiText("Los huecos no pueden solaparse"));
   }
 }
 

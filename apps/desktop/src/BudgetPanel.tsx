@@ -1,3 +1,4 @@
+import { t as uiText, documentFont } from "../../../packages/i18n";
 import { useState } from "react";
 import type { Project } from "../../../packages/document";
 import { defaultBudget } from "../../../packages/document/commercial";
@@ -26,7 +27,7 @@ export function BudgetPanel({
     <div className="budget-panel">
       <div className="budget-options">
         <label>
-          Referencia
+          {uiText("Referencia")}
           <input
             value={settings.reference}
             maxLength={120}
@@ -34,47 +35,49 @@ export function BudgetPanel({
           />
         </label>
         <label>
-          Moneda
+          {uiText("Moneda")}
           <select
             value={settings.currency}
             onChange={(e) =>
               change({ currency: e.target.value as typeof settings.currency })
             }
           >
-            <option>EUR</option>
-            <option>USD</option>
-            <option>GBP</option>
+            <option>{uiText("EUR")}</option>
+            <option>{uiText("USD")}</option>
+            <option>{uiText("GBP")}</option>
           </select>
         </label>
         <NumberField
-          label="Impuestos (%)"
+          label={uiText("Impuestos (%)")}
           value={settings.tax}
           onChange={(tax) => change({ tax })}
         />
         <NumberField
-          label="Suelo por m²"
+          label={uiText("Suelo por m²")}
           value={settings.floorRate}
           onChange={(floorRate) => change({ floorRate })}
         />
         <NumberField
-          label="Pared por m² · bruto"
+          label={uiText("Pared por m² · bruto")}
           value={settings.wallRate}
           onChange={(wallRate) => change({ wallRate })}
         />
       </div>
       <p>
-        Superficie de estancias: <strong>{data.floor.toFixed(2)} m²</strong>.
-        Introduce precios desde la ficha de cada pieza; los conceptos sin precio
-        no suman al total.
+        {uiText("Superficie de estancias:")}{" "}
+        <strong>{data.floor.toFixed(2)} m²</strong>
+        {uiText(
+          ". Introduce precios desde la ficha de cada pieza; los conceptos sin precio no suman al total.",
+        )}
       </p>
       <div className="budget-table">
         <table>
           <thead>
             <tr>
-              <th>Concepto</th>
-              <th>Cantidad</th>
-              <th>Precio</th>
-              <th>Importe</th>
+              <th>{uiText("Concepto")}</th>
+              <th>{uiText("Cantidad")}</th>
+              <th>{uiText("Precio")}</th>
+              <th>{uiText("Importe")}</th>
             </tr>
           </thead>
           <tbody>
@@ -89,7 +92,9 @@ export function BudgetPanel({
                   {line.unit}
                 </td>
                 <td>
-                  {line.price === null ? "Sin precio" : line.price.toFixed(2)}
+                  {line.price === null
+                    ? uiText("Sin precio")
+                    : line.price.toFixed(2)}
                 </td>
                 <td>{line.total?.toFixed(2) ?? "—"}</td>
               </tr>
@@ -98,7 +103,7 @@ export function BudgetPanel({
         </table>
       </div>
       <label>
-        Notas
+        {uiText("Notas")}
         <textarea
           value={settings.notes}
           maxLength={2000}
@@ -108,7 +113,7 @@ export function BudgetPanel({
       </label>
       <div className="budget-footer">
         <strong>
-          Total: {data.total.toFixed(2)} {settings.currency}
+          {uiText("Total:")} {data.total.toFixed(2)} {settings.currency}
         </strong>
         <button
           className="primary"
@@ -116,15 +121,15 @@ export function BudgetPanel({
           onClick={() => {
             setBusy(true);
             setError("");
-            setMessage("Preparando PDF…");
+            setMessage(uiText("Preparando PDF…"));
             void (async () => {
               const [{ budgetPDF }, image, response] = await Promise.all([
                 import("../../../packages/export-core/budget-pdf"),
                 capture(),
-                fetch(new URL("fonts/NotoSans.ttf", document.baseURI)),
+                fetch(new URL(documentFont(), document.baseURI)),
               ]);
               if (!response.ok)
-                throw Error("No se pudo cargar la fuente del PDF");
+                throw Error(uiText("No se pudo cargar la fuente del PDF"));
               const pdf = await budgetPDF(
                 doc,
                 image,
@@ -137,13 +142,15 @@ export function BudgetPanel({
                     projectId: doc.id,
                     room: "Proyecto",
                     kind: "pdf",
-                    name: `Presupuesto · ${doc.name}`,
+                    name: uiText("Presupuesto · {0}", [doc.name]),
                     path: output.path,
                     exportId: output.id,
                   },
                 });
               setMessage(
-                "PDF guardado. Disponible en el historial de exportaciones.",
+                uiText(
+                  "PDF guardado. Disponible en el historial de exportaciones.",
+                ),
               );
             })()
               .catch((e) => {
@@ -153,7 +160,7 @@ export function BudgetPanel({
               .finally(() => setBusy(false));
           }}
         >
-          {busy ? "Generando…" : "Exportar presupuesto PDF"}
+          {busy ? "Generando…" : uiText("Exportar presupuesto PDF")}
         </button>
       </div>
       <p role="status">{message}</p>

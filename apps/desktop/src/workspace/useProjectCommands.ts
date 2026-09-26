@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useCallback, useEffect } from "react";
 import {
   recent,
@@ -5,6 +6,7 @@ import {
   saveProject,
   saveThumbnail,
   base64,
+  readProject,
 } from "../backend";
 import {
   type Project,
@@ -134,8 +136,8 @@ export function useProjectCommands(props: Input) {
       await refresh();
       setNotice(
         thumbnailFailed
-          ? "Proyecto guardado. No se pudo actualizar la miniatura."
-          : "Proyecto guardado en disco.",
+          ? uiText("Proyecto guardado. No se pudo actualizar la miniatura.")
+          : uiText("Proyecto guardado en disco."),
       );
     });
   }, [refresh, renderImage]);
@@ -158,6 +160,14 @@ export function useProjectCommands(props: Input) {
     if (doc && doc !== state.saved) await save();
     openDoc(newProject());
   };
+  useEffect(() => {
+    const id = sessionStorage.getItem("atelier-reopen");
+    if (!id) return;
+    sessionStorage.removeItem("atelier-reopen");
+    void readProject(id)
+      .then(openDoc)
+      .catch((e) => setError(String(e)));
+  }, []);
   return { refresh, renderImage, save, openDoc, makeNew };
 }
 export type ProjectCommands = ReturnType<typeof useProjectCommands>;

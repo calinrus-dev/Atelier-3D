@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Box3, Vector3 } from "three";
 import type { Project } from "../document";
 import {
@@ -20,7 +21,9 @@ export async function exportARObjects(
   ids: string[],
 ) {
   if (ids.length > 20)
-    throw Error("La publicación AR admite hasta 20 piezas por exportación.");
+    throw Error(
+      uiText("La publicación AR admite hasta 20 piezas por exportación."),
+    );
   const built = await buildScene(doc, cache),
     files: Record<string, ArrayBuffer> = {},
     models: ARModel[] = [];
@@ -37,7 +40,9 @@ export async function exportARObjects(
         (node.support && node.support !== "floor")
       )
         throw Error(
-          "Selecciona piezas publicadas que se apoyen en el suelo para AR.",
+          uiText(
+            "Selecciona piezas publicadas que se apoyen en el suelo para AR.",
+          ),
         );
       const object = extractWorld(built.group, new Set([id]));
       const bounds = new Box3().setFromObject(object),
@@ -48,7 +53,9 @@ export async function exportARObjects(
         Math.min(...size.toArray()) <= 0
       )
         throw Error(
-          `Revisa las dimensiones de ${node.name} antes de publicar en AR.`,
+          uiText("Revisa las dimensiones de {0} antes de publicar en AR.", [
+            node.name,
+          ]),
         );
       const center = bounds.getCenter(new Vector3());
       object.position.set(-center.x, -bounds.min.y, -center.z);

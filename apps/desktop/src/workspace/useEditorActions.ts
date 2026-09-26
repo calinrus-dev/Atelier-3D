@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { type EditorAction, useCommandAPI } from "../ActionPalette";
 import { defaultRoom } from "../../../../packages/document";
 import { useEffect } from "react";
@@ -54,13 +55,13 @@ export function useEditorActions(props: Input) {
   const actionList: EditorAction[] = [
     {
       id: "new",
-      label: "Nuevo proyecto",
+      label: uiText("Nuevo proyecto"),
       group: "Proyecto",
       run: () => run("Creando…", makeNew),
     },
     {
       id: "save",
-      label: "Guardar proyecto",
+      label: uiText("Guardar proyecto"),
       group: "Proyecto",
       shortcut: shortcuts.save,
       disabled: !doc,
@@ -68,14 +69,14 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "import",
-      label: "Importar modelo GLB / glTF / IFC",
+      label: uiText("Importar modelo GLB / glTF / IFC"),
       group: "Añadir",
       disabled: !doc,
       run: () => run("Importando…", choose),
     },
     {
       id: "room",
-      label: "Nueva estancia",
+      label: uiText("Nueva estancia"),
       group: "Añadir",
       disabled: !doc,
       run: () => {
@@ -86,7 +87,7 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "catalog",
-      label: "Añadir mueble del catálogo",
+      label: uiText("Añadir mueble del catálogo"),
       group: "Añadir",
       disabled: !doc,
       run: () => {
@@ -96,14 +97,14 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "plan",
-      label: "Crear espacios desde un plano",
+      label: uiText("Crear espacios desde un plano"),
       group: "Añadir",
       disabled: !doc,
       run: () => setDialog("plan-import"),
     },
     {
       id: "undo",
-      label: "Deshacer",
+      label: uiText("Deshacer"),
       group: "Edición",
       shortcut: shortcuts.undo,
       disabled: !state.past.length || !!compare,
@@ -111,7 +112,7 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "redo",
-      label: "Rehacer",
+      label: uiText("Rehacer"),
       group: "Edición",
       shortcut: shortcuts.redo,
       disabled: !state.future.length || !!compare,
@@ -119,7 +120,7 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "duplicate",
-      label: "Duplicar selección",
+      label: uiText("Duplicar selección"),
       group: "Edición",
       shortcut: shortcuts.duplicate,
       disabled: !selected || !!compare,
@@ -127,14 +128,14 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "precision",
-      label: "Medir y seccionar",
+      label: uiText("Medir y seccionar"),
       group: "Vista",
       disabled: !doc,
       run: () => setDialog("precision"),
     },
     {
       id: "walk",
-      label: "Entrar o salir de Recorrer",
+      label: uiText("Entrar o salir de Recorrer"),
       group: "Vista",
       shortcut: shortcuts.walk,
       disabled: !doc,
@@ -142,7 +143,7 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "frame",
-      label: "Centrar selección",
+      label: uiText("Centrar selección"),
       group: "Vista",
       shortcut: shortcuts.frame,
       disabled: !selected,
@@ -150,59 +151,59 @@ export function useEditorActions(props: Input) {
     },
     {
       id: "hierarchy",
-      label: "Mostrar u ocultar el árbol",
+      label: uiText("Mostrar u ocultar el árbol"),
       group: "Interfaz",
       shortcut: shortcuts.hierarchy,
       run: () => setHierarchyOpen((v) => !v),
     },
     {
       id: "budget",
-      label: "Presupuesto PDF",
+      label: uiText("Presupuesto PDF"),
       group: "Exportar",
       disabled: !doc,
       run: () => setDialog("budget"),
     },
     {
       id: "film",
-      label: "Editar secuencia de vídeo",
+      label: uiText("Editar secuencia de vídeo"),
       group: "Exportar",
       disabled: !doc,
       run: openFilm,
     },
     {
       id: "export",
-      label: "Exportar proyecto",
+      label: uiText("Exportar proyecto"),
       group: "Exportar",
       disabled: !doc,
       run: () => setDialog("export"),
     },
     {
       id: "outputs",
-      label: "Historial de exportaciones",
+      label: uiText("Historial de exportaciones"),
       group: "Archivos",
       run: () => setDialog("outputs"),
     },
     {
       id: "recovery",
-      label: "Recuperar un proyecto",
+      label: uiText("Recuperar un proyecto"),
       group: "Archivos",
       run: () => setDialog("recovery"),
     },
     {
       id: "catalogs",
-      label: "Gestionar catálogos",
+      label: uiText("Gestionar catálogos"),
       group: "Recursos",
       run: () => setDialog("catalog-manager"),
     },
     {
       id: "settings",
-      label: "Configuración",
+      label: uiText("Configuración"),
       group: "Interfaz",
       run: () => setDialog("settings"),
     },
     {
       id: "help",
-      label: "Atajos y navegación",
+      label: uiText("Atajos y navegación"),
       group: "Interfaz",
       shortcut: shortcuts.help,
       run: () => setDialog("shortcuts"),

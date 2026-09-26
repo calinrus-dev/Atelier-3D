@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useRef, useState } from "react";
 import type { Project } from "../../../packages/document";
 import { environments } from "../../../packages/document/environment";
@@ -28,7 +29,7 @@ export function EnvironmentTexturePanel({
     setBusy(true);
     setError("");
     try {
-      if (f.size > 50 * 1024 * 1024) throw Error("Límite: 50 MB");
+      if (f.size > 50 * 1024 * 1024) throw Error(uiText("Límite: 50 MB"));
       const bytes = await f.arrayBuffer(),
         texture = parseEnvironment(bytes);
       texture.dispose();
@@ -58,7 +59,8 @@ export function EnvironmentTexturePanel({
   return (
     <details className="architecture-panel">
       <summary>
-        Entorno HDR <small>{env?.hdrAsset ? "Importado" : "Estudio"}</small>
+        {uiText("Entorno HDR")}{" "}
+        <small>{env?.hdrAsset ? uiText("Importado") : uiText("Estudio")}</small>
       </summary>
       <input
         ref={file}
@@ -72,23 +74,23 @@ export function EnvironmentTexturePanel({
       />
       <button disabled={busy} onClick={() => file.current?.click()}>
         {busy
-          ? "Preparando entorno…"
+          ? uiText("Preparando entorno…")
           : env?.hdrAsset
-            ? "Sustituir entorno HDR"
-            : "Importar entorno HDR"}
+            ? uiText("Sustituir entorno HDR")
+            : uiText("Importar entorno HDR")}
       </button>
       {env?.hdrAsset && (
         <>
           <small>{doc.resources[env.hdrAsset]?.name}</small>
           <NumberField
-            label="Intensidad HDR"
+            label={uiText("Intensidad HDR")}
             min={0}
             max={10}
             value={env.hdrIntensity ?? 1}
             onChange={(hdrIntensity) => change({ hdrIntensity })}
           />
           <NumberField
-            label="Rotación HDR"
+            label={uiText("Rotación HDR")}
             unit="°"
             min={-180}
             max={180}
@@ -96,13 +98,14 @@ export function EnvironmentTexturePanel({
             onChange={(hdrRotation) => change({ hdrRotation })}
           />
           <button onClick={() => change({ hdrAsset: undefined })}>
-            Usar entorno de estudio
+            {uiText("Usar entorno de estudio")}
           </button>
         </>
       )}
       <small>
-        Panorámica equirectangular .hdr, hasta 8 MP. Se incorpora al proyecto y
-        a la publicación.
+        {uiText(
+          "Panorámica equirectangular .hdr, hasta 8 MP. Se incorpora al proyecto y a la publicación.",
+        )}
       </small>
       {error && <p role="alert">{error}</p>}
     </details>

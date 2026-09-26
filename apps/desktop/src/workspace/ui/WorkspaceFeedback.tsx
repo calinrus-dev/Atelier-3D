@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { Feedback } from "../useFeedback";
 import type { WorkspaceVideo } from "../useWorkspaceVideo";
 import type { Catalogs } from "../useCatalogs";
@@ -22,7 +23,10 @@ export function WorkspaceFeedback({
       {error && (
         <div role="alert" className="toast error">
           <span>{error}</span>
-          <button onClick={() => setError("")} aria-label="Cerrar error">
+          <button
+            onClick={() => setError("")}
+            aria-label={uiText("Cerrar error")}
+          >
             ×
           </button>
         </div>
@@ -39,7 +43,8 @@ export function WorkspaceFeedback({
                   max={templateProgress.total}
                 />
                 <small>
-                  {templateProgress.done} / {templateProgress.total} modelos
+                  {templateProgress.done} / {templateProgress.total}{" "}
+                  {uiText("modelos")}
                 </small>
               </>
             ) : (

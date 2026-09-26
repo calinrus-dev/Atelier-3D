@@ -1,6 +1,6 @@
 {
   "name": "atelier-3d",
-  "version": "0.9.5",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "lint": "eslint packages apps scripts tests --ignore-pattern apps/desktop/src-tauri",
     "test": "vitest run",
     "test:web": "playwright test",
-    "build": "npm run typecheck && vite build --config vite.viewer.config.ts && node scripts/embed-viewer.mjs && vite build --config vite.desktop.config.ts",
+    "build": "node scripts/check-version.mjs && npm run typecheck && vite build --config vite.viewer.config.ts && node scripts/embed-viewer.mjs && vite build --config vite.desktop.config.ts",
     "desktop": "tauri dev --config apps/desktop/src-tauri/tauri.conf.json",
     "desktop:build": "tauri build --config apps/desktop/src-tauri/tauri.conf.json --no-bundle",
     "demo": "tsx scripts/create-demo.ts"
@@ -30,6 +30,7 @@
     "qrcode": "1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "regenerator-runtime": "0.14.1",
     "three": "0.186.1",
     "three-gpu-pathtracer": "0.0.24",
     "three-mesh-bvh": "0.9.15",

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import { Box3, Vector3 } from "three";
 import type { Project, SceneNode } from "../../../packages/document";
@@ -30,9 +31,9 @@ export function ComparisonPanel({
   return (
     <div className="comparison-editor">
       <p className="field-help">
-        Dos vistas independientes. Alt + arrastre gira la vista; la rueda permite
-        acercarte. Las cotas corresponden al espacio ocupado por cada modelo en
-        la escena.
+        {uiText(
+          "Dos vistas independientes. Alt + arrastre gira la vista; la rueda permite acercarte. Las cotas corresponden al espacio ocupado por cada modelo en la escena.",
+        )}
       </p>
       <div className="comparison-panes">
         {ids.map((id, i) => {
@@ -44,7 +45,7 @@ export function ComparisonPanel({
             <section className="comparison-pane" key={i}>
               <div className="comparison-heading">
                 <select
-                  aria-label={`Modelo ${i + 1} de comparación`}
+                  aria-label={uiText("Modelo {0} de comparación", [i + 1])}
                   value={id}
                   onChange={(e) =>
                     setIds((v) =>
@@ -63,7 +64,7 @@ export function ComparisonPanel({
                     setReset((v) => v.map((n, j) => (j === i ? n + 1 : n)))
                   }
                 >
-                  Encuadrar
+                  {uiText("Encuadrar")}
                 </button>
               </div>
               <Viewport
@@ -77,12 +78,16 @@ export function ComparisonPanel({
               />
               <footer>
                 {size
-                  ? `${size
-                      .toArray()
-                      .map((v) => (v * 100).toFixed(1))
-                      .join(" × ")} cm`
+                  ? uiText("{0} cm", [
+                      size
+                        .toArray()
+                        .map((v) => (v * 100).toFixed(1))
+                        .join(" × "),
+                    ])
                   : ""}
-                <small>Ancho × alto × fondo · encuadre independiente</small>
+                <small>
+                  {uiText("Ancho × alto × fondo · encuadre independiente")}
+                </small>
               </footer>
             </section>
           );

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { useEditor } from "../../store";
 import type { Selection } from "../useSelection";
 import type { Transforms } from "../useTransforms";
@@ -31,24 +32,26 @@ export function ObjectSummary(props: Input) {
       <h3>{selected.name}</h3>
       <div
         className="dimension-summary"
-        aria-label="Dimensiones de la selección"
+        aria-label={uiText("Dimensiones de la selección")}
       >
-        {["Ancho", "Alto", "Fondo"].map((label, axis) => (
-          <span key={label}>
-            <small>{label}</small>
-            <strong>
-              {(
-                dims.getComponent(axis) *
-                Math.abs(physicalScale.getComponent(axis))
-              ).toFixed(2)}{" "}
-              m
-            </strong>
-          </span>
-        ))}
+        {[uiText("Ancho"), uiText("Alto"), uiText("Fondo")].map(
+          (label, axis) => (
+            <span key={label}>
+              <small>{label}</small>
+              <strong>
+                {(
+                  dims.getComponent(axis) *
+                  Math.abs(physicalScale.getComponent(axis))
+                ).toFixed(2)}{" "}
+                m
+              </strong>
+            </span>
+          ),
+        )}
       </div>
       <div
         className="inspector-tools"
-        aria-label="Herramientas de la selección"
+        aria-label={uiText("Herramientas de la selección")}
       >
         {(["translate", "rotate", "scale"] as const).map((mode, i) => (
           <button
@@ -56,19 +59,25 @@ export function ObjectSummary(props: Input) {
             aria-pressed={state.tool === mode}
             onClick={() => useEditor.setState({ tool: mode })}
           >
-            {["Mover", "Girar", "Tamaño"][i]}
+            {[uiText("Mover"), uiText("Girar"), uiText("Tamaño")][i]}
           </button>
         ))}
       </div>
       <p className="field-help">
         {state.tool === "translate"
-          ? "Arrastra la pieza sobre su apoyo. La flecha vertical cambia su altura."
+          ? uiText(
+              "Arrastra la pieza sobre su apoyo. La flecha vertical cambia su altura.",
+            )
           : state.tool === "rotate"
-            ? "Gira con el aro horizontal. Mayús permite ajustar con precisión."
-            : "Selecciona una herramienta o introduce una medida exacta."}
+            ? uiText(
+                "Gira con el aro horizontal. Mayús permite ajustar con precisión.",
+              )
+            : uiText(
+                "Selecciona una herramienta o introduce una medida exacta.",
+              )}
       </p>
       <label>
-        Nombre
+        {uiText("Nombre")}
         <input
           value={selected.name}
           onChange={(e) =>
@@ -79,19 +88,19 @@ export function ObjectSummary(props: Input) {
         />
       </label>
       <div className="row">
-        <button onClick={duplicate}>Duplicar</button>
-        <button onClick={removeSelection}>Quitar</button>
+        <button onClick={duplicate}>{uiText("Duplicar")}</button>
+        <button onClick={removeSelection}>{uiText("Quitar")}</button>
         <button
           onClick={() => {
             setLibName(selected.name);
             setDialog("library");
           }}
         >
-          Guardar recurso
+          {uiText("Guardar recurso")}
         </button>
       </div>
       <details className="inspector-disclosure">
-        <summary>Visibilidad y bloqueo</summary>
+        <summary>{uiText("Visibilidad y bloqueo")}</summary>
         <label className="check">
           <input
             type="checkbox"
@@ -102,7 +111,7 @@ export function ObjectSummary(props: Input) {
               })
             }
           />
-          Visible en escena
+          {uiText("Visible en escena")}
         </label>
         <label className="check">
           <input
@@ -114,7 +123,7 @@ export function ObjectSummary(props: Input) {
               })
             }
           />
-          Incluir en publicación
+          {uiText("Incluir en publicación")}
         </label>
         <label className="check">
           <input
@@ -126,7 +135,7 @@ export function ObjectSummary(props: Input) {
               })
             }
           />
-          Bloquear transformación
+          {uiText("Bloquear transformación")}
         </label>
       </details>
     </section>

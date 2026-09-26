@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "./clone";
 import {
   newProject,
@@ -31,7 +32,7 @@ export function makeResourcePack(items: LibraryAsset[], name: string): Project {
 export function unpackResources(input: unknown): LibraryAsset[] {
   const doc = validateProject(input),
     pack = doc.resourcePack;
-  if (!pack) throw Error("El archivo no es un paquete de recursos");
+  if (!pack) throw Error(uiText("El archivo no es un paquete de recursos"));
   const used = new Set<string>(),
     items: LibraryAsset[] = [];
   for (const entry of pack.entries) {
@@ -40,13 +41,15 @@ export function unpackResources(input: unknown): LibraryAsset[] {
       ids.size !== entry.nodeIds.length ||
       [...ids].some((id) => used.has(id))
     )
-      throw Error("El paquete reutiliza identificadores entre recursos");
+      throw Error(
+        uiText("El paquete reutiliza identificadores entre recursos"),
+      );
     const nodes = doc.nodes.filter((n) => ids.has(n.id));
     if (
       nodes.length !== ids.size ||
       nodes.some((n) => n.parentId && !ids.has(n.parentId))
     )
-      throw Error("Jerarquía incompleta en el recurso");
+      throw Error(uiText("Jerarquía incompleta en el recurso"));
     ids.forEach((id) => used.add(id));
     const resources = Object.fromEntries(
       [...new Set(nodes.map((n) => n.asset))].map((hash) => [
@@ -68,6 +71,6 @@ export function unpackResources(input: unknown): LibraryAsset[] {
     });
   }
   if (used.size !== doc.nodes.length)
-    throw Error("Hay nodos sin recurso asignado");
+    throw Error(uiText("Hay nodos sin recurso asignado"));
   return items;
 }

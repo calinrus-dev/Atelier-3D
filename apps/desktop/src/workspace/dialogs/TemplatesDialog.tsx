@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { roomTemplates } from "../../templates";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -12,8 +13,10 @@ export function TemplatesDialog(props: Input) {
   const { dialog, setDialog, busy, run, createTemplate } = props;
   return (
     <DialogBox
-      title="Plantillas de estancias"
-      description="Cada plantilla abre un nuevo proyecto editable con arquitectura y mobiliario."
+      title={uiText("Plantillas de estancias")}
+      description={uiText(
+        "Cada plantilla abre un nuevo proyecto editable con arquitectura y mobiliario.",
+      )}
       open={dialog === "templates"}
       onClose={() => setDialog(null)}
     >
@@ -24,7 +27,7 @@ export function TemplatesDialog(props: Input) {
             className="template-card"
             disabled={!!busy}
             onClick={() =>
-              void run(`Preparando ${t.name.toLowerCase()}…`, () =>
+              void run(uiText("Preparando {0}…", [t.name.toLowerCase()]), () =>
                 createTemplate(t),
               )
             }

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { Viewport } from "../../../../../packages/viewer-runtime/Viewport";
 import { defaultLighting, defaultRoom } from "../../../../../packages/document";
 import { Vector3 } from "three";
@@ -147,7 +148,7 @@ export function SceneCanvas(props: Input) {
             if (d.measurements.length >= 100) return;
             d.measurements.push({
               id: crypto.randomUUID(),
-              name: `Medida ${d.measurements.length + 1}`,
+              name: uiText("Medida {0}", [d.measurements.length + 1]),
               unit: measurementUnit,
               a,
               b,
@@ -191,7 +192,7 @@ export function SceneCanvas(props: Input) {
                     : 0),
                 onPlace: (matrix) => {
                   if (!busy)
-                    void run("Colocando modelo…", () =>
+                    void run(uiText("Colocando modelo…"), () =>
                       commitPlacement(matrix),
                     );
                 },
@@ -212,7 +213,7 @@ export function SceneCanvas(props: Input) {
         onOpenXRBrowser={
           native
             ? () =>
-                void run("Preparando vista en navegador…", () =>
+                void run(uiText("Preparando vista en navegador…"), () =>
                   exportWeb(true),
                 )
             : undefined
@@ -265,6 +266,26 @@ export function SceneCanvas(props: Input) {
             if (v) v.published = value;
           })
         }
+        onEditView={(id, patch) =>
+          state.commit((d) => {
+            const v = d.views?.find((v) => v.id === id);
+            if (v) Object.assign(v, patch);
+          })
+        }
+        onOrderView={(id, direction) =>
+          state.commit((d) => {
+            const i = d.views?.findIndex((v) => v.id === id) ?? -1;
+            if (
+              d.views &&
+              i >= 0 &&
+              i + direction >= 0 &&
+              i + direction < d.views.length
+            ) {
+              const [v] = d.views.splice(i, 1);
+              d.views.splice(i + direction, 0, v);
+            }
+          })
+        }
         onNavigationReady={navigationReady}
         guides={showGrid && !compare}
         isolated={isolated}
@@ -272,7 +293,7 @@ export function SceneCanvas(props: Input) {
       />
       {!doc.nodes.length && (
         <div className="viewport-empty">
-          <h2>Escena vacía</h2>
+          <h2>{uiText("Escena vacía")}</h2>
           <button
             onClick={() => {
               setRoomEditId(null);
@@ -280,19 +301,19 @@ export function SceneCanvas(props: Input) {
               setDialog("room");
             }}
           >
-            Crear estancia
+            {uiText("Crear estancia")}
           </button>
           <button onClick={() => setDialog("templates")}>
-            Elegir plantilla
+            {uiText("Elegir plantilla")}
           </button>
           <button
             className="primary"
             onClick={() => void run("Importando…", choose)}
           >
-            Importar modelo
+            {uiText("Importar modelo")}
           </button>
-          <button onClick={() => void run("Cargando demo…", demo)}>
-            Abrir salón de ejemplo
+          <button onClick={() => void run(uiText("Cargando demo…"), demo)}>
+            {uiText("Abrir salón de ejemplo")}
           </button>
         </div>
       )}

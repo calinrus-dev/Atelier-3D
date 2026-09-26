@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useEffect, useEffectEvent } from "react";
 import { native } from "../backend";
 import { matches } from "../../../../packages/viewer-runtime/shortcuts";
@@ -91,7 +92,7 @@ export function useEditorKeyboard(props: Input) {
       e.preventDefault();
       setPending(null);
       setDrawWall(false);
-      setNotice("Colocación cancelada.");
+      setNotice(uiText("Colocación cancelada."));
       return;
     }
     if (

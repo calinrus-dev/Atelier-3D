@@ -1,7 +1,9 @@
+import { t as uiText } from "../../../packages/i18n";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 export async function readPlanImage(file: File, pageNumber = 1) {
-  if (file.size > 25 * 1024 * 1024) throw Error("El plano supera 25 MB.");
+  if (file.size > 25 * 1024 * 1024)
+    throw Error(uiText("El plano supera 25 MB."));
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
     const pdfjs = await import("pdfjs-dist");
     pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
@@ -16,7 +18,7 @@ export async function readPlanImage(file: File, pageNumber = 1) {
         pageNumber < 1 ||
         pageNumber > pdf.numPages
       )
-        throw Error("Página fuera del PDF.");
+        throw Error(uiText("Página fuera del PDF."));
       const page = await pdf.getPage(pageNumber),
         base = page.getViewport({ scale: 1 });
       const scale = Math.min(
@@ -32,7 +34,9 @@ export async function readPlanImage(file: File, pageNumber = 1) {
       const blob = await new Promise<Blob>((resolve, reject) =>
         canvas.toBlob(
           (b) =>
-            b ? resolve(b) : reject(Error("No se pudo leer esta página.")),
+            b
+              ? resolve(b)
+              : reject(Error(uiText("No se pudo leer esta página."))),
           "image/png",
         ),
       );
@@ -49,7 +53,7 @@ export async function readPlanImage(file: File, pageNumber = 1) {
   const bitmap = await createImageBitmap(file);
   try {
     if (bitmap.width * bitmap.height > 16000000)
-      throw Error("La imagen supera 16 megapíxeles.");
+      throw Error(uiText("La imagen supera 16 megapíxeles."));
     return {
       blob: file as Blob,
       width: bitmap.width,

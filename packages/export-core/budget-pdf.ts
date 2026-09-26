@@ -1,5 +1,8 @@
+import { currentLocale } from "../i18n";
+import { t as uiText } from "../i18n";
 import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
+import "regenerator-runtime/runtime";
 import type { Project } from "../document";
 import { budgetLines } from "./budget";
 export async function budgetPDF(
@@ -10,8 +13,10 @@ export async function budgetPDF(
   const data = budgetLines(doc),
     pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
-  const font = await pdf.embedFont(fontBytes, { subset: true });
-  pdf.setTitle(`Presupuesto - ${doc.name}`);
+  const font = await pdf.embedFont(fontBytes, {
+    subset: fontBytes.byteLength < 5_000_000,
+  });
+  pdf.setTitle(uiText("Presupuesto - {0}", [doc.name]));
   pdf.setCreator("Atelier 3D");
   const width = 595.28,
     height = 841.89,
@@ -22,7 +27,10 @@ export async function budgetPDF(
   let page = pdf.addPage([width, height]),
     y = height - margin;
   const draw = (text: string, x: number, yy: number, size = 10, color = ink) =>
-    page.drawText(text, { x, y: yy, size, font, color });
+    page.drawText(
+      text.replaceAll("²", font.getCharacterSet().includes(178) ? "²" : "^2"),
+      { x, y: yy, size, font, color },
+    );
   const wrap = (text: string, max: number, size = 10, f: PDFFont = font) => {
     const lines: string[] = [];
     let line = "";
@@ -56,7 +64,7 @@ export async function budgetPDF(
   const roomFor = (needed: number) => {
     if (y - needed < 55) next();
   };
-  draw("PRESUPUESTO", margin, y, 11, accent);
+  draw(uiText("Presupuesto").toUpperCase(), margin, y, 11, accent);
   y -= 32;
   for (const line of wrap(doc.name, width - margin * 2, 22)) {
     draw(line, margin, y, 22);
@@ -65,7 +73,7 @@ export async function budgetPDF(
   draw(
     [
       data.settings.reference,
-      new Date().toLocaleDateString("es"),
+      new Date().toLocaleDateString(currentLocale()),
       data.settings.currency,
     ]
       .filter(Boolean)
@@ -88,7 +96,12 @@ export async function budgetPDF(
     });
     y -= imageHeight + 24;
   }
-  draw(`Superficie de estancias: ${data.floor.toFixed(2)} m²`, margin, y, 10);
+  draw(
+    uiText("Superficie de estancias: {0} m²", [data.floor.toFixed(2)]),
+    margin,
+    y,
+    10,
+  );
   y -= 23;
   const header = () => {
     page.drawRectangle({
@@ -98,15 +111,15 @@ export async function budgetPDF(
       height: 23,
       color: rgb(0.91, 0.94, 0.91),
     });
-    draw("Concepto / referencia", margin + 7, y, 9);
-    draw("Cantidad", 322, y, 9);
-    draw("Precio", 407, y, 9);
-    draw("Importe", 487, y, 9);
+    draw(uiText("Concepto / referencia"), margin + 7, y, 9);
+    draw(uiText("Cantidad"), 322, y, 9);
+    draw(uiText("Precio"), 407, y, 9);
+    draw(uiText("Importe"), 487, y, 9);
     y -= 30;
   };
   header();
   const money = (n: number) =>
-    n.toLocaleString("es", {
+    n.toLocaleString(currentLocale(), {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
@@ -127,12 +140,20 @@ export async function budgetPDF(
     for (const [i, line] of lines.entries())
       draw(line, margin + 5, y - i * 13, 9);
     draw(
-      `${row.quantity.toFixed(row.unit === "ud" ? 0 : 2)} ${row.unit}`,
+      uiText("{0} {1}", [
+        row.quantity.toFixed(row.unit === "ud" ? 0 : 2),
+        row.unit,
+      ]),
       322,
       y,
       9,
     );
-    draw(row.price === null ? "Sin precio" : money(row.price), 404, y, 9);
+    draw(
+      row.price === null ? uiText("Sin precio") : money(row.price),
+      404,
+      y,
+      9,
+    );
     draw(row.total === null ? "—" : money(row.total), 485, y, 9);
     y -= h;
     page.drawLine({
@@ -144,7 +165,7 @@ export async function budgetPDF(
   }
   if (!data.lines.length) {
     draw(
-      "No hay conceptos con ficha comercial o tarifas de superficie.",
+      uiText("No hay conceptos con ficha comercial o tarifas de superficie."),
       margin,
       y,
       10,
@@ -155,21 +176,25 @@ export async function budgetPDF(
   roomFor(110);
   y -= 15;
   draw(
-    `Subtotal: ${money(data.subtotal)} ${data.settings.currency}`,
+    uiText("Subtotal: {0} {1}", [money(data.subtotal), data.settings.currency]),
     325,
     y,
     11,
   );
   y -= 22;
   draw(
-    `Impuestos (${data.settings.tax}%): ${money(data.tax)} ${data.settings.currency}`,
+    uiText("Impuestos ({0}%): {1} {2}", [
+      data.settings.tax,
+      money(data.tax),
+      data.settings.currency,
+    ]),
     325,
     y,
     10,
   );
   y -= 25;
   draw(
-    `Total: ${money(data.total)} ${data.settings.currency}`,
+    uiText("Total: {0} {1}", [money(data.total), data.settings.currency]),
     325,
     y,
     14,

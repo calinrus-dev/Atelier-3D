@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "../../../packages/document";
 import { DialogBox } from "./EditorChrome";
@@ -6,52 +7,66 @@ const key = "atelier-tutorial-v1";
 const steps = [
   {
     id: "room",
-    title: "Crea una estancia",
+    title: uiText("Crea una estancia"),
     target: ".hierarchy",
-    action: "Nueva estancia…",
-    text: "Usa + en el gestor de la izquierda para crear una estancia. Elige ancho, fondo y altura en metros. También puedes importar una habitación desde ese menú.",
+    action: uiText("Nueva estancia…"),
+    text: uiText(
+      "Usa + en el gestor de la izquierda para crear una estancia. Elige ancho, fondo y altura en metros. También puedes importar una habitación desde ese menú.",
+    ),
   },
   {
     id: "furniture",
-    title: "Coloca un mueble",
+    title: uiText("Coloca un mueble"),
     target: ".hierarchy",
-    action: "Abrir catálogo",
-    text: "Pulsa + junto a la estancia y elige Mueble del catálogo. Selecciona una pieza y haz clic sobre el suelo para colocarla. R gira la vista previa; Esc cancela.",
+    action: uiText("Abrir catálogo"),
+    text: uiText(
+      "Pulsa + junto a la estancia y elige Mueble del catálogo. Selecciona una pieza y haz clic sobre el suelo para colocarla. R gira la vista previa; Esc cancela.",
+    ),
   },
   {
     id: "navigate",
-    title: "Explora la escena",
+    title: uiText("Explora la escena"),
     target: ".scene-viewport",
-    action: "Centrar escena",
-    text: "Arrastra con el botón derecho para girar. Mayús + arrastre derecho desplaza la cámara; la rueda acerca y aleja. Prueba a moverte sobre el visor. Puedes adaptar estos controles en Configuración.",
+    action: uiText("Centrar escena"),
+    text: uiText(
+      "Arrastra con el botón derecho para girar. Mayús + arrastre derecho desplaza la cámara; la rueda acerca y aleja. Prueba a moverte sobre el visor. Puedes adaptar estos controles en Configuración.",
+    ),
   },
   {
     id: "edit",
-    title: "Edita una pieza",
+    title: uiText("Edita una pieza"),
     target: ".contextual-inspector",
-    action: "Seleccionar un mueble",
-    text: "Selecciona el mueble en el gestor o en el visor. Cambia su posición, giro, dimensiones o acabado en el inspector derecho. También puedes renombrarlo con doble clic en el gestor. Deshacer recupera el estado anterior.",
+    action: uiText("Seleccionar un mueble"),
+    text: uiText(
+      "Selecciona el mueble en el gestor o en el visor. Cambia su posición, giro, dimensiones o acabado en el inspector derecho. También puedes renombrarlo con doble clic en el gestor. Deshacer recupera el estado anterior.",
+    ),
   },
   {
     id: "save",
-    title: "Guarda el proyecto",
+    title: uiText("Guarda el proyecto"),
     target: ".top-actions",
-    action: "Guardar proyecto",
-    text: "Pon un nombre al proyecto en la barra superior y pulsa Guardar. Se conserva en este equipo y aparece en Proyectos. Las plantillas sirven para crear copias independientes.",
+    action: uiText("Guardar proyecto"),
+    text: uiText(
+      "Pon un nombre al proyecto en la barra superior y pulsa Guardar. Se conserva en este equipo y aparece en Proyectos. Las plantillas sirven para crear copias independientes.",
+    ),
   },
   {
     id: "present",
-    title: "Prueba la presentación",
+    title: uiText("Prueba la presentación"),
     target: ".top-actions",
-    action: "Presentar",
-    text: "Presentar abre la escena con sus variantes publicadas. En Recorrer puedes caminar con ratón y teclado o con un mando. Vuelve al editor para continuar el tutorial.",
+    action: uiText("Presentar"),
+    text: uiText(
+      "Presentar abre la escena con sus variantes publicadas. En Recorrer puedes caminar con ratón y teclado o con un mando. Vuelve al editor para continuar el tutorial.",
+    ),
   },
   {
     id: "export",
-    title: "Exporta un resultado",
+    title: uiText("Exporta un resultado"),
     target: ".top-actions",
-    action: "Abrir exportación",
-    text: "Empieza con una imagen PNG. Vídeo permite preparar planos y recorridos; Web crea una presentación interactiva. Las salidas del escritorio quedan en Exportaciones, donde puedes verlas y guardar una copia para compartir.",
+    action: uiText("Abrir exportación"),
+    text: uiText(
+      "Empieza con una imagen PNG. Vídeo permite preparar planos y recorridos; Web crea una presentación interactiva. Las salidas del escritorio quedan en Exportaciones, donde puedes verlas y guardar una copia para compartir.",
+    ),
   },
 ] as const;
 export type TutorialAction = (typeof steps)[number]["id"];
@@ -252,8 +267,10 @@ export function GuidedTutorial({
   return (
     <>
       <DialogBox
-        title="Primeros pasos"
-        description="Practica con un proyecto independiente y los controles reales de Atelier."
+        title={uiText("Primeros pasos")}
+        description={uiText(
+          "Practica con un proyecto independiente y los controles reales de Atelier.",
+        )}
         open={mode === "welcome"}
         onClose={() => {
           if (!starting) pause();
@@ -261,13 +278,14 @@ export function GuidedTutorial({
       >
         <div className="tutorial-welcome">
           <ol>
-            <li>Crea una estancia y coloca un mueble.</li>
-            <li>Navega y ajusta medidas o acabados.</li>
-            <li>Guarda, presenta y exporta una imagen.</li>
+            <li>{uiText("Crea una estancia y coloca un mueble.")}</li>
+            <li>{uiText("Navega y ajusta medidas o acabados.")}</li>
+            <li>{uiText("Guarda, presenta y exporta una imagen.")}</li>
           </ol>
           <p>
-            Puedes detenerte en cualquier momento. El proyecto de práctica
-            permanece en Proyectos y la guía se abre desde Ayuda.
+            {uiText(
+              "Puedes detenerte en cualquier momento. El proyecto de práctica permanece en Proyectos y la guía se abre desde Ayuda.",
+            )}
           </p>
           {error && <p role="alert">{error}</p>}
           <div className="row">
@@ -277,7 +295,7 @@ export function GuidedTutorial({
                 disabled={starting || busy}
                 onClick={() => void start(true)}
               >
-                Continuar práctica
+                {uiText("Continuar práctica")}
               </button>
             )}
             <button
@@ -285,10 +303,10 @@ export function GuidedTutorial({
               disabled={starting || busy}
               onClick={() => void start(false)}
             >
-              {starting ? "Preparando…" : "Crear proyecto de práctica"}
+              {starting ? "Preparando…" : uiText("Crear proyecto de práctica")}
             </button>
             <button disabled={starting} onClick={pause}>
-              Ahora no
+              {uiText("Ahora no")}
             </button>
           </div>
         </div>
@@ -297,24 +315,30 @@ export function GuidedTutorial({
         <section
           className={`tutorial-coach ${minimized ? "minimized" : ""}`}
           role="region"
-          aria-label="Tutorial guiado"
+          aria-label={uiText("Tutorial guiado")}
         >
           <header>
             <span>
-              Primeros pasos · {progress.step + 1}/{steps.length}
+              {uiText("Primeros pasos ·")} {progress.step + 1}/{steps.length}
             </span>
             <button
-              title={minimized ? "Mostrar instrucciones" : "Minimizar tutorial"}
+              title={
+                minimized
+                  ? uiText("Mostrar instrucciones")
+                  : uiText("Minimizar tutorial")
+              }
               aria-label={
-                minimized ? "Mostrar instrucciones" : "Minimizar tutorial"
+                minimized
+                  ? uiText("Mostrar instrucciones")
+                  : uiText("Minimizar tutorial")
               }
               onClick={() => setMinimized((v) => !v)}
             >
               {minimized ? "+" : "−"}
             </button>
             <button
-              aria-label="Pausar tutorial"
-              title="Continuar después desde Ayuda"
+              aria-label={uiText("Pausar tutorial")}
+              title={uiText("Continuar después desde Ayuda")}
               onClick={pause}
             >
               ×
@@ -326,8 +350,8 @@ export function GuidedTutorial({
               <p>{step.text}</p>
               <p className="tutorial-check" role="status">
                 {complete
-                  ? "✓ Paso realizado"
-                  : "Realiza la acción para completar este paso."}
+                  ? uiText("✓ Paso realizado")
+                  : uiText("Realiza la acción para completar este paso.")}
               </p>
               <div className="row">
                 <button disabled={busy} onClick={() => onAction(step.id)}>
@@ -339,8 +363,8 @@ export function GuidedTutorial({
                   onClick={next}
                 >
                   {progress.step === steps.length - 1
-                    ? "Terminar"
-                    : "Siguiente"}
+                    ? uiText("Terminar")
+                    : uiText("Siguiente")}
                 </button>
               </div>
               <footer>
@@ -350,10 +374,10 @@ export function GuidedTutorial({
                     setProgress((p) => ({ ...p, step: p.step - 1 }))
                   }
                 >
-                  Anterior
+                  {uiText("Anterior")}
                 </button>
                 <button disabled={busy} onClick={next}>
-                  Omitir este paso
+                  {uiText("Omitir este paso")}
                 </button>
               </footer>
             </>
@@ -363,10 +387,13 @@ export function GuidedTutorial({
       <DialogBox
         title={
           progress.done.length === steps.length
-            ? "Práctica completada"
-            : "Guía finalizada"
+            ? uiText("Práctica completada")
+            : uiText("Guía finalizada")
         }
-        description={`${progress.done.length} de ${steps.length} acciones realizadas. El proyecto de práctica se conserva en Proyectos.`}
+        description={uiText(
+          "{0} de {1} acciones realizadas. El proyecto de práctica se conserva en Proyectos.",
+          [progress.done.length, steps.length],
+        )}
         open={mode === "finished"}
         onClose={() => setMode("closed")}
       >
@@ -378,10 +405,12 @@ export function GuidedTutorial({
           ))}
         </ul>
         <p>
-          Ayuda incluye los atajos configurables y permite repetir esta guía.
+          {uiText(
+            "Ayuda incluye los atajos configurables y permite repetir esta guía.",
+          )}
         </p>
         <button className="primary" onClick={() => setMode("closed")}>
-          Continuar trabajando
+          {uiText("Continuar trabajando")}
         </button>
       </DialogBox>
     </>

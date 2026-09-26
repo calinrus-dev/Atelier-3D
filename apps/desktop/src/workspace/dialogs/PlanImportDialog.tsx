@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { PlanImportPanel } from "../../PlanImportPanel";
 import { Box3 } from "three";
@@ -13,8 +14,10 @@ export function PlanImportDialog(props: Input) {
   const { dialog, setDialog, doc, built, state, setNotice } = props;
   return (
     <DialogBox
-      title="Crear espacios desde un plano"
-      description="Calibra una imagen con una medida conocida y marca las zonas interiores."
+      title={uiText("Crear espacios desde un plano")}
+      description={uiText(
+        "Calibra una imagen con una medida conocida y marca las zonas interiores.",
+      )}
       open={dialog === "plan-import"}
       onClose={() => setDialog(null)}
     >
@@ -39,7 +42,9 @@ export function PlanImportDialog(props: Input) {
           state.select(roots[0]?.id ?? null);
           setDialog(null);
           setNotice(
-            "Espacios creados junto al contenido existente. Puedes moverlos y conectarlos desde el inspector.",
+            uiText(
+              "Espacios creados junto al contenido existente. Puedes moverlos y conectarlos desde el inspector.",
+            ),
           );
         }}
       />

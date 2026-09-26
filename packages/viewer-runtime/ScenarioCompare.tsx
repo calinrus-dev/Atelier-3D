@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import type { ComparisonCapture } from "./comparison-render";
 import { useMemo, useState } from "react";
 import type { CameraState, Project } from "../document";
@@ -39,7 +40,7 @@ export function ScenarioCompare({
     <label>
       {label}
       <select value={value} onChange={(e) => change(e.target.value)}>
-        <option value="current">Estado actual</option>
+        <option value="current">{uiText("Estado actual")}</option>
         {doc.snapshots.map((s) => (
           <option key={s.id} value={s.id}>
             {s.label}
@@ -54,18 +55,17 @@ export function ScenarioCompare({
         {selector(left, setLeft, "Izquierda")}
         {selector(right, setRight, "Derecha")}
         <label>
-          Comparación
-          <select
+          {uiText("Comparación")}<select
             value={mode}
             onChange={(e) => setMode(e.target.value as "curtain" | "switch")}
           >
-            <option value="curtain">Cortina</option>
-            <option value="switch">Conmutar</option>
+            <option value="curtain">{uiText("Cortina")}</option>
+            <option value="switch">{uiText("Conmutar")}</option>
           </select>
         </label>
         {mode === "switch" && (
           <button onClick={() => setSide((v) => 1 - v)}>
-            Mostrar {side ? "izquierda" : "derecha"}
+            {uiText("Mostrar")}{" "}{side ? "izquierda" : "derecha"}
           </button>
         )}
       </div>
@@ -89,8 +89,7 @@ export function ScenarioCompare({
               })
             }
           >
-            Guardar comparación PNG
-          </button>
+            {uiText("Guardar comparación PNG")}</button>
           <button
             disabled={exporting}
             onClick={() =>
@@ -109,9 +108,8 @@ export function ScenarioCompare({
               })
             }
           >
-            Exportar PDF
-          </button>
-          {exporting && <span role="status">Preparando comparación…</span>}
+            {uiText("Exportar PDF")}</button>
+          {exporting && <span role="status">{uiText("Preparando comparación…")}</span>}
         </div>
       )}
       <div className="scenario-stage">
@@ -147,9 +145,9 @@ export function ScenarioCompare({
       </div>
       {mode === "curtain" && (
         <label className="scenario-slider">
-          Cortina · {split}%
+          {uiText("Cortina ·")}{" "}{split}%
           <input
-            aria-label="Posición de la cortina"
+            aria-label={uiText("Posición de la cortina")}
             type="range"
             min={0}
             max={100}

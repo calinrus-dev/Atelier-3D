@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Matrix4, Quaternion, Vector3, type Object3D } from "three";
 import type { CameraState } from "../document";
 import { floorMeshes, supported } from "./walking";
@@ -8,7 +9,7 @@ export function tourCamera(
   progress: number,
 ): CameraState {
   if (points.length < 2)
-    throw Error("El recorrido necesita al menos dos puntos");
+    throw Error(uiText("El recorrido necesita al menos dos puntos"));
   const lengths = points
     .slice(1)
     .map((p, i) =>
@@ -63,7 +64,7 @@ export function validateTour(
         !capsuleClear(root, p, p.y - height, height)
       )
         throw Error(
-          `El tramo ${segment + 1} del recorrido atraviesa un obstáculo. Añade un punto en el paso de la puerta.`,
+          uiText("El tramo {0} del recorrido atraviesa un obstáculo. Añade un punto en el paso de la puerta.", [segment + 1]),
         );
     }
   }

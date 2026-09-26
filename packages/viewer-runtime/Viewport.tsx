@@ -1,4 +1,8 @@
+import { t as uiText } from "../i18n";
 import { physicalVisible } from "../scene-core/spatial-index";
+import { RenderProfiler } from "./RenderProfiler";
+import { TourHotspots } from "./TourHotspots";
+import { useGraphics } from "./performance";
 import { SpatialAudio } from "./SpatialAudio";
 import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
@@ -85,6 +89,12 @@ export interface ViewportProps {
   onRemoveView?: (id: string) => void;
   onRenameView?: (id: string, name: string) => void;
   onPublishView?: (id: string, value: boolean) => void;
+  onEditView?: (
+    id: string,
+    patch: Partial<Pick<SavedView, "chapter" | "description" | "hotspot">>,
+  ) => void;
+  onOrderView?: (id: string, direction: number) => void;
+  onTourView?: (view: SavedView) => void;
   measureMode?: boolean;
   onMeasure?: (
     a: [number, number, number],
@@ -318,8 +328,10 @@ function Contents(props: ViewportProps) {
   }, [built, doc.lighting, scene, invalidate]);
   useEffect(() => {
     let stale = false;
+    const buildStarted = performance.now();
     buildScene(current.current.doc, cache)
       .then((b) => {
+        useGraphics.setState({ buildMs: performance.now() - buildStarted });
         if (stale) {
           b.dispose();
           return;
@@ -375,7 +387,9 @@ function Contents(props: ViewportProps) {
     const lost = (e: Event) => {
       e.preventDefault();
       setError(
-        "Se perdió el contexto gráfico. Guarda el proyecto y reconstruye la vista.",
+        uiText(
+          "Se perdió el contexto gráfico. Guarda el proyecto y reconstruye la vista.",
+        ),
       );
     };
     gl.domElement.addEventListener("webglcontextlost", lost);
@@ -451,8 +465,8 @@ function Contents(props: ViewportProps) {
     if (action === "pause" || action === "resume") {
       props.onHint?.(
         action === "pause"
-          ? "Mando en pausa · Menú para continuar"
-          : "Mando activo",
+          ? uiText("Mando en pausa · Menú para continuar")
+          : uiText("Mando activo"),
       );
       return;
     }
@@ -492,7 +506,9 @@ function Contents(props: ViewportProps) {
       padSelected.current = furnitureSelection(doc.nodes, id) ?? id;
       padOption.current = 0;
       onSelect?.(padSelected.current);
-      props.onHint?.("X cambia variante · Cruceta cambia opción · B cierra");
+      props.onHint?.(
+        uiText("X cambia variante · Cruceta cambia opción · B cierra"),
+      );
       return;
     }
     const selected = padSelected.current ?? props.selected;
@@ -521,7 +537,7 @@ function Contents(props: ViewportProps) {
             option.values.length
         ];
     props.onVariant?.(option.id, value.id);
-    props.onHint?.(option.label + " · " + value.label);
+    props.onHint?.(option.label + uiText(" · ") + value.label);
   };
   if (error) throw Error(error);
   return (
@@ -562,13 +578,15 @@ function Contents(props: ViewportProps) {
             if (!measureStart) {
               setMeasureStart(point.clone());
               props.onHint?.(
-                "Primer punto marcado. Selecciona el segundo punto.",
+                uiText("Primer punto marcado. Selecciona el segundo punto."),
               );
             } else if (measureStart.distanceTo(point) > 0.001) {
               props.onMeasure?.(measureStart.toArray(), point.toArray());
               setMeasureStart(null);
               props.onHint?.(
-                "Cota guardada. Marca otra pareja de puntos o pulsa Esc.",
+                uiText(
+                  "Cota guardada. Marca otra pareja de puntos o pulsa Esc.",
+                ),
               );
             }
           }}
@@ -609,6 +627,7 @@ function Contents(props: ViewportProps) {
         />
       )}
       <CameraControls
+        /* View targets are handled by the same camera transition as the editor. */
         built={built}
         cameraState={desiredCamera}
         view={props.viewMode ?? "scene"}
@@ -623,6 +642,13 @@ function Contents(props: ViewportProps) {
         onCamera={props.onCamera}
         onHint={props.onHint ?? (() => {})}
       />
+      {built && props.onTourView && !props.xrActive && (
+        <TourHotspots
+          views={doc.views ?? []}
+          built={built}
+          onView={props.onTourView}
+        />
+      )}
       {built &&
         props.onTransforms &&
         props.selection &&
@@ -833,8 +859,11 @@ export function Viewport(props: ViewportProps) {
       className="scene-viewport"
       ref={viewportElement}
       tabIndex={0}
-      aria-label="Navegación 3D"
-      title={`Flechas: desplazar cámara · Mayús + flechas: girar cámara · Alt + flechas: mover pieza · ${shortcutLabel(shortcuts.frame)}: centrar`}
+      aria-label={uiText("Navegación 3D")}
+      title={uiText(
+        "Flechas: desplazar cámara · Mayús + flechas: girar cámara · Alt + flechas: mover pieza · {0}: centrar",
+        [shortcutLabel(shortcuts.frame)],
+      )}
       onPointerDownCapture={(e) => {
         if (!(e.target instanceof HTMLCanvasElement)) return;
         gesture.begin(e);
@@ -902,7 +931,7 @@ export function Viewport(props: ViewportProps) {
               props.onSelect?.(null);
           }}
           style={{ flex: "1 1 0%", minHeight: 0, height: "auto" }}
-          aria-label="Visor 3D"
+          aria-label={uiText("Visor 3D")}
           shadows
           frameloop="demand"
           dpr={[1, 1.5]}
@@ -914,10 +943,11 @@ export function Viewport(props: ViewportProps) {
           }}
           fallback={
             <div className="empty">
-              WebGL 2 no está disponible en este equipo.
+              {uiText("WebGL 2 no está disponible en este equipo.")}
             </div>
           }
         >
+          <RenderProfiler />
           <Contents
             onGamepadView={(direction) => {
               const views =
@@ -926,7 +956,7 @@ export function Viewport(props: ViewportProps) {
                     v.mode === "walk" && (props.onTransforms || v.published),
                 ) ?? [];
               if (!views.length) {
-                setHint("Guarda vistas de recorrido para usar LB/RB.");
+                setHint(uiText("Guarda vistas de recorrido para usar LB/RB."));
                 return;
               }
               padView.current =
@@ -961,8 +991,11 @@ export function Viewport(props: ViewportProps) {
           />
         </Canvas>
       </GraphicsBoundary>
-      <nav className="camera-controls" aria-label="Controles de cámara">
-        <div className="view-switch" aria-label="Tipo de vista">
+      <nav
+        className="camera-controls"
+        aria-label={uiText("Controles de cámara")}
+      >
+        <div className="view-switch" aria-label={uiText("Tipo de vista")}>
           {(["scene", "product", "plan", "walk"] as const).map((m, i) => (
             <button
               key={m}
@@ -976,21 +1009,30 @@ export function Viewport(props: ViewportProps) {
               }}
               title={
                 [
-                  `Escena completa · ${shortcutLabel(shortcuts.perspective)}`,
-                  "Aislar selección",
-                  `Planta · ${shortcutLabel(shortcuts.top)}`,
-                  `Primera persona · ${shortcutLabel(shortcuts.walk)}`,
+                  uiText("Escena completa · {0}", [
+                    shortcutLabel(shortcuts.perspective),
+                  ]),
+                  uiText("Aislar selección"),
+                  uiText("Planta · {0}", [shortcutLabel(shortcuts.top)]),
+                  uiText("Primera persona · {0}", [
+                    shortcutLabel(shortcuts.walk),
+                  ]),
                 ][i]
               }
             >
               {m === "product" && (props.selection?.length ?? 0) > 1
-                ? `Conjunto · ${props.selection!.length}`
+                ? uiText("Conjunto · {0}", [props.selection!.length])
                 : m === "product" &&
                     props.document.nodes.find(
                       (n) => n.id === props.selection?.[0],
                     )?.roomConfig
-                  ? "Estancia"
-                  : ["Escena", "Mueble", "Planta", "Recorrer"][i]}
+                  ? uiText("Estancia")
+                  : [
+                      uiText("Escena"),
+                      uiText("Mueble"),
+                      uiText("Planta"),
+                      uiText("Recorrer"),
+                    ][i]}
             </button>
           ))}
         </div>
@@ -998,45 +1040,45 @@ export function Viewport(props: ViewportProps) {
           <>
             <div className="camera-mode">
               <select
-                aria-label="Acción del ratón"
+                aria-label={uiText("Acción del ratón")}
                 value={mode}
                 onChange={(e) =>
                   setMode(e.target.value as "select" | "orbit" | "pan")
                 }
               >
-                <option value="select">Seleccionar</option>
-                <option value="orbit">Girar vista</option>
-                <option value="pan">Desplazar vista</option>
+                <option value="select">{uiText("Seleccionar")}</option>
+                <option value="orbit">{uiText("Girar vista")}</option>
+                <option value="pan">{uiText("Desplazar vista")}</option>
               </select>
             </div>
             <button
-              aria-label="Alejar cámara"
-              title="Alejar · −"
+              aria-label={uiText("Alejar cámara")}
+              title={uiText("Alejar · −")}
               onClick={() => navigation.current?.zoom(-0.2)}
             >
               −
             </button>
             <button
-              aria-label="Acercar cámara"
-              title="Acercar · +"
+              aria-label={uiText("Acercar cámara")}
+              title={uiText("Acercar · +")}
               onClick={() => navigation.current?.zoom(0.2)}
             >
               +
             </button>
             <button
-              aria-label="Encuadrar toda la escena"
-              title="Encuadrar todo · 0"
+              aria-label={uiText("Encuadrar toda la escena")}
+              title={uiText("Encuadrar todo · 0")}
               onClick={() => navigation.current?.fit()}
             >
-              Encuadrar
+              {uiText("Encuadrar")}
             </button>
           </>
         )}
         {viewMode === "walk" ? (
           <label className="eye-height">
-            Altura{" "}
+            {uiText("Altura")}{" "}
             <input
-              aria-label="Altura de ojos"
+              aria-label={uiText("Altura de ojos")}
               type="number"
               step=".05"
               min=".8"
@@ -1057,9 +1099,9 @@ export function Viewport(props: ViewportProps) {
           <button
             aria-pressed={cutaway}
             onClick={() => setCutaway(!cutaway)}
-            title="Ocultar techo y paredes que tapan el interior"
+            title={uiText("Ocultar techo y paredes que tapan el interior")}
           >
-            Vista abierta
+            {uiText("Vista abierta")}
           </button>
         )}
         {viewMode === "walk" && !xrActive && (
@@ -1076,17 +1118,21 @@ export function Viewport(props: ViewportProps) {
                       ?.requestPointerLock()
                       ?.catch(() =>
                         setHint(
-                          "No se pudo capturar el ratón. Puedes arrastrar para mirar.",
+                          uiText(
+                            "No se pudo capturar el ratón. Puedes arrastrar para mirar.",
+                          ),
                         ),
                       );
                   }
                 }}
               >
-                {lockedLook ? "Liberar ratón · Esc" : "Mirada libre"}
+                {lockedLook
+                  ? uiText("Liberar ratón · Esc")
+                  : uiText("Mirada libre")}
               </button>
             )}
             <details className="walk-preferences">
-              <summary>Ajustes de recorrido</summary>
+              <summary>{uiText("Ajustes de recorrido")}</summary>
               <div>
                 <WalkPreferences value={settings} onChange={changeSettings} />
               </div>
@@ -1095,7 +1141,7 @@ export function Viewport(props: ViewportProps) {
         )}
         {(viewMode === "walk" || xrActive) && (
           <button
-            title={xrApi?.message ?? "Iniciar sesión VR"}
+            title={xrApi?.message ?? uiText("Iniciar sesión VR")}
             onClick={() => {
               if (!xrApi?.supported) {
                 setXrMessage("Comprobando VR…");
@@ -1107,7 +1153,7 @@ export function Viewport(props: ViewportProps) {
               );
             }}
           >
-            {xrActive ? "Salir de VR" : "VR"}
+            {xrActive ? uiText("Salir de VR") : "VR"}
           </button>
         )}
         {!xrActive && (
@@ -1137,6 +1183,8 @@ export function Viewport(props: ViewportProps) {
             onRemove={props.onRemoveView}
             onRename={props.onRenameView}
             onPublish={props.onPublishView}
+            onEdit={props.onEditView}
+            onOrder={props.onOrderView}
           />
         )}
         {props.children && (
@@ -1157,7 +1205,9 @@ export function Viewport(props: ViewportProps) {
             <span className="walk-reticle" aria-hidden="true" />
           )}
           <div className="walk-hint">
-            Arrastrar: mirar · WASD: caminar · Mayús: acelerar · Esc: salir
+            {uiText(
+              "Arrastrar: mirar · WASD: caminar · Mayús: acelerar · Esc: salir",
+            )}
           </div>
         </>
       )}
@@ -1165,16 +1215,21 @@ export function Viewport(props: ViewportProps) {
         <div className="viewport-message" role="status">
           {xrMessage}
           {props.onOpenXRBrowser && (
-            <button onClick={props.onOpenXRBrowser}>Abrir en navegador</button>
+            <button onClick={props.onOpenXRBrowser}>
+              {uiText("Abrir en navegador")}
+            </button>
           )}
           <button
             onClick={() => {
               void xrApi?.check().then((d) => setXrMessage(d.message));
             }}
           >
-            Volver a comprobar
+            {uiText("Volver a comprobar")}
           </button>
-          <button onClick={() => setXrMessage("")} aria-label="Cerrar aviso VR">
+          <button
+            onClick={() => setXrMessage("")}
+            aria-label={uiText("Cerrar aviso VR")}
+          >
             ×
           </button>
         </div>

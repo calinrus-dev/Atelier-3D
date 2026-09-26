@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   Box3,
   Matrix4,
@@ -239,7 +240,9 @@ export function createPlacementValidator(
           local.max.y > config.height + tolerance
         )
           throw Error(
-            "Límite de la estancia · la pieza debe quedar completamente dentro del cerramiento.",
+            uiText(
+              "Límite de la estancia · la pieza debe quedar completamente dentro del cerramiento.",
+            ),
           );
       }
       const current = shape(data.parts, world);
@@ -279,7 +282,9 @@ export function createPlacementValidator(
           }
           if (!envelope.expandByScalar(0.012).containsBox(current.bounds))
             throw Error(
-              "Límite de la estancia importada · la pieza debe permanecer dentro.",
+              uiText(
+                "Límite de la estancia importada · la pieza debe permanecer dentro.",
+              ),
             );
         }
         if (floors.length) {
@@ -307,7 +312,9 @@ export function createPlacementValidator(
                 )
               )
                 throw Error(
-                  "La pieza debe quedar completamente sobre el suelo de la estancia.",
+                  uiText(
+                    "La pieza debe quedar completamente sobre el suelo de la estancia.",
+                  ),
                 );
             }
         }
@@ -329,7 +336,10 @@ export function createPlacementValidator(
         const prior = fresh ? 0 : overlap(data.baseline, target.baseline);
         if (overlap(current, target.baseline) > prior + 0.0001)
           throw Error(
-            `La pieza se solapa con «${other.name}». Se conserva el último punto libre.`,
+            uiText(
+              "La pieza se solapa con «{0}». Se conserva el último punto libre.",
+              [other.name],
+            ),
           );
       }
     }
@@ -355,7 +365,9 @@ export function createPlacementValidator(
         );
         const prior = fresh ? 0 : overlap(ar.baseline, br.baseline);
         if (overlap(at, bt) > prior + 0.0001)
-          throw Error(`«${a.name}» y «${b.name}» se solapan entre sí.`);
+          throw Error(
+            uiText("«{0}» y «{1}» se solapan entre sí.", [a.name, b.name]),
+          );
       }
   };
 }

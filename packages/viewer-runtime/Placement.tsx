@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useRef, useState } from "react";
 import { useThree } from "@react-three/fiber";
 import {
@@ -156,7 +157,7 @@ export function Placement({
               .compose(p, quaternion.current, new Vector3(1, 1, 1))
               .toArray(),
           );
-          onHint?.("Clic para colocar · R gira · Esc cancela");
+          onHint?.(uiText("Clic para colocar · R gira · Esc cancela"));
         } catch (error) {
           valid.current = false;
           onHint?.(String(error).replace(/^Error: /, ""));

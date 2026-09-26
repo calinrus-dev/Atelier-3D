@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { NavigationState } from "../useNavigationState";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
 
@@ -7,32 +8,32 @@ type Input = Pick<NavigationState, "shortcuts"> &
 export function ActivityBar(props: Input) {
   const { shortcuts, hierarchyOpen, setHierarchyOpen, setDialog } = props;
   return (
-    <nav className="activity-bar" aria-label="Paneles">
+    <nav className="activity-bar" aria-label={uiText("Paneles")}>
       <button
-        title={`Árbol · ${shortcuts.hierarchy}`}
-        aria-label="Mostrar u ocultar el árbol"
+        title={uiText("Árbol · {0}", [shortcuts.hierarchy])}
+        aria-label={uiText("Mostrar u ocultar el árbol")}
         aria-pressed={hierarchyOpen}
         onClick={() => setHierarchyOpen((v) => !v)}
       >
         ▤
       </button>
       <button
-        title="Catálogo"
-        aria-label="Abrir catálogo"
+        title={uiText("Catálogo")}
+        aria-label={uiText("Abrir catálogo")}
         onClick={() => setDialog("catalog")}
       >
         ▦
       </button>
       <button
-        title={`Buscar acciones · ${shortcuts.palette}`}
-        aria-label="Buscar acciones"
+        title={uiText("Buscar acciones · {0}", [shortcuts.palette])}
+        aria-label={uiText("Buscar acciones")}
         onClick={() => setDialog("palette")}
       >
         ⌕
       </button>
       <button
-        title="Exportaciones"
-        aria-label="Ver exportaciones"
+        title={uiText("Exportaciones")}
+        aria-label={uiText("Ver exportaciones")}
         onClick={() => setDialog("outputs")}
       >
         ↗

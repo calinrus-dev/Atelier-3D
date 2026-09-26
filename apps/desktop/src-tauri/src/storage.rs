@@ -321,6 +321,18 @@ pub fn validate(doc: &Value) -> Result<()> {
         if !valid_hash(hash) || doc["resources"].get(hash).is_none() {
             return Err("Referencia de recurso inválida".into());
         }
+        if let Some(materials) = n["materials"].as_object() {
+            for material in materials.values() {
+                if let Some(maps) = material["maps"].as_object() {
+                    for value in maps.values() {
+                        let hash = value.as_str().ok_or("Textura inválida")?;
+                        if !valid_hash(hash) || doc["resources"].get(hash).is_none() {
+                            return Err("Falta una textura del material".into());
+                        }
+                    }
+                }
+            }
+        }
     }
     for n in nodes {
         let mut cursor = n;

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { native } from "../../backend";
 import type { Feedback } from "../useFeedback";
 
@@ -8,13 +9,13 @@ export function EditorStatus(props: Input) {
   return (
     <footer className="statusbar">
       <span>
-        {busy || notice || "Preparado"}
+        {busy || notice || uiText("Preparado")}
         {busy && <span className="spinner" />}
       </span>
       <span>
         {native
-          ? "Proyecto local · SQLite"
-          : "Modo de desarrollo · datos del navegador"}
+          ? uiText("Proyecto local · SQLite")
+          : uiText("Modo de desarrollo · datos del navegador")}
       </span>
     </footer>
   );

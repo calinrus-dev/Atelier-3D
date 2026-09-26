@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { VideoJobsPanel } from "../../VideoJobsPanel";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -6,22 +7,26 @@ import type { WorkspaceVideo } from "../useWorkspaceVideo";
 
 type Input = Pick<WorkspaceLayout, "dialog" | "setDialog"> &
   Pick<Feedback, "run"> &
-  Pick<WorkspaceVideo, "exportVideo">;
+  Pick<WorkspaceVideo, "exportVideo" | "runQueue">;
 
 export function VideoJobsDialog(props: Input) {
-  const { dialog, setDialog, run, exportVideo } = props;
+  const { dialog, setDialog, run, exportVideo, runQueue } = props;
   return (
     <DialogBox
-      title="Exportaciones pendientes"
-      description="Continuar trabajos guardados"
+      title={uiText("Exportaciones pendientes")}
+      description={uiText("Continuar trabajos guardados")}
       open={dialog === "video-jobs"}
       onClose={() => setDialog(null)}
     >
       <VideoJobsPanel
         onResume={(id) => {
-          setDialog("export");
-          void run("Recuperando exportación…", () => exportVideo(true, id));
+          return run(uiText("Recuperando exportación…"), () =>
+            exportVideo(true, id),
+          );
         }}
+        onRunQueue={(ids) =>
+          run(uiText("Exportando cola…"), () => runQueue(ids))
+        }
       />
     </DialogBox>
   );

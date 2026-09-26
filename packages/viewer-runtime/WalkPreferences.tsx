@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { GamepadPreferences } from "./GamepadPreferences";
 import type { NavigationSettings } from "./interaction";
 export function WalkPreferences({
@@ -10,9 +11,10 @@ export function WalkPreferences({
   return (
     <div className="settings-fields">
       <label>
-        Sonido de la escena · {Math.round(value.spatialVolume * 100)}%
+        {uiText("Sonido de la escena ·")}{" "}
+        {Math.round(value.spatialVolume * 100)}%
         <input
-          aria-label="Volumen del sonido espacial"
+          aria-label={uiText("Volumen del sonido espacial")}
           type="range"
           min="0"
           max="1"
@@ -31,12 +33,12 @@ export function WalkPreferences({
           checked={value.organicWalk}
           onChange={(e) => onChange({ organicWalk: e.target.checked })}
         />
-        Balanceo suave al caminar en pantalla
+        {uiText("Balanceo suave al caminar en pantalla")}
       </label>
       <label>
-        Velocidad al caminar
+        {uiText("Velocidad al caminar")}
         <select
-          aria-label="Velocidad al caminar"
+          aria-label={uiText("Velocidad al caminar")}
           value={value.walkSpeed}
           onChange={(e) => onChange({ walkSpeed: Number(e.target.value) })}
         >
@@ -48,16 +50,16 @@ export function WalkPreferences({
         </select>
       </label>
       <label>
-        Movimiento XR
+        {uiText("Movimiento XR")}
         <select
-          aria-label="Movimiento XR"
+          aria-label={uiText("Movimiento XR")}
           value={value.xrMove}
           onChange={(e) =>
             onChange({ xrMove: e.target.value as NavigationSettings["xrMove"] })
           }
         >
-          <option value="teleport">Teletransporte</option>
-          <option value="continuous">Continuo</option>
+          <option value="teleport">{uiText("Teletransporte")}</option>
+          <option value="continuous">{uiText("Continuo")}</option>
         </select>
       </label>
       <label className="check">
@@ -66,25 +68,25 @@ export function WalkPreferences({
           checked={value.xrVignette}
           onChange={(e) => onChange({ xrVignette: e.target.checked })}
         />
-        Reducir visión periférica al desplazarse en XR
+        {uiText("Reducir visión periférica al desplazarse en XR")}
       </label>
       <label>
-        Giro XR
+        {uiText("Giro XR")}
         <select
-          aria-label="Giro XR"
+          aria-label={uiText("Giro XR")}
           value={value.xrTurn}
           onChange={(e) =>
             onChange({ xrTurn: e.target.value as NavigationSettings["xrTurn"] })
           }
         >
-          <option value="snap">Por pasos</option>
-          <option value="smooth">Continuo</option>
+          <option value="snap">{uiText("Por pasos")}</option>
+          <option value="smooth">{uiText("Continuo")}</option>
         </select>
       </label>
       <label>
-        Ángulo de giro
+        {uiText("Ángulo de giro")}
         <select
-          aria-label="Ángulo de giro XR"
+          aria-label={uiText("Ángulo de giro XR")}
           disabled={value.xrTurn !== "snap"}
           value={value.xrAngle}
           onChange={(e) => onChange({ xrAngle: Number(e.target.value) })}

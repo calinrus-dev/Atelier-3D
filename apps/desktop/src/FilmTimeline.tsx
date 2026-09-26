@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useRef, useState } from "react";
 import type { Shot } from "../../../packages/document/film";
 
@@ -21,17 +22,17 @@ export function FilmTimeline({
   return (
     <div className="film-timeline">
       <div className="row">
-        <strong>Secuencia</strong>
+        <strong>{uiText("Secuencia")}</strong>
         <label>
-          Escala
+          {uiText("Escala")}
           <select
-            aria-label="Escala de secuencia"
+            aria-label={uiText("Escala de secuencia")}
             value={scale}
             onChange={(e) => setScale(Number(e.target.value))}
           >
-            <option value={12}>Compacta</option>
-            <option value={24}>Normal</option>
-            <option value={48}>Detalle</option>
+            <option value={12}>{uiText("Compacta")}</option>
+            <option value={24}>{uiText("Normal")}</option>
+            <option value={48}>{uiText("Detalle")}</option>
           </select>
         </label>
       </div>
@@ -39,7 +40,7 @@ export function FilmTimeline({
         <div
           className="film-track"
           role="list"
-          aria-label="Planos de la secuencia"
+          aria-label={uiText("Planos de la secuencia")}
         >
           <div
             className="film-playhead"
@@ -96,7 +97,7 @@ export function FilmTimeline({
                   <button title={shot.name} onClick={() => seek(start)}>
                     <span>{shot.name}</span>
                     <small>
-                      {start.toFixed(1)} s ·{" "}
+                      {start.toFixed(1)} {uiText("s ·")}{" "}
                       {(resize?.id === shot.id
                         ? resize.duration
                         : shot.duration
@@ -108,16 +109,23 @@ export function FilmTimeline({
                     <button
                       key={e.id}
                       className="film-event-marker"
-                      title={`${e.kind === "variant" ? "Variante" : e.kind === "light" ? "Luz" : "Interacción"} · ${e.at} s`}
+                      title={uiText("{0} · {1} s", [
+                        e.kind === "variant"
+                          ? "Variante"
+                          : e.kind === "light"
+                            ? "Luz"
+                            : "Interacción",
+                        e.at,
+                      ])}
                       style={{ left: e.at * scale }}
                       onClick={() => seek(start + e.at)}
-                      aria-label={`Ir al evento a ${e.at} segundos`}
+                      aria-label={uiText("Ir al evento a {0} segundos", [e.at])}
                     />
                   ))}
                   <div
                     role="slider"
                     tabIndex={0}
-                    aria-label={`Duración de ${shot.name}`}
+                    aria-label={uiText("Duración de {0}", [shot.name])}
                     aria-valuemin={1}
                     aria-valuemax={30}
                     aria-valuenow={
@@ -212,8 +220,9 @@ export function FilmTimeline({
         </div>
       </div>
       <small>
-        Arrastra un plano para ordenar. Arrastra su borde derecho o usa las
-        flechas sobre el borde para ajustar su duración.
+        {uiText(
+          "Arrastra un plano para ordenar. Arrastra su borde derecho o usa las flechas sobre el borde para ajustar su duración.",
+        )}
       </small>
     </div>
   );

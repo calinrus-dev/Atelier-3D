@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import {
   defaultRoom,
@@ -36,7 +37,7 @@ export interface RoomTemplate {
 export const roomTemplates: RoomTemplate[] = [
   {
     id: "living",
-    name: "Salón",
+    name: uiText("Salón"),
     size: [5.6, 4.4],
     floor: "parquet",
     floorColor: "#b99d77",
@@ -53,7 +54,7 @@ export const roomTemplates: RoomTemplate[] = [
   },
   {
     id: "kitchen",
-    name: "Cocina",
+    name: uiText("Cocina"),
     size: [4.4, 3.8],
     floor: "tiles",
     floorColor: "#d2c9b8",
@@ -77,7 +78,7 @@ export const roomTemplates: RoomTemplate[] = [
   },
   {
     id: "bathroom",
-    name: "Baño",
+    name: uiText("Baño"),
     size: [3.2, 3],
     floor: "terrazzo",
     floorColor: "#ded7cb",
@@ -94,7 +95,7 @@ export const roomTemplates: RoomTemplate[] = [
   },
   {
     id: "bedroom",
-    name: "Dormitorio",
+    name: uiText("Dormitorio"),
     size: [4.4, 4.2],
     floor: "oak",
     floorColor: "#c4a47c",
@@ -112,7 +113,7 @@ export const roomTemplates: RoomTemplate[] = [
   },
   {
     id: "dining",
-    name: "Comedor",
+    name: uiText("Comedor"),
     size: [4.8, 4],
     floor: "parquet",
     floorColor: "#b18c62",
@@ -131,7 +132,7 @@ export const roomTemplates: RoomTemplate[] = [
   },
   {
     id: "entry",
-    name: "Vestíbulo",
+    name: uiText("Vestíbulo"),
     size: [3, 3.6],
     floor: "marble",
     floorColor: "#d4cfc5",
@@ -148,7 +149,7 @@ export const roomTemplates: RoomTemplate[] = [
   },
   {
     id: "office",
-    name: "Despacho",
+    name: uiText("Despacho"),
     size: [3.8, 3.5],
     floor: "concrete",
     floorColor: "#bdb7ac",
@@ -167,7 +168,7 @@ roomTemplates.push(
   {
     ...structuredClone(roomTemplates[0]),
     id: "living-pbr",
-    name: "Salón de madera y piel",
+    name: uiText("Salón de madera y piel"),
     items: [
       ["polyhaven-sofa_02", 0, 0, -1.5],
       ["polyhaven-modern_arm_chair_01", -1.7, 0, 0.15, 55],
@@ -180,7 +181,7 @@ roomTemplates.push(
   {
     ...structuredClone(roomTemplates[4]),
     id: "dining-pbr",
-    name: "Comedor con textiles",
+    name: uiText("Comedor con textiles"),
     size: [5.2, 4.4],
     items: [
       ["polyhaven-dining_table", 0, 0, 0],
@@ -195,7 +196,7 @@ roomTemplates.push(
   {
     ...structuredClone(roomTemplates[0]),
     id: "apartment",
-    name: "Piso de un dormitorio",
+    name: uiText("Piso de un dormitorio"),
     apartment: true,
     size: [11.85, 9.3],
     items: [],
@@ -260,7 +261,7 @@ export async function makeTemplate(
   let done = 0;
   for (const [id, x, y, z, angle = 0] of template.items) {
     const item = items.find((i) => i.id === id);
-    if (!item) throw Error("Modelo de plantilla ausente: " + id);
+    if (!item) throw Error(uiText("Modelo de plantilla ausente: ") + id);
     const part = await catalogNodes(item),
       root = part.nodes[0];
     root.parentId = room.rootId;
@@ -307,7 +308,7 @@ async function makeApartment(
   const corridor: RoomTemplate = {
     ...roomTemplates[0],
     id: "corridor",
-    name: "Pasillo",
+    name: uiText("Pasillo"),
     size: [1.4, 9],
     items: [],
   };
@@ -402,7 +403,7 @@ async function makeApartment(
       },
     ],
   });
-  d.levels = [{ id: "level-0", name: "Planta baja", elevation: 0 }];
+  d.levels = [{ id: "level-0", name: uiText("Planta baja"), elevation: 0 }];
   for (const id of roots) d.nodes.find((n) => n.id === id)!.levelId = "level-0";
   const cache = new AssetCache(readAsset),
     built = await buildScene(d, cache);

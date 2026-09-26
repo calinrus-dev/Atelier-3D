@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
 import type { Feedback } from "../useFeedback";
@@ -39,16 +40,20 @@ export function ImportDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title="Importar modelo"
-      description="Revisa la estructura real del archivo antes de incorporarlo."
+      title={uiText("Importar modelo")}
+      description={uiText(
+        "Revisa la estructura real del archivo antes de incorporarlo.",
+      )}
       open={dialog === "import"}
       footer={
         <button
           className="primary"
           disabled={!!busy || !staged}
-          onClick={() => void run("Incorporando escena…", confirmImport)}
+          onClick={() =>
+            void run(uiText("Incorporando escena…"), confirmImport)
+          }
         >
-          Confirmar importación
+          {uiText("Confirmar importación")}
         </button>
       }
       onClose={() => {
@@ -61,50 +66,53 @@ export function ImportDialog(props: Input) {
           <div className="import-facts">
             <strong>{staged.name}</strong>
             <span>
-              {(staged.bytes / 1048576).toFixed(2)} MB · {staged.nodes.length}{" "}
-              nodos
+              {(staged.bytes / 1048576).toFixed(2)} {uiText("MB ·")}{" "}
+              {staged.nodes.length} {uiText("nodos")}
             </span>
           </div>
           <p>
-            Se conservan jerarquía, matrices y materiales compatibles. Los
-            nombres no se usan como identificadores.
+            {uiText(
+              "Se conservan jerarquía, matrices y materiales compatibles. Los nombres no se usan como identificadores.",
+            )}
           </p>
           {staged.nodes.length <= 2 && (
             <p className="warning">
-              El archivo puede contener una malla fusionada. No se han
-              reconocido muebles independientes.
+              {uiText(
+                "El archivo puede contener una malla fusionada. No se han reconocido muebles independientes.",
+              )}
             </p>
           )}
           <div className="double">
             <label>
-              Unidades del archivo
+              {uiText("Unidades del archivo")}
               <select
                 value={importUnits}
                 onChange={(e) =>
                   setImportUnits(e.target.value as typeof importUnits)
                 }
               >
-                <option value="m">Metros · glTF estándar</option>
-                <option value="cm">Centímetros</option>
-                <option value="mm">Milímetros</option>
-                <option value="in">Pulgadas</option>
-                <option value="ft">Pies</option>
+                <option value="m">{uiText("Metros · glTF estándar")}</option>
+                <option value="cm">{uiText("Centímetros")}</option>
+                <option value="mm">{uiText("Milímetros")}</option>
+                <option value="in">{uiText("Pulgadas")}</option>
+                <option value="ft">{uiText("Pies")}</option>
               </select>
             </label>
             <label>
-              Eje vertical
+              {uiText("Eje vertical")}
               <select
                 value={importUp}
                 onChange={(e) => setImportUp(e.target.value as typeof importUp)}
               >
-                <option value="Y">Y · glTF estándar</option>
+                <option value="Y">{uiText("Y · glTF estándar")}</option>
                 <option value="Z">Z</option>
               </select>
             </label>
           </div>
           <p className="field-help">
-            Atelier trabaja en metros. Corrige estos valores solo si el archivo
-            se exportó sin convertir sus unidades o ejes.
+            {uiText(
+              "Atelier trabaja en metros. Corrige estos valores solo si el archivo se exportó sin convertir sus unidades o ejes.",
+            )}
           </p>
           {staged.warnings.map((w) => (
             <p className="warning" key={w}>
@@ -112,26 +120,27 @@ export function ImportDialog(props: Input) {
             </p>
           ))}
           <label>
-            Destino
+            {uiText("Destino")}
             <select
               value={importMode}
               onChange={(e) => setImportMode(e.target.value)}
             >
-              <option value="scene">Importar como escena</option>
+              <option value="scene">{uiText("Importar como escena")}</option>
               {activeRoom && (
                 <option value="furniture">
-                  Añadir modelo a {activeRoom.name}
+                  {uiText("Añadir modelo a")} {activeRoom.name}
                 </option>
               )}
               <option value="library">
-                Añadir a biblioteca como escena reutilizable
+                {uiText("Añadir a biblioteca como escena reutilizable")}
               </option>
-              <option value="both">Escena y biblioteca</option>
+              <option value="both">{uiText("Escena y biblioteca")}</option>
             </select>
           </label>
           <p>
-            Después podrás confirmar los grupos que quieras guardar como
-            modelos.
+            {uiText(
+              "Después podrás confirmar los grupos que quieras guardar como modelos.",
+            )}
           </p>
         </>
       )}

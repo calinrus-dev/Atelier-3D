@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   Box3,
   Matrix3,
@@ -31,7 +32,7 @@ export async function geometryClearances(
   progress: (fraction: number) => void = () => {},
 ) {
   if (!Number.isFinite(minimum) || minimum < 0.3 || minimum > 2)
-    throw Error("Usa una referencia entre 0,3 y 2 m.");
+    throw Error(uiText("Usa una referencia entre 0,3 y 2 m."));
   const nodeMap = new Map(doc.nodes.map((n) => [n.id, n]));
   const architecture = architectureIds(doc.nodes),
     visible = new Set(
@@ -72,7 +73,9 @@ export async function geometryClearances(
   });
   if (pieces.size > 500)
     throw Error(
-      "Analiza una escena de hasta 500 piezas; oculta las zonas que no estés revisando.",
+      uiText(
+        "Analiza una escena de hasta 500 piezas; oculta las zonas que no estés revisando.",
+      ),
     );
   const results = new Map<string, GeometryClearance>(),
     ray = new Raycaster();
@@ -138,7 +141,10 @@ export async function geometryClearances(
             results.set(key, {
               sourceId: id,
               targetId,
-              name: `${doc.nodes.find((n) => n.id === id)?.name ?? "Pieza"} ↔ ${doc.nodes.find((n) => n.id === targetId)?.name ?? "Superficie"}`,
+              name: uiText("{0} ↔ {1}", [
+                doc.nodes.find((n) => n.id === id)?.name ?? "Pieza",
+                doc.nodes.find((n) => n.id === targetId)?.name ?? "Superficie",
+              ]),
               width,
               a: own.point.toArray(),
               b: hit.point.toArray(),
@@ -174,7 +180,10 @@ export function clearanceWarnings(doc: Project, minimum = 0.8) {
       if (width < minimum - 1e-6)
         warnings.push({
           room: n.id,
-          name: `${n.name} · ${o.kind === "door" ? "Puerta" : "Paso"}`,
+          name: uiText("{0} · {1}", [
+            n.name,
+            o.kind === "door" ? "Puerta" : "Paso",
+          ]),
           width,
         });
     }

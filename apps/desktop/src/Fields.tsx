@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef, useState } from "react";
 import { parseMeasure } from "../../../packages/document";
 export function NumberField({
@@ -45,7 +46,7 @@ export function NumberField({
               return;
             }
             const n = parseMeasure(text);
-            if (n < min || n > max) throw Error("Valor fuera de rango");
+            if (n < min || n > max) throw Error(uiText("Valor fuera de rango"));
             onChange(n);
             setInvalid(false);
           } catch {

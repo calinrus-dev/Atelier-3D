@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useState } from "react";
 import { defaultGamepad, type GamepadSettings } from "./gamepad";
 export function GamepadPreferences({
@@ -31,7 +32,7 @@ export function GamepadPreferences({
   }, []);
   return (
     <details className="gamepad-preferences">
-      <summary>Mando</summary>
+      <summary>{uiText("Mando")}</summary>
       <p role="status">{status}</p>
       <label className="check">
         <input
@@ -39,17 +40,17 @@ export function GamepadPreferences({
           checked={value.enabled}
           onChange={(e) => onChange({ ...value, enabled: e.target.checked })}
         />
-        Activar en recorridos
+        {uiText("Activar en recorridos")}
       </label>
       <p className="field-help">
-        Palanca izquierda: caminar. Derecha: mirar. A: seleccionar o activar. X:
-        cambiar variante. B: cerrar. Cruceta: opciones y variantes. LB/RB:
-        vistas guardadas. LT: lento; RT: rápido. Menú: pausar.
+        {uiText(
+          "Palanca izquierda: caminar. Derecha: mirar. A: seleccionar o activar. X: cambiar variante. B: cerrar. Cruceta: opciones y variantes. LB/RB: vistas guardadas. LT: lento; RT: rápido. Menú: pausar.",
+        )}
       </p>
       <label>
-        Zona muerta{" "}
+        {uiText("Zona muerta")}{" "}
         <input
-          aria-label="Zona muerta del mando"
+          aria-label={uiText("Zona muerta del mando")}
           type="range"
           min=".05"
           max=".4"
@@ -62,7 +63,7 @@ export function GamepadPreferences({
         {Math.round(value.deadzone * 100)}%
       </label>
       <label>
-        Sensibilidad del mando{" "}
+        {uiText("Sensibilidad del mando")}{" "}
         <input
           type="range"
           min=".25"
@@ -80,21 +81,21 @@ export function GamepadPreferences({
           checked={value.invertY}
           onChange={(e) => onChange({ ...value, invertY: e.target.checked })}
         />
-        Invertir mirada vertical
+        {uiText("Invertir mirada vertical")}
       </label>
       <details>
-        <summary>Asignación de ejes y botones</summary>
+        <summary>{uiText("Asignación de ejes y botones")}</summary>
         <div className="double">
           {(
             [
-              ["moveX", "Caminar horizontal"],
-              ["moveY", "Caminar vertical"],
-              ["lookX", "Mirar horizontal"],
-              ["lookY", "Mirar vertical"],
-              ["interact", "Interacción"],
-              ["variant", "Variante"],
-              ["cancel", "Cerrar selección"],
-              ["pause", "Pausa"],
+              ["moveX", uiText("Caminar horizontal")],
+              ["moveY", uiText("Caminar vertical")],
+              ["lookX", uiText("Mirar horizontal")],
+              ["lookY", uiText("Mirar vertical")],
+              ["interact", uiText("Interacción")],
+              ["variant", uiText("Variante")],
+              ["cancel", uiText("Cerrar selección")],
+              ["pause", uiText("Pausa")],
             ] as const
           ).map(([key, label]) => (
             <label key={key}>
@@ -114,11 +115,12 @@ export function GamepadPreferences({
           ))}
         </div>
         <small>
-          Los índices empiezan en 0. Los mandos estándar se asignan
-          automáticamente.
+          {uiText(
+            "Los índices empiezan en 0. Los mandos estándar se asignan automáticamente.",
+          )}
         </small>
         <button onClick={() => onChange({ ...defaultGamepad })}>
-          Restablecer mando
+          {uiText("Restablecer mando")}
         </button>
       </details>
     </details>

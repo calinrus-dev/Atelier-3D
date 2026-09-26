@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { SceneNode, Project } from "../../../packages/document";
 import { NumberField } from "./Fields";
 export function ModelMetadataPanel({
@@ -15,10 +16,11 @@ export function ModelMetadataPanel({
     });
   return (
     <details className="model-metadata">
-      <summary>Ficha y presupuesto</summary>
+      <summary>{uiText("Ficha y presupuesto")}</summary>
       {node.sourceInfo && (
         <p className="field-help">
-          IFC · {node.sourceInfo.type} · #{node.sourceInfo.expressId}
+          {uiText("IFC ·")} {node.sourceInfo.type} {uiText("· #")}
+          {node.sourceInfo.expressId}
         </p>
       )}
       {(["sku", "manufacturer", "url"] as const).map((key) => (
@@ -59,11 +61,11 @@ export function ModelMetadataPanel({
             update({ unitPrice: e.target.checked ? 0 : undefined })
           }
         />
-        Asignar precio
+        {uiText("Asignar precio")}
       </label>
       <NumberField
         disabled={data.unitPrice === undefined}
-        label="Precio por unidad"
+        label={uiText("Precio por unidad")}
         value={data.unitPrice ?? 0}
         unit="moneda del presupuesto"
         onChange={(v) => update({ unitPrice: Math.max(0, v) })}
@@ -74,11 +76,12 @@ export function ModelMetadataPanel({
           checked={data.include !== false}
           onChange={(e) => update({ include: e.target.checked })}
         />
-        Incluir en presupuesto
+        {uiText("Incluir en presupuesto")}
       </label>
       <p className="field-help">
-        El precio se introduce manualmente. Se guarda en el proyecto y en los
-        metadatos GLB de la pieza.
+        {uiText(
+          "El precio se introduce manualmente. Se guarda en el proyecto y en los metadatos GLB de la pieza.",
+        )}
       </p>
     </details>
   );

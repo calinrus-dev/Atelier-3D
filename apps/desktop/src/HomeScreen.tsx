@@ -1,3 +1,5 @@
+import { t as uiText } from "../../../packages/i18n";
+import { APP_VERSION } from "../../../packages/document/version";
 import { useState } from "react";
 import { CommandMenu } from "./CommandMenu";
 import { Mark } from "../../../packages/ui/Icons";
@@ -56,56 +58,64 @@ export function HomeScreen({
           <span className="brand-symbol">
             <Mark />
           </span>
-          ATELIER <b>3D</b>
+          {uiText("ATELIER")} <b>3D</b>
         </span>
-        <nav className="home-navigation" aria-label="Inicio">
+        <nav className="home-navigation" aria-label={uiText("Inicio")}>
           <button
             aria-pressed={section === "projects"}
             onClick={() => setSection("projects")}
           >
-            Proyectos
+            {uiText("Proyectos")}
           </button>
           <button
             aria-pressed={section === "templates"}
             onClick={() => setSection("templates")}
           >
-            Plantillas
+            {uiText("Plantillas")}
           </button>
         </nav>
         <div className="home-utilities">
-          <button onClick={onCatalog}>Mis catálogos</button>
-          <button onClick={onSettings}>Configuración</button>
-          <button onClick={onTutorial}>Primeros pasos</button>
+          <button onClick={onCatalog}>{uiText("Mis catálogos")}</button>
+          <button onClick={onSettings}>{uiText("Configuración")}</button>
+          <button onClick={onTutorial}>{uiText("Primeros pasos")}</button>
         </div>
       </header>
       <main>
         <div className="home-intro">
           <div>
-            <h1>{section === "projects" ? "Tus proyectos" : "Plantillas"}</h1>
+            <h1>
+              {section === "projects"
+                ? uiText("Tus proyectos")
+                : uiText("Plantillas")}
+            </h1>
             <p>
               {section === "projects"
-                ? "Abre un proyecto o crea uno nuevo."
-                : "Cada plantilla crea un proyecto independiente, con medidas y muebles editables."}
+                ? uiText("Abre un proyecto o crea uno nuevo.")
+                : uiText(
+                    "Cada plantilla crea un proyecto independiente, con medidas y muebles editables.",
+                  )}
             </p>
           </div>
           {section === "projects" && (
             <CommandMenu
-              label="+ Nuevo proyecto"
-              title="Nuevo proyecto"
+              label={uiText("+ Nuevo proyecto")}
+              title={uiText("Nuevo proyecto")}
               className="primary"
               closeOnAction
               disabled={busy}
             >
-              <h3>Crear proyecto</h3>
-              <button onClick={onNew}>Proyecto vacío</button>
+              <h3>{uiText("Crear proyecto")}</h3>
+              <button onClick={onNew}>{uiText("Proyecto vacío")}</button>
               <button onClick={onImport}>
-                Importar una habitación GLB / glTF
+                {uiText("Importar una habitación GLB / glTF")}
               </button>
               <button onClick={() => setSection("templates")}>
-                Elegir una plantilla
+                {uiText("Elegir una plantilla")}
               </button>
               {native && (
-                <button onClick={onPortable}>Abrir proyecto portable…</button>
+                <button onClick={onPortable}>
+                  {uiText("Abrir proyecto portable…")}
+                </button>
               )}
             </CommandMenu>
           )}
@@ -114,22 +124,22 @@ export function HomeScreen({
           <>
             <div className="project-tools">
               <input
-                aria-label="Buscar proyectos"
-                placeholder="Buscar proyectos…"
+                aria-label={uiText("Buscar proyectos")}
+                placeholder={uiText("Buscar proyectos…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
               <select
-                aria-label="Ordenar proyectos"
+                aria-label={uiText("Ordenar proyectos")}
                 value={sort}
                 onChange={(e) => setSort(e.target.value)}
               >
-                <option value="recent">Más recientes</option>
-                <option value="name">Nombre A–Z</option>
+                <option value="recent">{uiText("Más recientes")}</option>
+                <option value="name">{uiText("Nombre A–Z")}</option>
               </select>
               {native && (
                 <button onClick={onPortable} disabled={busy}>
-                  Abrir proyecto portable ↗
+                  {uiText("Abrir proyecto portable ↗")}
                 </button>
               )}
             </div>
@@ -137,8 +147,8 @@ export function HomeScreen({
               {!search && (
                 <button className="new-project" onClick={onNew} disabled={busy}>
                   <span>+</span>
-                  <h3>Proyecto vacío</h3>
-                  <p>Empezar desde cero</p>
+                  <h3>{uiText("Proyecto vacío")}</h3>
+                  <p>{uiText("Empezar desde cero")}</p>
                 </button>
               )}
               {filtered.map((p) => (
@@ -163,7 +173,9 @@ export function HomeScreen({
                     {p.thumbnail ? (
                       <img src={p.thumbnail} alt="" />
                     ) : (
-                      <div className="empty-thumb">Proyecto guardado</div>
+                      <div className="empty-thumb">
+                        {uiText("Proyecto guardado")}
+                      </div>
                     )}
                     <div>
                       <h3>{p.name}</h3>
@@ -178,20 +190,24 @@ export function HomeScreen({
                   </button>
                   <CommandMenu
                     label="⋯"
-                    title={`Opciones de ${p.name}`}
+                    title={uiText("Opciones de {0}", [p.name])}
                     className="project-options"
                     closeOnAction
                     disabled={busy}
                   >
                     <h3>{p.name}</h3>
-                    <button onClick={() => onOpen(p)}>Abrir proyecto</button>
-                    <button onClick={() => onRename(p)}>Renombrar…</button>
+                    <button onClick={() => onOpen(p)}>
+                      {uiText("Abrir proyecto")}
+                    </button>
+                    <button onClick={() => onRename(p)}>
+                      {uiText("Renombrar…")}
+                    </button>
                     <button onClick={() => onDuplicate(p)}>
-                      Duplicar proyecto
+                      {uiText("Duplicar proyecto")}
                     </button>
                     <hr />
                     <button onClick={() => onDelete(p)}>
-                      Eliminar proyecto…
+                      {uiText("Eliminar proyecto…")}
                     </button>
                   </CommandMenu>
                 </article>
@@ -200,8 +216,10 @@ export function HomeScreen({
             {!filtered.length && (
               <p className="project-empty">
                 {search
-                  ? "No hay proyectos con ese nombre."
-                  : "Tus proyectos guardados aparecerán aquí. También puedes empezar desde Plantillas."}
+                  ? uiText("No hay proyectos con ese nombre.")
+                  : uiText(
+                      "Tus proyectos guardados aparecerán aquí. También puedes empezar desde Plantillas.",
+                    )}
               </p>
             )}
           </>
@@ -209,8 +227,10 @@ export function HomeScreen({
           <>
             <section className="template-section">
               <div className="section-heading">
-                <h2>Estancias amuebladas</h2>
-                <span>{roomTemplates.length} plantillas</span>
+                <h2>{uiText("Estancias amuebladas")}</h2>
+                <span>
+                  {roomTemplates.length} {uiText("plantillas")}
+                </span>
               </div>
               <div className="template-grid">
                 {roomTemplates.map((t) => (
@@ -224,15 +244,19 @@ export function HomeScreen({
                     <strong>{t.name}</strong>
                     <small>
                       {t.apartment
-                        ? "5 estancias conectadas"
-                        : `${t.size[0]} × ${t.size[1]} m · ${t.items.length} piezas`}
+                        ? uiText("5 estancias conectadas")
+                        : uiText("{0} × {1} m · {2} piezas", [
+                            t.size[0],
+                            t.size[1],
+                            t.items.length,
+                          ])}
                     </small>
                   </button>
                 ))}
               </div>
             </section>
             <section className="template-examples">
-              <h2>Ejemplo con variantes</h2>
+              <h2>{uiText("Ejemplo con variantes")}</h2>
               <button
                 className="template-example"
                 disabled={busy}
@@ -240,9 +264,9 @@ export function HomeScreen({
               >
                 <img src="./demo/salon.png" alt="" />
                 <span>
-                  <strong>Salón Serena</strong>
+                  <strong>{uiText("Salón Serena")}</strong>
                   <small>
-                    Colores, materiales y alternativas de mobiliario
+                    {uiText("Colores, materiales y alternativas de mobiliario")}
                   </small>
                 </span>
                 <span aria-hidden>↗</span>
@@ -252,8 +276,12 @@ export function HomeScreen({
         )}
       </main>
       <footer>
-        Atelier 3D · 0.9.5{" "}
-        <span>{native ? "Proyectos locales" : "Vista de desarrollo web"}</span>
+        {uiText("Atelier 3D ·")} {APP_VERSION}{" "}
+        <span>
+          {native
+            ? uiText("Proyectos locales")
+            : uiText("Vista de desarrollo web")}
+        </span>
       </footer>
     </div>
   );

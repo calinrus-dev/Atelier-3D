@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { RoomControls } from "../../RoomControls";
 import type { RoomDraft } from "../useRoomDraft";
@@ -14,16 +15,20 @@ export function RoomDialog(props: Input) {
   const { roomEditId, room, setRoom, dialog, setDialog, run, addRoom } = props;
   return (
     <DialogBox
-      title={roomEditId ? "Medidas de estancia" : "Nueva estancia"}
-      description="Dimensiones interiores, paredes y techo. Los muebles conservan sus medidas al redimensionar la estancia."
+      title={
+        roomEditId ? uiText("Medidas de estancia") : uiText("Nueva estancia")
+      }
+      description={uiText(
+        "Dimensiones interiores, paredes y techo. Los muebles conservan sus medidas al redimensionar la estancia.",
+      )}
       open={dialog === "room"}
       onClose={() => setDialog(null)}
       footer={
         <button
           className="primary"
-          onClick={() => void run("Creando habitación…", addRoom)}
+          onClick={() => void run(uiText("Creando habitación…"), addRoom)}
         >
-          {roomEditId ? "Aplicar medidas" : "Crear estancia"}
+          {roomEditId ? uiText("Aplicar medidas") : uiText("Crear estancia")}
         </button>
       }
     >

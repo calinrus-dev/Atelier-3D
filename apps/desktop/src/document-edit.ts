@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { enablePatches, freeze, produceWithPatches, type Patch } from "immer";
 import {
   nodeSchema,
@@ -7,6 +8,7 @@ import {
 } from "../../../packages/document";
 
 enablePatches();
+import { syncArchitecture } from "../../../packages/document/architecture-model";
 function equalValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
@@ -64,7 +66,13 @@ function validateEdit(next: Project, patches: Patch[]) {
       return;
     }
   }
-  for (const index of nodes) nodeSchema.parse(next.nodes[index]);
+  for (const index of nodes) {
+    const node = nodeSchema.parse(next.nodes[index]);
+    for (const material of Object.values(node.materials))
+      for (const hash of Object.values(material.maps ?? {}))
+        if (!next.resources[hash])
+          throw Error(uiText("Falta una textura del material"));
+  }
   for (const key of roots) projectSchema.shape[key].parse(next[key]);
 }
 
@@ -72,6 +80,7 @@ export function editDocument(current: Project, edit: (doc: Project) => void) {
   const [changed, patches] = produceWithPatches(current, (draft) => {
     // Existing domain commands may return an ID; commit's contract is mutation.
     edit(draft);
+    if (draft.nodes !== current.nodes) syncArchitecture(draft);
     if (
       draft.nodes !== current.nodes &&
       draft.views?.some(

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useState } from "react";
 import { descendants } from "../../../../packages/document";
 import { Box3, Vector3, Matrix4 } from "three";
@@ -38,7 +39,9 @@ export function useOptions(props: Input) {
       const alternateObject = built?.map.get(alternativeId);
       if (!doc || !alternate || !originalObject || !alternateObject) {
         setError(
-          "Elige un modelo alternativo de la escena. Puedes insertarlo antes desde la biblioteca.",
+          uiText(
+            "Elige un modelo alternativo de la escena. Puedes insertarlo antes desde la biblioteca.",
+          ),
         );
         return;
       }
@@ -47,7 +50,9 @@ export function useOptions(props: Input) {
         descendants(doc.nodes, alternativeId).has(selected.id)
       ) {
         setError(
-          "Los modelos alternativos deben ser subárboles independientes.",
+          uiText(
+            "Los modelos alternativos deben ser subárboles independientes.",
+          ),
         );
         return;
       }
@@ -99,8 +104,8 @@ export function useOptions(props: Input) {
     const values =
       optionType === "visibility"
         ? [
-            { id: "visible", label: "Mostrar", visible: true },
-            { id: "hidden", label: "Ocultar", visible: false },
+            { id: "visible", label: uiText("Mostrar"), visible: true },
+            { id: "hidden", label: uiText("Ocultar"), visible: false },
           ]
         : optionColors.map((color, i) => ({
             id: `v${i}`,

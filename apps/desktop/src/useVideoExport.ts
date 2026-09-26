@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import {
@@ -9,6 +10,7 @@ import type { AssetCache } from "../../../packages/scene-core";
 import { invoke, native } from "./backend";
 import { renderVideo, type VideoResult } from "./video-export";
 import { playSound } from "../../../packages/ui/sound";
+import { runQueuedExports } from "./video-queue";
 
 type Stop = "pause" | "cancel" | null;
 type JobState = {
@@ -30,6 +32,16 @@ const initial: JobState = {
   stop: null,
 };
 export const useVideoJob = create<JobState>(() => initial);
+export const useVideoQueue = create<{
+  active: boolean;
+  stop: boolean;
+  completed: number;
+  total: number;
+}>(() => ({ active: false, stop: false, completed: 0, total: 0 }));
+export function stopVideoQueue() {
+  useVideoQueue.setState({ stop: true });
+  stopVideoExport("pause");
+}
 
 export function stopVideoExport(stop: Exclude<Stop, null>) {
   const state = useVideoJob.getState();
@@ -76,37 +88,60 @@ export function useVideoExport({
     },
     [],
   );
-  const exportVideo = async (mp4: boolean, resumeId?: string) => {
-    if (!doc) return;
+  const request = (mp4: boolean, resume = false) => {
+    if (!doc) throw Error(uiText("Abre un proyecto antes de exportar"));
+    const [width, height] = settings.resolution.split("x").map(Number);
+    return {
+      spec: {
+        width,
+        height,
+        fps: settings.fps,
+        frames: resume ? 1 : frameCount(settings.seconds, settings.fps),
+        mp4,
+        quality: settings.quality,
+        soundtrack: doc.film?.soundtrack ?? false,
+        volume: doc.film?.volume ?? 0.3,
+      },
+      snapshot: {
+        document: structuredClone({
+          ...doc,
+          camera: getCamera() ?? doc.camera,
+        }),
+        source: settings.source,
+        orbitDegrees: settings.orbitDegrees,
+        transparent: settings.transparent,
+      },
+    };
+  };
+  const enqueueVideo = async (mp4: boolean) => {
     if (!native)
-      throw Error("El vídeo se exporta en el ejecutable de escritorio.");
+      throw Error(
+        uiText("La cola está disponible en el ejecutable de escritorio."),
+      );
+    await invoke("video_enqueue", request(mp4));
+    onNotice(
+      uiText(
+        "Trabajo añadido a la cola con una copia del proyecto y la cámara actuales.",
+      ),
+    );
+  };
+  const performExport = async (
+    mp4: boolean,
+    resumeId?: string,
+  ): Promise<boolean> => {
+    if (!doc) return false;
+    if (!native)
+      throw Error(
+        uiText("El vídeo se exporta en el ejecutable de escritorio."),
+      );
     if (useVideoJob.getState().active)
-      throw Error("Ya hay una exportación en curso.");
+      throw Error(uiText("Ya hay una exportación en curso."));
     useVideoJob.setState({ ...initial, active: true });
     owned.current = true;
     onOutput(null);
     try {
-      const [width, height] = settings.resolution.split("x").map(Number);
       const result = await renderVideo({
-        spec: {
-          width,
-          height,
-          fps: settings.fps,
-          frames: resumeId ? 1 : frameCount(settings.seconds, settings.fps),
-          mp4,
-          quality: settings.quality,
-          soundtrack: doc.film?.soundtrack ?? false,
-          volume: doc.film?.volume ?? 0.3,
-        },
-        snapshot: {
-          document: structuredClone({
-            ...doc,
-            camera: getCamera() ?? doc.camera,
-          }),
-          source: settings.source,
-          orbitDegrees: settings.orbitDegrees,
-          transparent: settings.transparent,
-        },
+        ...request(mp4, !!resumeId),
         cache,
         resumeId,
         canceled: () => useVideoJob.getState().stop !== null,
@@ -121,21 +156,52 @@ export function useVideoExport({
         },
       });
       onOutput(result);
-      onNotice("Exportación terminada y verificada.");
+      onNotice(uiText("Exportación terminada y verificada."));
       playSound("complete");
+      return true;
     } catch (error) {
       const stop = useVideoJob.getState().stop;
       if (stop)
         onNotice(
           stop === "pause"
-            ? "Exportación pausada. Continúa desde Trabajos pendientes."
-            : "Exportación cancelada.",
+            ? uiText("Exportación pausada. Continúa desde Trabajos pendientes.")
+            : uiText("Exportación cancelada."),
         );
       else throw error;
+      return false;
     } finally {
       owned.current = false;
       useVideoJob.setState({ active: false, id: null });
     }
   };
-  return { videoActive: active, exportVideo };
+  const exportVideo = async (mp4: boolean, resumeId?: string) => {
+    await performExport(mp4, resumeId);
+  };
+  const runQueue = async (ids: string[]) => {
+    if (active || useVideoQueue.getState().active)
+      throw Error(uiText("Ya hay una exportación en curso."));
+    useVideoQueue.setState({
+      active: true,
+      stop: false,
+      completed: 0,
+      total: ids.length,
+    });
+    try {
+      const completed = await runQueuedExports(
+        ids,
+        (id) => performExport(true, id),
+        () => useVideoQueue.getState().stop,
+        (completed) => useVideoQueue.setState({ completed }),
+      );
+      onNotice(
+        uiText(
+          "{0} de {1} trabajos terminados. Los demás permanecen en la cola.",
+          [completed, ids.length],
+        ),
+      );
+    } finally {
+      useVideoQueue.setState({ active: false });
+    }
+  };
+  return { videoActive: active, exportVideo, enqueueVideo, runQueue };
 }

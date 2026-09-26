@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import { environmentBakeLights } from "../scene-core/environment-sampling";
 import {
@@ -72,14 +73,18 @@ function encodedAtlas(renderer: WebGLRenderer, texture: Texture, size: number) {
     if (i % 4 !== 3) {
       if (!Number.isFinite(pixels[i]))
         throw Error(
-          "El cálculo produjo valores de luz inválidos. Reduce la intensidad y vuelve a calcular.",
+          uiText(
+            "El cálculo produjo valores de luz inválidos. Reduce la intensidad y vuelve a calcular.",
+          ),
         );
       range = Math.max(range, pixels[i]);
     }
   range = Math.max(0.001, range);
   if (range > 100000)
     throw Error(
-      "La luz supera el rango de almacenamiento. Reduce las intensidades.",
+      uiText(
+        "La luz supera el rango de almacenamiento. Reduce las intensidades.",
+      ),
     );
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = size;
@@ -103,7 +108,8 @@ export async function bakeLighting(
   signal: AbortSignal,
   progress: (p: BakeProgress) => void,
 ) {
-  if (running) throw Error("Ya hay un cálculo de iluminación en curso.");
+  if (running)
+    throw Error(uiText("Ya hay un cálculo de iluminación en curso."));
   running = true;
   const releases: (() => void)[] = [];
   const check = () => {
@@ -167,10 +173,14 @@ export async function bakeLighting(
     });
     remove.forEach((o) => o.removeFromParent());
     if (!count)
-      throw Error("La escena no contiene superficies estáticas para calcular.");
+      throw Error(
+        uiText("La escena no contiene superficies estáticas para calcular."),
+      );
     if (triangles > 1500000 || count > 2500)
       throw Error(
-        "El cálculo admite hasta 1,5 millones de triángulos y 2500 superficies. Simplifica los recursos antes de calcular.",
+        uiText(
+          "El cálculo admite hasta 1,5 millones de triángulos y 2500 superficies. Simplifica los recursos antes de calcular.",
+        ),
       );
     const renderer = new WebGLRenderer({ antialias: false });
     renderer.toneMapping = NoToneMapping;
@@ -180,7 +190,9 @@ export async function bakeLighting(
       renderer.forceContextLoss();
     });
     if (!renderer.extensions.has("EXT_color_buffer_float"))
-      throw Error("Esta GPU no admite el cálculo de iluminación indirecta.");
+      throw Error(
+        uiText("Esta GPU no admite el cálculo de iluminación indirecta."),
+      );
     const scene = new Scene();
     scene.add(built.group);
     const env = doc.lighting?.environment ?? environments.studio,
@@ -300,7 +312,9 @@ export async function bakeLighting(
     }
     check();
     if (!carrier.children.length)
-      throw Error("No se han generado mapas para superficies editables.");
+      throw Error(
+        uiText("No se han generado mapas para superficies editables."),
+      );
     const bytes = await exportGLB(carrier);
     check();
     return {

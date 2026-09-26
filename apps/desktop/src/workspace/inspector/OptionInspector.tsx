@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { EditorSession } from "../useEditorSession";
 import type { Selection } from "../useSelection";
 
@@ -8,7 +9,7 @@ export function OptionInspector(props: Input) {
   if (!doc || !selected) return null;
   return (
     <section>
-      <h3>Opciones de este objeto</h3>
+      <h3>{uiText("Opciones de este objeto")}</h3>
       {doc.options
         .filter((o) => o.nodeId === selected.id)
         .map((o) => (
@@ -31,7 +32,7 @@ export function OptionInspector(props: Input) {
               </select>
             </label>
             <button
-              title="Quitar opción"
+              title={uiText("Quitar opción")}
               onClick={() =>
                 state.commit((d) => {
                   d.options = d.options.filter((x) => x.id !== o.id);

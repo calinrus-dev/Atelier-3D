@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { ComparisonPanel } from "../../ComparisonPanel";
 import { cache } from "../scene-cache";
@@ -14,8 +15,10 @@ export function ComparisonDialog(props: Input) {
     props;
   return (
     <DialogBox
-      title="Comparar modelos"
-      description="Elige dos piezas o estancias y examínalas sin modificar su colocación."
+      title={uiText("Comparar modelos")}
+      description={uiText(
+        "Elige dos piezas o estancias y examínalas sin modificar su colocación.",
+      )}
       open={dialog === "comparison"}
       onClose={() => setDialog(null)}
     >

@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "../document/clone";
 import {
   BoxGeometry,
@@ -27,15 +28,15 @@ import {
 } from "../document/spatial";
 
 export const surfaceNames = {
-  floor: "Suelo",
-  north: "Pared norte",
-  south: "Pared sur",
-  east: "Pared este",
-  west: "Pared oeste",
-  ceiling: "Techo",
-  wall: "Pared",
-  door: "Puerta",
-  stairs: "Escalera",
+  floor: uiText("Suelo"),
+  north: uiText("Pared norte"),
+  south: uiText("Pared sur"),
+  east: uiText("Pared este"),
+  west: uiText("Pared oeste"),
+  ceiling: uiText("Techo"),
+  wall: uiText("Pared"),
+  door: uiText("Puerta"),
+  stairs: uiText("Escalera"),
 } as const;
 export function architecturalSource() {
   const root = new Group();
@@ -61,7 +62,7 @@ export function configureRoom(
 ) {
   const root = nodes.find((n) => n.id === rootId);
   const c = roomConfigSchema.parse(stabilizeWalls(root?.roomConfig, config));
-  if (!root) throw Error("No se encuentra la estancia");
+  if (!root) throw Error(uiText("No se encuentra la estancia"));
   validateRoomShape(c);
   const oldHeight = root.roomConfig?.height;
   const previous = root.roomConfig;
@@ -177,7 +178,9 @@ export function configureRoom(
       const a = edgeForOpening(roomTiles(r.roomConfig!).edges, o),
         b = edgeForOpening(roomTiles(other.roomConfig!).edges, otherOpening);
       if (!a || !b)
-        throw Error("La conexión ha perdido su pared. Revisa los huecos.");
+        throw Error(
+          uiText("La conexión ha perdido su pared. Revisa los huecos."),
+        );
       const axis = a.horizontal ? 14 : 12,
         ac = (a.horizontal ? a.z : a.x) + r.matrix[axis],
         bc = (b.horizontal ? b.z : b.x) + other.matrix[axis];
@@ -189,14 +192,16 @@ export function configureRoom(
           Math.max(r.roomConfig!.thickness, other.roomConfig!.thickness) + 0.002
       )
         throw Error(
-          "Esta medida separaría una puerta conectada. Quita la conexión antes de cambiar ese cerramiento.",
+          uiText(
+            "Esta medida separaría una puerta conectada. Quita la conexión antes de cambiar ese cerramiento.",
+          ),
         );
     }
   synchronizeDoors(nodes);
 }
 export function initializeRoom(nodes: SceneNode[], config: RoomConfig) {
   const root = nodes.find((n) => n.name === "Estancia");
-  if (!root) throw Error("Geometría de estancia incompleta");
+  if (!root) throw Error(uiText("Geometría de estancia incompleta"));
   const outer = nodes.find((n) => n.id === root.parentId);
   // Remove the importer-only wrapper while preserving the actual parametric root.
   root.parentId = null;
@@ -248,7 +253,7 @@ function synchronizeDoors(nodes: SceneNode[]) {
       const data: SceneNode = {
         id,
         parentId: room.id,
-        name: `Puerta ${index + 1}`,
+        name: uiText("Puerta {0}", [index + 1]),
         asset: room.asset,
         path: room.path,
         matrix: new Matrix4()
@@ -280,7 +285,7 @@ function synchronizeDoors(nodes: SceneNode[]) {
       const leafData: SceneNode = {
         id: leaf?.id ?? crypto.randomUUID(),
         parentId: id,
-        name: "Hoja",
+        name: uiText("Hoja"),
         asset: source.asset,
         path: source.path,
         matrix: new Matrix4()
@@ -320,7 +325,7 @@ export function wallMatrix(
 ) {
   const length = Math.hypot(end.x - start.x, end.z - start.z);
   if (length < 0.1 || length > 30)
-    throw Error("La pared debe medir entre 10 cm y 30 m");
+    throw Error(uiText("La pared debe medir entre 10 cm y 30 m"));
   const angle = -Math.atan2(end.z - start.z, end.x - start.x);
   return new Matrix4().compose(
     new Vector3((start.x + end.x) / 2, height / 2, (start.z + end.z) / 2),

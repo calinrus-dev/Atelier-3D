@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Box3, Vector3, type Object3D } from "three";
 import type { CameraState } from "../document";
 import { capsuleClear } from "../scene-core/spatial-index";
@@ -11,12 +12,14 @@ export async function connectWalkPoints(
   progress?: (value: number) => void,
 ) {
   if (points.length < 2 || points.length > 60)
-    throw Error("Guarda entre 2 y 60 puntos.");
+    throw Error(uiText("Guarda entre 2 y 60 puntos."));
   root.updateMatrixWorld(true);
   const floors = floorMeshes(root),
     bounds = new Box3();
   if (!floors.length)
-    throw Error("Asigna un suelo a la escena antes de calcular la ruta.");
+    throw Error(
+      uiText("Asigna un suelo a la escena antes de calcular la ruta."),
+    );
   for (const f of floors) bounds.union(new Box3().setFromObject(f));
   const clear = (p: Vector3) =>
     supported(floors, p, p.y - height) &&
@@ -34,7 +37,9 @@ export async function connectWalkPoints(
       b = new Vector3(...points[part + 1].position);
     if (!clear(a) || !clear(b))
       throw Error(
-        `El punto ${!clear(a) ? part + 1 : part + 2} no tiene espacio libre.`,
+        uiText("El punto {0} no tiene espacio libre.", [
+          !clear(a) ? part + 1 : part + 2,
+        ]),
       );
     if (segmentClear(a, b)) {
       result.push(structuredClone(points[part + 1]));
@@ -102,7 +107,9 @@ export async function connectWalkPoints(
       }
       if (++visits > 30000)
         throw Error(
-          "La búsqueda supera el área disponible. Añade un punto intermedio.",
+          uiText(
+            "La búsqueda supera el área disponible. Añade un punto intermedio.",
+          ),
         );
       for (const [dx, dz] of [
         [1, 0],
@@ -145,7 +152,10 @@ export async function connectWalkPoints(
     }
     if (!end)
       throw Error(
-        `No hay paso entre los puntos ${part + 1} y ${part + 2}. Revisa puertas y mobiliario.`,
+        uiText(
+          "No hay paso entre los puntos {0} y {1}. Revisa puertas y mobiliario.",
+          [part + 1, part + 2],
+        ),
       );
     const path: Vector3[] = [b];
     let c: Cell | undefined = end;
@@ -171,7 +181,9 @@ export async function connectWalkPoints(
       i = j;
       if (result.length > 60)
         throw Error(
-          "La ruta necesita más de 60 puntos. Divídela en dos planos de vídeo.",
+          uiText(
+            "La ruta necesita más de 60 puntos. Divídela en dos planos de vídeo.",
+          ),
         );
     }
     progress?.((part + 1) / (points.length - 1));

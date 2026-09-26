@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { descendants, type Project, type SceneNode } from "./index";
 export function bindSource(nodes: SceneNode[], name: string) {
   for (const root of nodes.filter((n) => !n.parentId))
@@ -31,7 +32,7 @@ export function sourceInstances(doc: Project, root: SceneNode) {
 export function makeSourceUnique(doc: Project, id: string) {
   const root = sourceRoot(doc, id);
   if (!root?.sourceBinding)
-    throw Error("Este objeto no tiene un archivo de origen vinculado.");
+    throw Error(uiText("Este objeto no tiene un archivo de origen vinculado."));
   root.sourceBinding.definitionId = crypto.randomUUID();
 }
 export function linkedSubtree(doc: Project, root: SceneNode) {

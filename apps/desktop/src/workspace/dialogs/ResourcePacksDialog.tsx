@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { ResourcePacks } from "../../ResourcePacks";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -12,8 +13,10 @@ export function ResourcePacksDialog(props: Input) {
   const { dialog, setDialog, library, refresh } = props;
   return (
     <DialogBox
-      title="Paquetes de recursos"
-      description="Importa y comparte bibliotecas con modelos y metadatos."
+      title={uiText("Paquetes de recursos")}
+      description={uiText(
+        "Importa y comparte bibliotecas con modelos y metadatos.",
+      )}
       open={dialog === "resource-packs"}
       onClose={() => setDialog(null)}
     >

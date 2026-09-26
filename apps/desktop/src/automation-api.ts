@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef } from "react";
 import { z } from "zod";
 import { useEditor } from "./store";
@@ -51,21 +52,21 @@ export function useAutomationAPI(built: BuiltScene | null) {
             .parse(ids),
           doc = useEditor.getState().document;
         if (!doc || selected.some((id) => !doc.nodes.some((n) => n.id === id)))
-          throw Error("Selección inválida");
+          throw Error(uiText("Selección inválida"));
         useEditor.getState().selectMany(selected);
       },
       execute: async (input: unknown, expectedRevision: string) => {
-        if (executing) throw Error("Hay una transacción en curso");
+        if (executing) throw Error(uiText("Hay una transacción en curso"));
         executing = true;
         try {
           const state = useEditor.getState(),
             doc = state.document;
           if (!doc || !current.current)
-            throw Error("Espera a que se cargue la escena");
+            throw Error(uiText("Espera a que se cargue la escena"));
           if (expectedRevision !== (await revision(doc)))
-            throw Error("Revisión desactualizada");
+            throw Error(uiText("Revisión desactualizada"));
           if (useEditor.getState().document !== doc)
-            throw Error("La escena ha cambiado");
+            throw Error(uiText("La escena ha cambiado"));
           const result = applyEditorTransaction(
             doc,
             input,
@@ -82,11 +83,11 @@ export function useAutomationAPI(built: BuiltScene | null) {
         }
       },
       undo: () => {
-        if (executing) throw Error("Hay una transacción en curso");
+        if (executing) throw Error(uiText("Hay una transacción en curso"));
         useEditor.getState().undo();
       },
       redo: () => {
-        if (executing) throw Error("Hay una transacción en curso");
+        if (executing) throw Error(uiText("Hay una transacción en curso"));
         useEditor.getState().redo();
       },
     });

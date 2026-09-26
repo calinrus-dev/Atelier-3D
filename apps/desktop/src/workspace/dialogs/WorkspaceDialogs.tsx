@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { ComponentProps } from "react";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
 import { CatalogManagerDialog } from "./CatalogManagerDialog";
@@ -102,7 +103,7 @@ export function WorkspaceDialogs(props: Input) {
       return null;
     default: {
       const unreachable: never = props.dialog;
-      throw new Error(`Diálogo desconocido: ${unreachable}`);
+      throw new Error(uiText("Diálogo desconocido: {0}", [unreachable]));
     }
   }
 }

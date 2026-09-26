@@ -1,21 +1,37 @@
+import { currentLocale } from "../../../packages/i18n";
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useState, useRef } from "react";
 import { invoke, native } from "./backend";
 export interface OutputEntry {
   id: string;
   projectId: string;
   name: string;
-  kind: "mp4" | "png" | "glb" | "web" | "frames" | "pdf";
+  kind: "mp4" | "png" | "glb" | "web" | "frames" | "pdf" | "csv";
   path: string;
   created: string | number;
   room: string;
   exportId: string;
+  missing?: boolean;
+  reconnected?: boolean;
+  projectRevision?: string;
+  render?: {
+    width: number;
+    height: number;
+    fps: number;
+    frames: number;
+    quality?: string;
+    source?: "orbit" | "sequence";
+    orbitDegrees?: number;
+  };
 }
 export function OutputGallery({
   projectId,
   onWeb,
+  onRepeat,
 }: {
   projectId?: string;
   onWeb: (id: string) => void;
+  onRepeat?: (entry: OutputEntry) => void;
 }) {
   const [entries, setEntries] = useState<OutputEntry[]>([]),
     [filter, setFilter] = useState("all"),
@@ -62,7 +78,9 @@ export function OutputGallery({
   if (!native)
     return (
       <p>
-        El historial de archivos está disponible en la aplicación de escritorio.
+        {uiText(
+          "El historial de archivos está disponible en la aplicación de escritorio.",
+        )}
       </p>
     );
   return (
@@ -72,7 +90,7 @@ export function OutputGallery({
           if (e.currentTarget.open) void run(refreshDeleted);
         }}
       >
-        <summary>Papelera de exportaciones</summary>
+        <summary>{uiText("Papelera de exportaciones")}</summary>
         {deleted.length ? (
           deleted.map((item) => (
             <div className="row" key={item.archiveId}>
@@ -91,20 +109,20 @@ export function OutputGallery({
                   })
                 }
               >
-                Recuperar
+                {uiText("Recuperar")}
               </button>
             </div>
           ))
         ) : (
-          <p>No hay exportaciones recuperables.</p>
+          <p>{uiText("No hay exportaciones recuperables.")}</p>
         )}
       </details>
       <div className="row">
         <label>
-          Formato
+          {uiText("Formato")}
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            <option value="all">Todos</option>
-            {["mp4", "png", "glb", "web", "frames", "pdf"].map((k) => (
+            <option value="all">{uiText("Todos")}</option>
+            {["mp4", "png", "glb", "web", "frames", "pdf", "csv"].map((k) => (
               <option key={k} value={k}>
                 {k.toUpperCase()}
               </option>
@@ -112,16 +130,16 @@ export function OutputGallery({
           </select>
         </label>
         <label>
-          Estancia
+          {uiText("Estancia")}
           <select value={room} onChange={(e) => setRoom(e.target.value)}>
-            <option value="all">Todas</option>
+            <option value="all">{uiText("Todas")}</option>
             {[...new Set(entries.map((e) => e.room))].map((r) => (
               <option key={r}>{r}</option>
             ))}
           </select>
         </label>
         <button onClick={() => void invoke("reveal_exports")}>
-          Abrir carpeta
+          {uiText("Abrir carpeta")}
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -144,7 +162,7 @@ export function OutputGallery({
               void invoke("preview_stop");
             }}
           >
-            Cerrar vista previa
+            {uiText("Cerrar vista previa")}
           </button>
         </div>
       )}
@@ -162,7 +180,7 @@ export function OutputGallery({
                 <input
                   key={e.name}
                   defaultValue={e.name}
-                  aria-label={`Renombrar ${e.name}`}
+                  aria-label={uiText("Renombrar {0}", [e.name])}
                   maxLength={100}
                   onKeyDown={(v) => {
                     if (v.key === "Enter") v.currentTarget.blur();
@@ -179,13 +197,39 @@ export function OutputGallery({
                   }}
                 />
                 <small>
-                  {e.room} · {new Date(e.created).toLocaleString("es")}
+                  {e.room} ·{" "}
+                  {new Date(e.created).toLocaleString(currentLocale())}
                 </small>
+                {e.projectRevision && (
+                  <small>
+                    {uiText("Proyecto guardado:")}{" "}
+                    {new Date(e.projectRevision).toLocaleString()}
+                  </small>
+                )}
+                {e.render && (
+                  <small>
+                    {e.render.width} × {e.render.height} · {e.render.fps}{" "}
+                    {uiText("fps ·")}{" "}
+                    {(e.render.frames / e.render.fps).toFixed(1)} s
+                  </small>
+                )}
+                {e.missing && (
+                  <small role="status">
+                    {uiText(
+                      "No se encuentra el archivo. Puedes localizar una copia.",
+                    )}
+                  </small>
+                )}
+                {e.reconnected && (
+                  <small>
+                    {uiText("Archivo reconectado desde una copia elegida.")}
+                  </small>
+                )}
               </div>
               <div className="row">
                 {["mp4", "png", "web", "pdf"].includes(e.kind) && (
                   <button
-                    disabled={busy}
+                    disabled={busy || e.missing}
                     onClick={() =>
                       void run(async () => {
                         if (e.kind === "web") {
@@ -200,30 +244,60 @@ export function OutputGallery({
                       })
                     }
                   >
-                    Ver
+                    {uiText("Ver")}
                   </button>
                 )}
                 <button
-                  disabled={busy}
+                  disabled={busy || e.missing}
                   onClick={() =>
                     void run(async () => {
                       await invoke("output_copy", { id: e.id });
                     })
                   }
                 >
-                  Guardar copia…
+                  {uiText("Guardar copia…")}
                 </button>
+                {e.missing && !["web", "frames"].includes(e.kind) && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await invoke("output_reconnect", { id: e.id });
+                        await refresh();
+                      })
+                    }
+                  >
+                    {uiText("Localizar…")}
+                  </button>
+                )}
+                {onRepeat && e.render && (
+                  <button
+                    disabled={busy}
+                    title={uiText(
+                      "Aplicar estos ajustes al proyecto abierto; el archivo original se conserva",
+                    )}
+                    onClick={() => onRepeat(e)}
+                  >
+                    {uiText("Repetir ajustes")}
+                  </button>
+                )}
                 <button
                   disabled={busy}
                   onClick={() => setRemoving(removing === e.id ? null : e.id)}
                 >
-                  Eliminar
+                  {uiText("Eliminar")}
                 </button>
               </div>
               {removing === e.id && (
                 <div className="delete-output">
                   <span>
-                    La exportación se moverá a la papelera y podrás recuperarla.
+                    {e.missing
+                      ? uiText(
+                          "Se quitará del historial este registro sin archivo.",
+                        )
+                      : uiText(
+                          "La exportación se moverá a la papelera y podrás recuperarla.",
+                        )}
                   </span>
                   <button
                     disabled={busy}
@@ -240,9 +314,11 @@ export function OutputGallery({
                       })
                     }
                   >
-                    Mover a la papelera
+                    {uiText("Mover a la papelera")}
                   </button>
-                  <button onClick={() => setRemoving(null)}>Cancelar</button>
+                  <button onClick={() => setRemoving(null)}>
+                    {uiText("Cancelar")}
+                  </button>
                 </div>
               )}
             </article>
@@ -250,13 +326,15 @@ export function OutputGallery({
       </div>
       {!entries.length && (
         <p>
-          Las nuevas imágenes, vídeos, piezas GLB y publicaciones aparecerán
-          aquí al exportar.
+          {uiText(
+            "Las nuevas imágenes, vídeos, piezas GLB y publicaciones aparecerán aquí al exportar.",
+          )}
         </p>
       )}
       <small>
-        Guardar copia crea un archivo para enviar por el medio que elijas; las
-        publicaciones y secuencias se empaquetan en ZIP.
+        {uiText(
+          "Guardar copia crea un archivo para enviar por el medio que elijas; las publicaciones y secuencias se empaquetan en ZIP.",
+        )}
       </small>
     </div>
   );

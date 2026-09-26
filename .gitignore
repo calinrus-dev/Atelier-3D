@@ -20,6 +20,7 @@ examples/
 issuer-key.dpapi
 manager-url.txt
 apps/desktop/src-tauri/resources/video/*.exe
+apps/desktop/src-tauri/resources/viewer.json
 /err.txt
 /out.txt
 *.atelier-issuer-backup

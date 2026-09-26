@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { Project } from "../../../packages/document";
 import type { FilmEvent, Shot } from "../../../packages/document/film";
 import { NumberField } from "./Fields";
@@ -19,7 +20,7 @@ export function ShotEvents({
   return (
     <details className="shot-events">
       <summary>
-        Eventos <small>{events.length}</small>
+        {uiText("Eventos")} <small>{events.length}</small>
       </summary>
       <div className="inspector-actions">
         <button
@@ -37,7 +38,7 @@ export function ShotEvents({
             ]);
           }}
         >
-          + Variante
+          {uiText("+ Variante")}
         </button>
         <button
           disabled={!doc.lights?.length || events.length >= 64}
@@ -54,7 +55,7 @@ export function ShotEvents({
             ])
           }
         >
-          + Luz
+          {uiText("+ Luz")}
         </button>
         <button
           disabled={!behaviors.length || events.length >= 64}
@@ -71,13 +72,13 @@ export function ShotEvents({
             ])
           }
         >
-          + Interacción
+          {uiText("+ Interacción")}
         </button>
       </div>
       {events.map((event, i) => (
         <div className="film-event" key={event.id}>
           <NumberField
-            label={`Momento del evento ${i + 1}`}
+            label={uiText("Momento del evento {0}", [i + 1])}
             unit="s"
             min={0}
             max={shot.duration}
@@ -87,7 +88,7 @@ export function ShotEvents({
           {event.kind === "variant" && (
             <>
               <label>
-                Opción
+                {uiText("Opción")}
                 <select
                   value={event.optionId}
                   onChange={(e) => {
@@ -107,7 +108,7 @@ export function ShotEvents({
                 </select>
               </label>
               <label>
-                Valor
+                {uiText("Valor")}
                 <select
                   value={event.valueId}
                   onChange={(e) =>
@@ -128,7 +129,7 @@ export function ShotEvents({
           {event.kind === "light" && (
             <>
               <label>
-                Luz
+                {uiText("Luz")}
                 <select
                   value={event.lightId}
                   onChange={(e) =>
@@ -150,10 +151,10 @@ export function ShotEvents({
                     update(event.id, { ...event, enabled: e.target.checked })
                   }
                 />
-                Encendida
+                {uiText("Encendida")}
               </label>
               <NumberField
-                label="Potencia relativa"
+                label={uiText("Potencia relativa")}
                 min={0}
                 max={5}
                 value={event.intensity ?? 1}
@@ -166,7 +167,7 @@ export function ShotEvents({
           {event.kind === "behavior" && (
             <>
               <label>
-                Elemento
+                {uiText("Elemento")}
                 <select
                   value={event.nodeId}
                   onChange={(e) =>
@@ -188,10 +189,10 @@ export function ShotEvents({
                     update(event.id, { ...event, active: e.target.checked })
                   }
                 />
-                Activado
+                {uiText("Activado")}
               </label>
               <NumberField
-                label="Transición"
+                label={uiText("Transición")}
                 unit="s"
                 min={0}
                 max={10}
@@ -203,17 +204,18 @@ export function ShotEvents({
             </>
           )}
           <button
-            aria-label={`Eliminar evento ${i + 1}`}
+            aria-label={uiText("Eliminar evento {0}", [i + 1])}
             onClick={() => change(events.filter((e) => e.id !== event.id))}
           >
-            Eliminar
+            {uiText("Eliminar")}
           </button>
         </div>
       ))}
       {!!events.length && (
         <small>
-          Los tiempos son relativos al comienzo de este plano. El estado
-          continúa en los siguientes planos.
+          {uiText(
+            "Los tiempos son relativos al comienzo de este plano. El estado continúa en los siguientes planos.",
+          )}
         </small>
       )}
     </details>

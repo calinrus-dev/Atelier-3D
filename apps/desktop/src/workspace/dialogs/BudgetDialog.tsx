@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { BudgetPanel } from "../../BudgetPanel";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -12,8 +13,10 @@ export function BudgetDialog(props: Input) {
   const { dialog, setDialog, doc, state, cameraRef, renderImage } = props;
   return (
     <DialogBox
-      title="Presupuesto"
-      description="Cantidades y precios del proyecto, con captura de la vista actual."
+      title={uiText("Presupuesto")}
+      description={uiText(
+        "Cantidades y precios del proyecto, con captura de la vista actual.",
+      )}
       open={dialog === "budget"}
       onClose={() => setDialog(null)}
     >

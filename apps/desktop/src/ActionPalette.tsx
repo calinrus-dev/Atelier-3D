@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState, useRef, useEffect } from "react";
 export interface EditorAction {
   id: string;
@@ -30,7 +31,7 @@ export function useCommandAPI(actions: EditorAction[]) {
       execute: async (id: string) => {
         const action = current.current.find((a) => a.id === id);
         if (!action || action.disabled)
-          throw Error("Acción no disponible en este contexto");
+          throw Error(uiText("Acción no disponible en este contexto"));
         await action.run();
       },
     });
@@ -79,14 +80,14 @@ export function ActionPalette({
     <div className="action-palette">
       <input
         autoFocus
-        aria-label="Buscar una acción"
+        aria-label={uiText("Buscar una acción")}
         role="combobox"
         aria-expanded="true"
         aria-controls="action-results"
         aria-activedescendant={
           list[index] ? `action-${list[index].id}` : undefined
         }
-        placeholder="Buscar una acción…"
+        placeholder={uiText("Buscar una acción…")}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -127,7 +128,7 @@ export function ActionPalette({
           </button>
         ))}
       </div>
-      {!list.length && <p>No hay acciones que coincidan.</p>}
+      {!list.length && <p>{uiText("No hay acciones que coincidan.")}</p>}
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { Project, SceneNode } from "../../../packages/document";
 import {
   defaultBehavior,
@@ -21,9 +22,9 @@ export function BehaviorPanel({
     });
   return (
     <details className="model-metadata">
-      <summary>Interacción y movimiento</summary>
+      <summary>{uiText("Interacción y movimiento")}</summary>
       <label>
-        Comportamiento
+        {uiText("Comportamiento")}
         <select
           value={b?.kind ?? "none"}
           onChange={(e) => {
@@ -44,18 +45,18 @@ export function BehaviorPanel({
               });
           }}
         >
-          <option value="none">Ninguno</option>
-          <option value="hinge">Bisagra · puerta</option>
-          <option value="slide">Deslizamiento · cajón</option>
-          <option value="spin">Rotación continua</option>
-          <option value="switch">Interruptor de luz</option>
+          <option value="none">{uiText("Ninguno")}</option>
+          <option value="hinge">{uiText("Bisagra · puerta")}</option>
+          <option value="slide">{uiText("Deslizamiento · cajón")}</option>
+          <option value="spin">{uiText("Rotación continua")}</option>
+          <option value="switch">{uiText("Interruptor de luz")}</option>
         </select>
       </label>
       {b && (
         <>
           {!b.loop && ["hinge", "slide"].includes(b.kind) && (
             <NumberField
-              label="Duración del movimiento"
+              label={uiText("Duración del movimiento")}
               unit="s"
               min={0.05}
               max={10}
@@ -69,16 +70,16 @@ export function BehaviorPanel({
               checked={b.enabled}
               onChange={(e) => change({ enabled: e.target.checked })}
             />
-            Habilitado
+            {uiText("Habilitado")}
           </label>
           {b.kind === "switch" ? (
             <label>
-              Luminaria
+              {uiText("Luminaria")}
               <select
                 value={b.lightId ?? ""}
                 onChange={(e) => change({ lightId: e.target.value })}
               >
-                <option value="">Selecciona una luz</option>
+                <option value="">{uiText("Selecciona una luz")}</option>
                 {doc.lights?.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -89,7 +90,7 @@ export function BehaviorPanel({
           ) : (
             <>
               <label>
-                Eje local
+                {uiText("Eje local")}
                 <select
                   value={b.axis}
                   onChange={(e) =>
@@ -104,10 +105,10 @@ export function BehaviorPanel({
               <NumberField
                 label={
                   b.kind === "slide"
-                    ? "Desplazamiento (m)"
+                    ? uiText("Desplazamiento (m)")
                     : b.kind === "spin"
-                      ? "Velocidad (rpm)"
-                      : "Ángulo (grados)"
+                      ? uiText("Velocidad (rpm)")
+                      : uiText("Ángulo (grados)")
                 }
                 value={b.amount}
                 onChange={(amount) => change({ amount })}
@@ -117,7 +118,7 @@ export function BehaviorPanel({
                   {b.pivot.map((v, i) => (
                     <NumberField
                       key={i}
-                      label={`Pivote ${"XYZ"[i]}`}
+                      label={uiText("Pivote {0}", ["XYZ"[i]])}
                       value={v}
                       onChange={(value) => {
                         const pivot = [...b.pivot] as Behavior["pivot"];
@@ -137,10 +138,10 @@ export function BehaviorPanel({
               onChange={(e) => change({ active: e.target.checked })}
             />
             {b.kind === "spin"
-              ? "Girando"
+              ? uiText("Girando")
               : b.kind === "switch"
-                ? "Encendido"
-                : "Abierto"}
+                ? uiText("Encendido")
+                : uiText("Abierto")}
           </label>
           {b.kind !== "spin" && (
             <>
@@ -150,11 +151,11 @@ export function BehaviorPanel({
                   checked={b.loop}
                   onChange={(e) => change({ loop: e.target.checked })}
                 />
-                Repetir en el visor y el vídeo
+                {uiText("Repetir en el visor y el vídeo")}
               </label>
               {b.loop && (
                 <NumberField
-                  label="Duración del ciclo (s)"
+                  label={uiText("Duración del ciclo (s)")}
                   value={b.period}
                   onChange={(period) => change({ period })}
                 />
@@ -162,9 +163,9 @@ export function BehaviorPanel({
             </>
           )}
           <p className="field-help">
-            En Recorrer puedes pulsar esta pieza para abrirla o accionar su luz.
-            Pivote y desplazamiento usan coordenadas locales del modelo. Revisa
-            el espacio de giro: no hay simulación física de bisagras.
+            {uiText(
+              "En Recorrer puedes pulsar esta pieza para abrirla o accionar su luz. Pivote y desplazamiento usan coordenadas locales del modelo. Revisa el espacio de giro: no hay simulación física de bisagras.",
+            )}
           </p>
         </>
       )}

@@ -1,9 +1,10 @@
+import { t as uiText } from "../i18n";
 /** Binary media stays in the same content-addressed, portable GLB resource store.
  * It is an explicit typed payload, never executable code or a URL. */
-export type MediaKind = "image/vnd.radiance" | "audio/wav";
+export type MediaKind = "image/vnd.radiance" | "audio/wav" | "image/png";
 export function packMedia(data: ArrayBuffer, kind: MediaKind) {
   if (!data.byteLength || data.byteLength > 50 * 1024 * 1024)
-    throw Error("Recurso vacío o mayor de 50 MB");
+    throw Error(uiText("Recurso vacío o mayor de 50 MB"));
   const json = new TextEncoder().encode(
     JSON.stringify({
       asset: {
@@ -45,10 +46,10 @@ export function unpackMedia(buffer: ArrayBuffer, kind: MediaKind) {
     v.getUint32(8, true) !== buffer.byteLength ||
     v.getUint32(16, true) !== 0x4e4f534a
   )
-    throw Error("Recurso de medios inválido");
+    throw Error(uiText("Recurso de medios inválido"));
   const jsonSize = v.getUint32(12, true);
   if (jsonSize > 4096 || jsonSize % 4 || 28 + jsonSize > buffer.byteLength)
-    throw Error("Cabecera de medios inválida");
+    throw Error(uiText("Cabecera de medios inválida"));
   const json = JSON.parse(
       new TextDecoder().decode(new Uint8Array(buffer, 20, jsonSize)),
     ),
@@ -64,6 +65,6 @@ export function unpackMedia(buffer: ArrayBuffer, kind: MediaKind) {
     28 + jsonSize + size !== buffer.byteLength ||
     v.getUint32(24 + jsonSize, true) !== 0x004e4942
   )
-    throw Error("Contenido de medios inválido");
+    throw Error(uiText("Contenido de medios inválido"));
   return buffer.slice(28 + jsonSize, 28 + jsonSize + meta.bytes);
 }

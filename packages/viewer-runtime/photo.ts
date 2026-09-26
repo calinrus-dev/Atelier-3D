@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
   ACESFilmicToneMapping,
@@ -74,7 +75,9 @@ export class PhotoRenderer {
       ) ||
       options.width * options.height > 16777216
     )
-      throw Error("La captura admite dimensiones entre 64 y 4096 píxeles.");
+      throw Error(
+        uiText("La captura admite dimensiones entre 64 y 4096 píxeles."),
+      );
     this.renderer = new WebGLRenderer({
       antialias: false,
       alpha: false,
@@ -89,7 +92,9 @@ export class PhotoRenderer {
         this.renderer.dispose();
         this.renderer.forceContextLoss();
         throw Error(
-          "La GPU no admite esta captura progresiva. Puedes usar Exportar PNG.",
+          uiText(
+            "La GPU no admite esta captura progresiva. Puedes usar Exportar PNG.",
+          ),
         );
       }
       this.renderer.setPixelRatio(1);
@@ -217,10 +222,12 @@ export class PhotoRenderer {
     this.lost = true;
   };
   private check() {
-    if (this.disposed) throw Error("La captura está cerrada.");
+    if (this.disposed) throw Error(uiText("La captura está cerrada."));
     if (this.lost || this.renderer.getContext().isContextLost())
       throw Error(
-        "Se perdió el contexto gráfico. El proyecto se conserva; vuelve a preparar la captura.",
+        uiText(
+          "Se perdió el contexto gráfico. El proyecto se conserva; vuelve a preparar la captura.",
+        ),
       );
   }
   private prepareGeometry() {
@@ -279,11 +286,16 @@ export class PhotoRenderer {
     });
     if (unsupported.size)
       throw Error(
-        `Materiales sin conversión de foto: ${[...unsupported].join(", ")}. Usa PNG o sustituye su acabado.`,
+        uiText(
+          "Materiales sin conversión de foto: {0}. Usa PNG o sustituye su acabado.",
+          [[...unsupported].join(", ")],
+        ),
       );
     for (const instance of instances) {
       if (instance.count > 10000)
-        throw Error("Demasiadas instancias para preparar esta captura.");
+        throw Error(
+          uiText("Demasiadas instancias para preparar esta captura."),
+        );
       for (let i = 0; i < instance.count; i++) {
         const mesh = new Mesh(instance.geometry, instance.material),
           matrix = new Matrix4();
@@ -392,7 +404,7 @@ export class PhotoRenderer {
           signal.addEventListener("abort", cancel, { once: true });
           timer = setTimeout(() => {
             this.worker.dispose();
-            reject(Error("No se pudo preparar la geometría a tiempo."));
+            reject(Error(uiText("No se pudo preparar la geometría a tiempo.")));
           }, 120000);
         }),
       ]);
@@ -412,10 +424,10 @@ export class PhotoRenderer {
     progress: (p: PhotoProgress) => void,
   ) {
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600)
-      throw Error("Duración de captura inválida.");
+      throw Error(uiText("Duración de captura inválida."));
     this.check();
     if (!this.prepared)
-      throw Error("Prepara la escena antes de acumular muestras.");
+      throw Error(uiText("Prepara la escena antes de acumular muestras."));
     const start = performance.now(),
       initial = this.samples;
     let renderingStarted = 0,
@@ -442,7 +454,9 @@ export class PhotoRenderer {
         return;
       if (!renderingStarted && performance.now() - start > 90000)
         throw Error(
-          "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
+          uiText(
+            "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
+          ),
         );
       await tick();
     } while (true);
@@ -450,10 +464,13 @@ export class PhotoRenderer {
   async png() {
     this.check();
     if (this.samples < 1)
-      throw Error("Espera al menos una muestra completa antes de guardar.");
+      throw Error(
+        uiText("Espera al menos una muestra completa antes de guardar."),
+      );
     const blob = await new Promise<Blob>((resolve, reject) =>
       this.renderer.domElement.toBlob(
-        (b) => (b ? resolve(b) : reject(Error("No se pudo guardar la foto"))),
+        (b) =>
+          b ? resolve(b) : reject(Error(uiText("No se pudo guardar la foto"))),
         "image/png",
       ),
     );

@@ -1,4 +1,6 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { CommandMenu } from "../../CommandMenu";
+import { useState } from "react";
 import { defaultRoom } from "../../../../../packages/document";
 import { SceneTree } from "../../SceneTree";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -41,6 +43,7 @@ type Input = Pick<
   Pick<Transforms, "updateNode">;
 
 export function HierarchyPanel(props: Input) {
+  const [search, setSearch] = useState({ project: "", text: "" });
   const {
     leftWidth,
     hierarchyOpen,
@@ -74,6 +77,7 @@ export function HierarchyPanel(props: Input) {
     updateNode,
   } = props;
   if (!doc) return null;
+  const query = search.project === doc.id ? search.text : "";
   return (
     <aside
       className="hierarchy"
@@ -91,12 +95,18 @@ export function HierarchyPanel(props: Input) {
             setInspectorOpen(true);
           }}
         >
-          <h2>Estancias</h2>
+          <h2>{uiText("Estancias")}</h2>
         </button>
         <span>{rooms.length}</span>
-        <CommandMenu label="+" title="Añadir al proyecto" closeOnAction>
+        <CommandMenu
+          label="+"
+          title={uiText("Añadir al proyecto")}
+          closeOnAction
+        >
           <strong>
-            {activeRoom ? `Añadir a ${activeRoom.name}` : "Añadir al proyecto"}
+            {activeRoom
+              ? uiText("Añadir a {0}", [activeRoom.name])
+              : uiText("Añadir al proyecto")}
           </strong>
           <button
             onClick={() => {
@@ -104,7 +114,7 @@ export function HierarchyPanel(props: Input) {
               setDialog("catalog");
             }}
           >
-            Mueble del catálogo…
+            {uiText("Mueble del catálogo…")}
           </button>
           <button
             onClick={() => {
@@ -112,7 +122,7 @@ export function HierarchyPanel(props: Input) {
               setDialog(null);
             }}
           >
-            Recurso de mi biblioteca
+            {uiText("Recurso de mi biblioteca")}
           </button>
           <button
             onClick={() => {
@@ -120,7 +130,7 @@ export function HierarchyPanel(props: Input) {
               void run("Importando…", choose);
             }}
           >
-            Importar modelo GLB / glTF / IFC…
+            {uiText("Importar modelo GLB / glTF / IFC…")}
           </button>
           <hr />
           <button
@@ -130,14 +140,23 @@ export function HierarchyPanel(props: Input) {
               setDialog("room");
             }}
           >
-            Nueva estancia…
+            {uiText("Nueva estancia…")}
           </button>
           <button onClick={() => setDialog("plan-import")}>
-            Crear espacios desde un plano…
+            {uiText("Crear espacios desde un plano…")}
           </button>
         </CommandMenu>
       </div>
-      <div className="tree" role="tree" aria-label="Jerarquía">
+      <div className="tree-search">
+        <input
+          type="search"
+          aria-label={uiText("Buscar en la jerarquía")}
+          placeholder={uiText("Buscar estancia o mueble")}
+          value={query}
+          onChange={(e) => setSearch({ project: doc.id, text: e.target.value })}
+        />
+      </div>
+      <div className="tree" role="tree" aria-label={uiText("Jerarquía")}>
         {doc.nodes.length ? (
           <SceneTree
             doc={doc}
@@ -152,6 +171,7 @@ export function HierarchyPanel(props: Input) {
             select={selectTreeNode}
             context={context}
             disabled={!!busy || !!compare}
+            query={query}
             toggle={(id, key) =>
               updateNode(id, (n) => {
                 n[key] = !n[key];
@@ -169,18 +189,21 @@ export function HierarchyPanel(props: Input) {
               }
             }}
             move={(id, room) =>
-              void run("Moviendo a estancia…", () => moveToRoom(id, room))
+              void run(uiText("Moviendo a estancia…"), () =>
+                moveToRoom(id, room),
+              )
             }
           />
         ) : (
           <p className="empty">
-            Añade una estancia, un mueble o un archivo GLB.
+            {uiText("Añade una estancia, un mueble o un archivo GLB.")}
           </p>
         )}
       </div>
       <div className="panel-foot">
         <button onClick={() => setDrawer(!drawer)}>
-          {drawer ? "Ocultar" : "Mostrar"} biblioteca
+          {drawer ? uiText("Ocultar") : uiText("Mostrar")}{" "}
+          {uiText("biblioteca")}
         </button>
       </div>
     </aside>

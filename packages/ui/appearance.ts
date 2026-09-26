@@ -1,11 +1,12 @@
+import { t as uiText } from "../i18n";
 export type ThemeMode = "light" | "dark" | "system";
 export const accents = [
-  { name: "Bosque", color: "#466b54" },
-  { name: "Azul", color: "#3265a0" },
-  { name: "Terracota", color: "#a55339" },
-  { name: "Ciruela", color: "#805276" },
-  { name: "Ocre", color: "#987016" },
-  { name: "Grafito", color: "#555d64" },
+  { name: uiText("Bosque"), color: "#466b54" },
+  { name: uiText("Azul"), color: "#3265a0" },
+  { name: uiText("Terracota"), color: "#a55339" },
+  { name: uiText("Ciruela"), color: "#805276" },
+  { name: uiText("Ocre"), color: "#987016" },
+  { name: uiText("Grafito"), color: "#555d64" },
 ];
 const rgb = (hex: string) =>
   [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);

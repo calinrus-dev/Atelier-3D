@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useEffect } from "react";
 import { native, invoke } from "../backend";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -20,14 +21,16 @@ export function useAutosave(props: Input) {
     const listener = getCurrentWindow().onCloseRequested(async (event) => {
       event.preventDefault();
       if (videoActive) {
-        setError("Termina o cancela la exportación antes de cerrar.");
+        setError(uiText("Termina o cancela la exportación antes de cerrar."));
         return;
       }
       try {
         if (useEditor.getState().document) await save();
         await invoke("close_app");
       } catch (e) {
-        setError(`No se pudo guardar antes de cerrar: ${String(e)}`);
+        setError(
+          uiText("No se pudo guardar antes de cerrar: {0}", [String(e)]),
+        );
       }
     });
     return () => {

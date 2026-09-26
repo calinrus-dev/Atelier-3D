@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { HomeScreen } from "../../HomeScreen";
 import { native, readProject, invoke, saveProject } from "../../backend";
 import { validateProject } from "../../../../../packages/document";
@@ -45,7 +46,7 @@ export function ProjectHome(props: Input) {
       onOpen={(p) =>
         void run("Abriendo…", async () => openDoc(await readProject(p.id)))
       }
-      onNew={() => void run("Creando proyecto…", makeNew)}
+      onNew={() => void run(uiText("Creando proyecto…"), makeNew)}
       onImport={() =>
         void run("Importando…", async () => {
           await makeNew();
@@ -53,15 +54,17 @@ export function ProjectHome(props: Input) {
         })
       }
       onPortable={() =>
-        void run("Abriendo proyecto…", async () => {
+        void run(uiText("Abriendo proyecto…"), async () => {
           const d = await invoke<unknown>("portable_open");
           if (d) openDoc(validateProject(d));
         })
       }
       onTemplate={(t) =>
-        void run(`Preparando ${t.name.toLowerCase()}…`, () => createTemplate(t))
+        void run(uiText("Preparando {0}…", [t.name.toLowerCase()]), () =>
+          createTemplate(t),
+        )
       }
-      onDemo={() => void run("Cargando salón demo…", demo)}
+      onDemo={() => void run(uiText("Cargando salón demo…"), demo)}
       onCatalog={() => setDialog("catalog-manager")}
       onSettings={() => setDialog("settings")}
       onTutorial={() => {
@@ -74,7 +77,7 @@ export function ProjectHome(props: Input) {
       }}
       onDelete={(project) => setProjectAction({ kind: "delete", project })}
       onDuplicate={(p) =>
-        void run("Duplicando proyecto…", async () => {
+        void run(uiText("Duplicando proyecto…"), async () => {
           const copy = await readProject(p.id);
           copy.id = crypto.randomUUID();
           copy.name += " · copia";
@@ -82,7 +85,7 @@ export function ProjectHome(props: Input) {
           await saveProject(copy, p.thumbnail || undefined);
           await refresh();
           setNotice(
-            "Proyecto duplicado. La copia tiene sus propias ediciones.",
+            uiText("Proyecto duplicado. La copia tiene sus propias ediciones."),
           );
         })
       }

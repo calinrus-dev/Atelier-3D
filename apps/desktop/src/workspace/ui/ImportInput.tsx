@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { ModelImport } from "../useModelImport";
 import type { Feedback } from "../useFeedback";
 
@@ -14,7 +15,7 @@ export function ImportInput(props: Input) {
       onChange={(e) => {
         const f = e.target.files?.[0];
         if (f)
-          void run("Analizando modelo…", async () =>
+          void run(uiText("Analizando modelo…"), async () =>
             stage(f.name, await f.arrayBuffer()),
           );
         e.currentTarget.value = "";

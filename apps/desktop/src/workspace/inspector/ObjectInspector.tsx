@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { StairPanel } from "../../StairPanel";
 import { PhysicsPanel } from "../../PhysicsPanel";
 import { AudioPanel } from "../../AudioPanel";
@@ -47,7 +48,7 @@ export function ObjectInspector(props: Input) {
         className="inspector-back"
         onClick={() => activeRoom && selectTreeNode(activeRoom.id)}
       >
-        ‹ {activeRoom?.name ?? "Escena"}
+        ‹ {activeRoom?.name ?? uiText("Escena")}
       </button>
       <ObjectSummary {...props} />
       {selected.stairs && <StairPanel node={selected} commit={state.commit} />}

@@ -119,7 +119,53 @@ export function useWorkspaceLayout(props: Input) {
   useEffect(() => {
     localStorage.setItem("atelier-tree-open", String(hierarchyOpen));
   }, [hierarchyOpen]);
+  const applyLayout = (
+    preset: "editing" | "materials" | "presentation" | "custom",
+  ) => {
+    if (preset === "custom") {
+      try {
+        const value = JSON.parse(
+          localStorage.getItem("atelier-layout-custom") ?? "null",
+        );
+        if (!value) return;
+        setLeftWidth(
+          Math.max(150, Math.min(320, Number(value.leftWidth) || 190)),
+        );
+        setRightWidth(
+          Math.max(220, Math.min(360, Number(value.rightWidth) || 240)),
+        );
+        setHierarchyOpen(value.hierarchyOpen !== false);
+        setInspectorOpen(value.inspectorOpen !== false);
+        setDrawer(value.drawer === true);
+        setFocus(value.focus === true);
+      } catch {
+        /* Ignore an invalid local preference, never the project. */
+      }
+      return;
+    }
+    setLeftWidth(190);
+    setRightWidth(preset === "materials" ? 300 : 240);
+    setHierarchyOpen(true);
+    setInspectorOpen(true);
+    setDrawer(preset === "materials");
+    setFocus(preset === "presentation");
+    setToolTab(preset === "presentation" ? "view" : "edit");
+  };
+  const saveLayout = () =>
+    localStorage.setItem(
+      "atelier-layout-custom",
+      JSON.stringify({
+        leftWidth,
+        rightWidth,
+        hierarchyOpen,
+        inspectorOpen,
+        drawer,
+        focus,
+      }),
+    );
   return {
+    applyLayout,
+    saveLayout,
     toolTab,
     setToolTab,
     inspectorOpen,

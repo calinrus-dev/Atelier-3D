@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import type { Support } from "../../../../../packages/viewer-runtime/Placement";
 import { NumberField } from "../../Fields";
 import type { PlacementDraft } from "../usePlacementDraft";
@@ -18,7 +19,7 @@ export function PlacementBar(props: Input) {
             <>
               <strong>{pending.item.name}</strong>
               <select
-                aria-label="Superficie de colocación"
+                aria-label={uiText("Superficie de colocación")}
                 value={pending.support}
                 onChange={(e) =>
                   setPending((p) =>
@@ -26,10 +27,12 @@ export function PlacementBar(props: Input) {
                   )
                 }
               >
-                <option value="floor">Suelo</option>
-                <option value="surface">Encima de una superficie</option>
-                <option value="wall">Pared</option>
-                <option value="ceiling">Techo</option>
+                <option value="floor">{uiText("Suelo")}</option>
+                <option value="surface">
+                  {uiText("Encima de una superficie")}
+                </option>
+                <option value="wall">{uiText("Pared")}</option>
+                <option value="ceiling">{uiText("Techo")}</option>
               </select>
               <button
                 onClick={() =>
@@ -38,21 +41,21 @@ export function PlacementBar(props: Input) {
                   )
                 }
               >
-                Girar 90° · R
+                {uiText("Girar 90° · R")}
               </button>
-              <span>Clic para colocar</span>
+              <span>{uiText("Clic para colocar")}</span>
             </>
           ) : (
             <>
-              <strong>Dibujar pared</strong>
-              <span>Marca inicio y final · Mayús alinea</span>
+              <strong>{uiText("Dibujar pared")}</strong>
+              <span>{uiText("Marca inicio y final · Mayús alinea")}</span>
               <NumberField
-                label="Altura de pared"
+                label={uiText("Altura de pared")}
                 value={room.height}
                 unit="m"
                 onChange={(height) => {
                   if (height < 0.1 || height > 8)
-                    throw Error("Altura entre 0,1 y 8 m");
+                    throw Error(uiText("Altura entre 0,1 y 8 m"));
                   setRoom((r) => ({ ...r, height }));
                 }}
               />
@@ -64,7 +67,7 @@ export function PlacementBar(props: Input) {
               setDrawWall(false);
             }}
           >
-            Cancelar · Esc
+            {uiText("Cancelar · Esc")}
           </button>
         </div>
       )}

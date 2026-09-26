@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { accents } from "../../../../../packages/ui/appearance";
 import type { Appearance } from "../useAppearance";
 
@@ -18,21 +19,21 @@ export function AppearanceControls(props: Input) {
   return (
     <>
       <select
-        aria-label="Tema"
+        aria-label={uiText("Tema")}
         value={theme}
         onChange={(e) => setTheme(e.target.value)}
       >
-        <option value="system">Sistema</option>
-        <option value="light">Claro</option>
-        <option value="dark">Oscuro</option>
+        <option value="system">{uiText("Sistema")}</option>
+        <option value="light">{uiText("Claro")}</option>
+        <option value="dark">{uiText("Oscuro")}</option>
       </select>
       <div className="accent-settings">
-        <strong>Color de acento</strong>
+        <strong>{uiText("Color de acento")}</strong>
         <div className="accent-swatches">
           {accents.map((a) => (
             <button
               key={a.name}
-              aria-label={`Acento ${a.name}`}
+              aria-label={uiText("Acento {0}", [a.name])}
               title={a.name}
               aria-pressed={accent === a.color}
               style={{ background: a.color }}
@@ -41,24 +42,28 @@ export function AppearanceControls(props: Input) {
           ))}
         </div>
         <label>
-          Personalizado
+          {uiText("Personalizado")}
           <input
-            aria-label="Color de acento personalizado"
+            aria-label={uiText("Color de acento personalizado")}
             type="color"
             value={accent}
             onChange={(e) => setAccent(e.target.value)}
           />
         </label>
-        <small>El tono se adapta al tema para mantener el contraste.</small>
+        <small>
+          {uiText("El tono se adapta al tema para mantener el contraste.")}
+        </small>
       </div>
       <label className="scale-setting">
-        Escala de interfaz
+        {uiText("Escala de interfaz")}
         <select
-          aria-label="Escala de interfaz"
+          aria-label={uiText("Escala de interfaz")}
           value={uiScale}
           onChange={(e) => setUiScale(e.target.value)}
         >
-          <option value="auto">Automática · {autoScale}%</option>
+          <option value="auto">
+            {uiText("Automática ·")} {autoScale}%
+          </option>
           {["90", "100", "110", "125", "150", "175"].map((v) => (
             <option key={v} value={v}>
               {v}%
@@ -66,8 +71,9 @@ export function AppearanceControls(props: Input) {
           ))}
         </select>
         <small>
-          Ajusta texto, controles y espacios. Windows conserva su escala de
-          pantalla.
+          {uiText(
+            "Ajusta texto, controles y espacios. Windows conserva su escala de pantalla.",
+          )}
         </small>
       </label>
     </>

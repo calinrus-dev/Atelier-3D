@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState, useEffect, useRef } from "react";
 import { planRooms, type PlanRect } from "../../../packages/document/plan";
 import type { Project } from "../../../packages/document";
@@ -21,7 +22,7 @@ export function PlanImportPanel({
     [calibration, setCalibration] = useState<[number, number][]>([]),
     [length, setLength] = useState(1),
     [rects, setRects] = useState<PlanRect[]>([]),
-    [mode, setMode] = useState<"scale" | "rooms" | "walls">("scale"),
+    [mode, setMode] = useState<"scale" | "rooms" | "walls" | "check">("scale"),
     [start, setStart] = useState<[number, number] | null>(null),
     [draft, setDraft] = useState<PlanRect | null>(null),
     [height, setHeight] = useState(2.7),
@@ -30,6 +31,8 @@ export function PlanImportPanel({
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const svg = useRef<SVGSVGElement>(null);
+  const [checkPoints, setCheckPoints] = useState<[number, number][]>([]);
+  const [checkLength, setCheckLength] = useState(1);
   const [segments, setSegments] = useState<
       { a: [number, number]; b: [number, number] }[]
     >([]),
@@ -52,6 +55,7 @@ export function PlanImportPanel({
       setPages(result.pages);
       setPage(pageNumber);
       setCalibration([]);
+      setCheckPoints([]);
       setRects([]);
       setSegments([]);
       setCorner(null);
@@ -91,8 +95,7 @@ export function PlanImportPanel({
   return (
     <div className="plan-import">
       <label className="plan-file">
-        Plano PNG, JPG o PDF
-        <input
+        {uiText("Plano PNG, JPG o PDF")}<input
           type="file"
           accept="image/png,image/jpeg,image/webp,application/pdf,.pdf"
           disabled={busy}
@@ -105,8 +108,7 @@ export function PlanImportPanel({
       </label>
       {pages > 1 && (
         <label>
-          Página del PDF
-          <select
+          {uiText("Página del PDF")}<select
             value={page}
             disabled={busy}
             onChange={(e) => {
@@ -115,16 +117,25 @@ export function PlanImportPanel({
           >
             {Array.from({ length: pages }, (_, i) => (
               <option key={i} value={i + 1}>
-                {i + 1} de {pages}
+                {i + 1} {" "}{uiText("de")}{" "}{pages}
               </option>
             ))}
           </select>
-          <small>Cambiar de página reinicia el calco de este panel.</small>
+          <small>{uiText("Cambiar de página reinicia el calco de este panel.")}</small>
         </label>
       )}
       {image && (
         <>
           <div className="row">
+            <button
+              disabled={!scale}
+              aria-pressed={mode === "check"}
+              onClick={() => {
+                setMode("check");
+                setCheckPoints([]);
+              }}
+            >
+              {uiText("Comprobar otra medida")}</button>
             <button
               aria-pressed={mode === "walls"}
               disabled={!scale}
@@ -133,10 +144,9 @@ export function PlanImportPanel({
                 setCorner(null);
               }}
             >
-              Calcar tabiques
-            </button>
+              {uiText("Calcar tabiques")}</button>
             {mode === "walls" && (
-              <button onClick={() => setCorner(null)}>Terminar trazado</button>
+              <button onClick={() => setCorner(null)}>{uiText("Terminar trazado")}</button>
             )}
             <button
               aria-pressed={mode === "scale"}
@@ -146,31 +156,31 @@ export function PlanImportPanel({
                 setCalibration([]);
               }}
             >
-              1 · Marcar medida conocida
-            </button>
+              {uiText("1 · Marcar medida conocida")}</button>
             <button
               aria-pressed={mode === "rooms"}
               disabled={!scale}
               onClick={() => setMode("rooms")}
             >
-              2 · Dibujar espacios
-            </button>
+              {uiText("2 · Dibujar espacios")}</button>
             <NumberField
-              label="Longitud de referencia"
+              label={uiText("Longitud de referencia")}
               unit="m"
               value={length}
               onChange={(n) => {
-                if (n <= 0 || n > 120) throw Error("Medida entre 0 y 120 m");
+                if (n <= 0 || n > 120) throw Error(uiText("Medida entre 0 y 120 m"));
                 setLength(n);
               }}
             />
           </div>
           <p>
-            {mode === "scale"
-              ? "Marca los dos extremos de una distancia conocida e introduce su longitud real."
-              : mode === "walls"
-                ? "Marca cada esquina del tabique. Admite ángulos libres; termina el trazado antes de empezar otro."
-                : "Arrastra un rectángulo por cada espacio interior. Puedes unirlos para crear una estancia con varias zonas."}
+            {mode === "check"
+              ? uiText("Marca dos puntos de otra distancia conocida para comprobar que el plano no está deformado.")
+              : mode === "scale"
+                ? uiText("Marca los dos extremos de una distancia conocida e introduce su longitud real.")
+                : mode === "walls"
+                  ? uiText("Marca cada esquina del tabique. Admite ángulos libres; termina el trazado antes de empezar otro.")
+                  : uiText("Arrastra un rectángulo por cada espacio interior. Puedes unirlos para crear una estancia con varias zonas.")}
           </p>
           <svg
             ref={svg}
@@ -179,6 +189,10 @@ export function PlanImportPanel({
             onPointerDown={(e) => {
               if (busy) return;
               const p = point(e);
+              if (mode === "check") {
+                setCheckPoints((c) => (c.length < 2 ? [...c, p] : [p]));
+                return;
+              }
               if (mode === "walls") {
                 if (
                   corner &&
@@ -226,6 +240,17 @@ export function PlanImportPanel({
             }}
           >
             <image href={image.url} width={image.width} height={image.height} />
+            {checkPoints.length === 2 && (
+              <line
+                x1={checkPoints[0][0]}
+                y1={checkPoints[0][1]}
+                x2={checkPoints[1][0]}
+                y2={checkPoints[1][1]}
+                stroke="#387db7"
+                strokeWidth={3}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
             {segments.map((s, i) => (
               <line
                 key={`wall-${i}`}
@@ -289,15 +314,50 @@ export function PlanImportPanel({
               />
             ))}
           </svg>
+          {checkPoints.length === 2 && (
+            <div className="row">
+              <NumberField
+                label={uiText("Segunda medida conocida")}
+                unit="m"
+                min={0.01}
+                max={200}
+                value={checkLength}
+                onChange={setCheckLength}
+              />
+              <p role="status">
+                {uiText("En el plano:")}{" "}
+                {(
+                  Math.hypot(
+                    checkPoints[0][0] - checkPoints[1][0],
+                    checkPoints[0][1] - checkPoints[1][1],
+                  ) * scale
+                ).toFixed(3)}{" "}
+                {uiText("m · Diferencia:")}{" "}
+                {(
+                  (100 *
+                    Math.abs(
+                      Math.hypot(
+                        checkPoints[0][0] - checkPoints[1][0],
+                        checkPoints[0][1] - checkPoints[1][1],
+                      ) *
+                        scale -
+                        checkLength,
+                    )) /
+                  checkLength
+                ).toFixed(1)}{" "}
+                %
+              </p>
+            </div>
+          )}
           <div className="row">
             <NumberField
-              label="Altura"
+              label={uiText("Altura")}
               unit="m"
               value={height}
               onChange={setHeight}
             />
             <NumberField
-              label="Espesor de paredes"
+              label={uiText("Espesor de paredes")}
               unit="m"
               value={thickness}
               onChange={setThickness}
@@ -308,8 +368,7 @@ export function PlanImportPanel({
                 checked={combine}
                 onChange={(e) => setCombine(e.target.checked)}
               />
-              Un único espacio conectado
-            </label>
+              {uiText("Un único espacio conectado")}</label>
             <button
               disabled={mode === "walls" ? !segments.length : !rects.length}
               onClick={() => {
@@ -319,13 +378,10 @@ export function PlanImportPanel({
                 } else setRects((r) => r.slice(0, -1));
               }}
             >
-              Quitar último
-            </button>
+              {uiText("Quitar último")}</button>
           </div>
           <p className="field-help">
-            Revisa los contornos antes de crear. Después puedes editar medidas,
-            conectar estancias y añadir puertas o ventanas desde el inspector.
-          </p>
+            {uiText("Revisa los contornos antes de crear. Después puedes editar medidas, conectar estancias y añadir puertas o ventanas desde el inspector.")}</p>
           <div className="budget-footer">
             <label className="check">
               <input
@@ -333,17 +389,20 @@ export function PlanImportPanel({
                 checked={keepReference}
                 onChange={(e) => setKeepReference(e.target.checked)}
               />
-              Conservar plano calibrado · disponible en Medir y seccionar
-            </label>
+              {uiText("Conservar plano calibrado · disponible en Medir y seccionar")}</label>
             <span>
-              {rects.length} espacios · {segments.length} tabiques ·{" "}
+              {rects.length} {" "}{uiText("espacios ·")}{" "}{segments.length} {" "}{uiText("tabiques ·")}{" "}
               {scale > 0
-                ? `${(scale * 100).toFixed(2)} cm/píxel`
-                : "Sin calibrar"}
+                ? uiText("{0} cm/píxel", [(scale * 100).toFixed(2)])
+                : uiText("Sin calibrar")}
             </span>
             <button
               className="primary"
-              disabled={busy || (!rects.length && !segments.length) || !scale}
+              disabled={
+                busy ||
+                (!rects.length && !segments.length && !keepReference) ||
+                !scale
+              }
               onClick={() => {
                 setBusy(true);
                 setError("");
@@ -411,7 +470,7 @@ export function PlanImportPanel({
                     Object.assign(resources, part.resources);
                   }
                   if (keepReference) {
-                    const reference = await planReference(image, scale);
+                    const reference = await planReference(image, scale, length);
                     nodes.push(...reference.nodes);
                     Object.assign(resources, reference.resources);
                   }
@@ -421,7 +480,7 @@ export function PlanImportPanel({
                   .finally(() => setBusy(false));
               }}
             >
-              {busy ? "Creando geometría…" : "Crear desde el plano"}
+              {busy ? uiText("Creando geometría…") : uiText("Crear desde el plano")}
             </button>
           </div>
         </>

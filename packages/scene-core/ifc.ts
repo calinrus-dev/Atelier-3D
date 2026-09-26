@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   Group,
   Mesh,
@@ -19,7 +20,11 @@ export async function convertIFC(
   const elements = await new Promise<IfcElement[]>((resolve, reject) => {
     const timeout = setTimeout(() => {
       worker.terminate();
-      reject(Error("El IFC excedió el tiempo de importación de cinco minutos"));
+      reject(
+        Error(
+          uiText("El IFC excedió el tiempo de importación de cinco minutos"),
+        ),
+      );
     }, 300000);
     const finish = () => {
       clearTimeout(timeout);
@@ -36,7 +41,7 @@ export async function convertIFC(
     };
     worker.onerror = (e) => {
       finish();
-      reject(Error(e.message || "No se pudo cargar el lector IFC"));
+      reject(Error(e.message || uiText("No se pudo cargar el lector IFC")));
     };
     worker.postMessage(bytes, [bytes]);
   });

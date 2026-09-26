@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { audioSchema } from "./audio";
 import { z } from "zod";
 import { cameraSchema } from "./camera";
@@ -71,22 +72,22 @@ export type Shot = z.infer<typeof shotSchema>;
 export const filmDuration = (shots: readonly Shot[]) =>
   shots.filter((s) => s.enabled).reduce((n, s) => n + s.duration, 0);
 export const shotLabels: Record<Shot["preset"], string> = {
-  "orbit-left": "Órbita suave izquierda",
-  "orbit-right": "Órbita suave derecha",
-  "orbit-half": "Media órbita",
-  "orbit-full": "Vuelta de producto",
-  "push-in": "Acercamiento",
-  "pull-out": "Alejamiento",
-  "slide-left": "Desplazamiento izquierdo",
-  "slide-right": "Desplazamiento derecho",
-  rise: "Ascenso",
-  descend: "Descenso",
-  top: "Vista cenital",
-  walk: "Paseo interior",
-  detail: "Detalle",
-  static: "Plano fijo",
-  saved: "Cámara guardada",
-  path: "Recorrido entre puntos",
+  "orbit-left": uiText("Órbita suave izquierda"),
+  "orbit-right": uiText("Órbita suave derecha"),
+  "orbit-half": uiText("Media órbita"),
+  "orbit-full": uiText("Vuelta de producto"),
+  "push-in": uiText("Acercamiento"),
+  "pull-out": uiText("Alejamiento"),
+  "slide-left": uiText("Desplazamiento izquierdo"),
+  "slide-right": uiText("Desplazamiento derecho"),
+  rise: uiText("Ascenso"),
+  descend: uiText("Descenso"),
+  top: uiText("Vista cenital"),
+  walk: uiText("Paseo interior"),
+  detail: uiText("Detalle"),
+  static: uiText("Plano fijo"),
+  saved: uiText("Cámara guardada"),
+  path: uiText("Recorrido entre puntos"),
 };
 export function makeShot(
   targetId: string | null,
@@ -102,7 +103,7 @@ export function makeShot(
     enabled: true,
     transition: "dissolve",
     height:
-      preset === "walk"
+      preset === "walk" || preset === "path"
         ? 1.65
         : preset === "detail"
           ? 1.2
@@ -119,43 +120,43 @@ export const filmRecipes: {
   presets: Shot["preset"][];
 }[] = [
   {
-    name: "Visita breve",
-    description: "Una entrada suave en cada estancia",
+    name: uiText("Visita breve"),
+    description: uiText("Una entrada suave en cada estancia"),
     presets: ["push-in"],
   },
   {
-    name: "Visita completa",
-    description: "General, recorrido interior y salida",
+    name: uiText("Visita completa"),
+    description: uiText("General, recorrido interior y salida"),
     presets: ["orbit-left", "walk", "pull-out"],
   },
   {
-    name: "Espacios y distribución",
-    description: "Cenital, vista a pie y plano general",
+    name: uiText("Espacios y distribución"),
+    description: uiText("Cenital, vista a pie y plano general"),
     presets: ["top", "walk", "orbit-right"],
   },
   {
-    name: "Presentación de diseño",
-    description: "Movimiento lateral y elevación",
+    name: uiText("Presentación de diseño"),
+    description: uiText("Movimiento lateral y elevación"),
     presets: ["slide-left", "rise"],
   },
   {
-    name: "Catálogo de producto",
-    description: "Vuelta completa y detalle cercano",
+    name: uiText("Catálogo de producto"),
+    description: uiText("Vuelta completa y detalle cercano"),
     presets: ["orbit-full", "detail"],
   },
   {
-    name: "Antes de salir",
-    description: "Plano fijo seguido de alejamiento",
+    name: uiText("Antes de salir"),
+    description: uiText("Plano fijo seguido de alejamiento"),
     presets: ["static", "pull-out"],
   },
   {
-    name: "Galería pausada",
-    description: "Planos fijos enlazados por fundidos",
+    name: uiText("Galería pausada"),
+    description: uiText("Planos fijos enlazados por fundidos"),
     presets: ["static"],
   },
   {
-    name: "Recorrido dinámico",
-    description: "Laterales y descenso",
+    name: uiText("Recorrido dinámico"),
+    description: uiText("Laterales y descenso"),
     presets: ["slide-right", "descend"],
   },
 ];

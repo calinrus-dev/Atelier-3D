@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { WebIO, type JSONDocument } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
@@ -6,11 +7,12 @@ export async function packGLTF(
   json: JSONDocument["json"],
   resources: JSONDocument["resources"],
 ): Promise<ArrayBuffer> {
-  if (json.asset?.version !== "2.0") throw Error("Se requiere glTF 2.0");
+  if (json.asset?.version !== "2.0")
+    throw Error(uiText("Se requiere glTF 2.0"));
   for (const entry of [...(json.buffers ?? []), ...(json.images ?? [])]) {
     const uri = entry.uri;
     if (uri && !uri.startsWith("data:") && !resources[uri])
-      throw Error(`Falta la dependencia ${uri}`);
+      throw Error(uiText("Falta la dependencia {0}", [uri]));
   }
   const io = new WebIO()
     .registerExtensions(ALL_EXTENSIONS)

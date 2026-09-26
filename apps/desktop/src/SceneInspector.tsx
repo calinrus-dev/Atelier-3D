@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { BakePanel } from "./BakePanel";
 import type { AssetCache } from "../../../packages/scene-core";
 import { LevelPanel } from "./LevelPanel";
@@ -38,18 +39,18 @@ export function SceneInspector(p: Props) {
     <>
       <section className="scene-inspector">
         <div className="inspector-title">
-          <h3>{room?.name ?? "Escena"}</h3>
+          <h3>{room?.name ?? uiText("Escena")}</h3>
           <small>
             {room?.roomConfig
-              ? `${roomArea(room.roomConfig).toFixed(1)} m²`
-              : "Proyecto"}
+              ? uiText("{0} m²", [roomArea(room.roomConfig).toFixed(1)])
+              : uiText("Proyecto")}
           </small>
         </div>
         {p.rooms.length > 1 && (
           <label>
-            Estancia activa
+            {uiText("Estancia activa")}
             <select
-              aria-label="Estancia activa"
+              aria-label={uiText("Estancia activa")}
               value={room?.id ?? ""}
               onChange={(e) => p.select(e.target.value)}
             >
@@ -63,14 +64,14 @@ export function SceneInspector(p: Props) {
         )}
         <div className="inspector-actions">
           <button className="primary" onClick={p.catalog}>
-            + Añadir mueble
+            {uiText("+ Añadir mueble")}
           </button>
-          <button onClick={p.importModel}>Importar GLB</button>
+          <button onClick={p.importModel}>{uiText("Importar GLB")}</button>
         </div>
         {room && (
           <div className="inspector-actions">
-            <button onClick={p.rename}>Renombrar</button>
-            <button onClick={p.frame}>Encuadrar estancia</button>
+            <button onClick={p.rename}>{uiText("Renombrar")}</button>
+            <button onClick={p.frame}>{uiText("Encuadrar estancia")}</button>
           </div>
         )}
       </section>
@@ -96,7 +97,7 @@ export function SceneInspector(p: Props) {
           <section>
             <details className="room-dimensions">
               <summary>
-                Medidas y cerramientos{" "}
+                {uiText("Medidas y cerramientos")}{" "}
                 <small>
                   {room.roomConfig.width} × {room.roomConfig.depth} ×{" "}
                   {room.roomConfig.height} m
@@ -146,10 +147,10 @@ export function SceneInspector(p: Props) {
       </section>
       <section>
         <div className="inspector-title">
-          <h3>Suelo, paredes y techo</h3>
+          <h3>{uiText("Suelo, paredes y techo")}</h3>
           <button
-            title="Dibujar pared"
-            aria-label="Añadir pared"
+            title={uiText("Dibujar pared")}
+            aria-label={uiText("Añadir pared")}
             onClick={p.drawWall}
           >
             +
@@ -166,26 +167,28 @@ export function SceneInspector(p: Props) {
                   }}
                 />
                 <span>{n.name}</span>
-                <small>{n.visible ? "Editar" : "Oculto"}</small>
+                <small>{n.visible ? uiText("Editar") : uiText("Oculto")}</small>
                 <span>›</span>
               </button>
             ))}
           </div>
         ) : (
           <p className="field-help">
-            Crea una estancia para definir su suelo, paredes y techo.
+            {uiText(
+              "Crea una estancia para definir su suelo, paredes y techo.",
+            )}
           </p>
         )}
         <button className="room-edit-button" onClick={p.newRoom}>
-          + Nueva estancia
+          {uiText("+ Nueva estancia")}
         </button>
       </section>
       {room && (
         <section>
-          <h3>Estancia</h3>
+          <h3>{uiText("Estancia")}</h3>
           <div className="inspector-actions">
-            <button onClick={p.more}>Más acciones…</button>
-            <button onClick={p.walk}>Recorrer · V</button>
+            <button onClick={p.more}>{uiText("Más acciones…")}</button>
+            <button onClick={p.walk}>{uiText("Recorrer · V")}</button>
           </div>
         </section>
       )}

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import { Matrix4 } from "three";
 import type { Project, SceneNode } from "../../../packages/document";
@@ -37,11 +38,14 @@ export function LevelPanel({
   return (
     <details className="architecture-panel">
       <summary>
-        Plantas y escaleras <small>{levels.length} plantas</small>
+        {uiText("Plantas y escaleras")}{" "}
+        <small>
+          {levels.length} {uiText("plantas")}
+        </small>
       </summary>
       {room && (
         <label>
-          Planta de esta estancia
+          {uiText("Planta de esta estancia")}
           <select
             value={current?.id ?? ""}
             onChange={(e) =>
@@ -67,7 +71,7 @@ export function LevelPanel({
       {levels.map((level) => (
         <div className="level-row" key={level.id}>
           <input
-            aria-label={`Nombre de planta ${level.name}`}
+            aria-label={uiText("Nombre de planta {0}", [level.name])}
             defaultValue={level.name}
             maxLength={100}
             onBlur={(e) => {
@@ -83,7 +87,7 @@ export function LevelPanel({
           />
           <span>{level.elevation.toFixed(2)} m</span>
           <button
-            aria-label={`Eliminar planta ${level.name}`}
+            aria-label={uiText("Eliminar planta {0}", [level.name])}
             disabled={
               levels.length === 1 ||
               doc.nodes.some(
@@ -106,7 +110,7 @@ export function LevelPanel({
         </div>
       ))}
       <label>
-        Nombre de nueva planta
+        {uiText("Nombre de nueva planta")}
         <input
           value={name}
           maxLength={100}
@@ -114,11 +118,11 @@ export function LevelPanel({
         />
       </label>
       <NumberField
-        label="Cota de suelo"
+        label={uiText("Cota de suelo")}
         unit="m"
         value={elevation}
         onChange={(n) => {
-          if (n < -100 || n > 300) throw Error("Cota fuera de rango");
+          if (n < -100 || n > 300) throw Error(uiText("Cota fuera de rango"));
           setElevation(n);
         }}
       />
@@ -131,7 +135,7 @@ export function LevelPanel({
               if (
                 d.levels!.some((l) => Math.abs(l.elevation - elevation) < 0.001)
               )
-                throw Error("Ya existe una planta en esa cota.");
+                throw Error(uiText("Ya existe una planta en esa cota."));
               d.levels!.push({
                 id: crypto.randomUUID(),
                 name: name.trim(),
@@ -141,7 +145,7 @@ export function LevelPanel({
           )
         }
       >
-        + Crear planta
+        {uiText("+ Crear planta")}
       </button>
       {room?.roomConfig && (
         <button
@@ -154,13 +158,15 @@ export function LevelPanel({
                 );
                 if (!source)
                   throw Error(
-                    "Crea una estancia parametrizada para añadir la escalera.",
+                    uiText(
+                      "Crea una estancia parametrizada para añadir la escalera.",
+                    ),
                   );
                 id = crypto.randomUUID();
                 d.nodes.push({
                   id,
                   parentId: room.id,
-                  name: "Escalera",
+                  name: uiText("Escalera"),
                   asset: source.asset,
                   path: source.path,
                   matrix: new Matrix4().makeTranslation(0, 0, -1.9).toArray(),
@@ -183,12 +189,13 @@ export function LevelPanel({
             })
           }
         >
-          + Añadir escalera recta
+          {uiText("+ Añadir escalera recta")}
         </button>
       )}
       <p className="field-help">
-        Abre un hueco en el techo de abajo y en el suelo de arriba para dejar
-        altura libre sobre la escalera.
+        {uiText(
+          "Abre un hueco en el techo de abajo y en el suelo de arriba para dejar altura libre sobre la escalera.",
+        )}
       </p>
       {error && <p role="alert">{error}</p>}
     </details>

@@ -1285,3 +1285,40 @@ select {
     animation: none;
   }
 }
+.tree-search {
+  padding: 6px 8px;
+  flex: 0 0 auto;
+}
+.tree-search input {
+  width: 100%;
+  min-width: 0;
+}
+.tree-search-result {
+  margin: 4px 8px 8px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.graphics-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px 14px;
+  font-size: 0.9em;
+}
+.graphics-metrics dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.plan-navigator svg .imported-floor-plan {
+  fill: var(--accent);
+  fill-opacity: 0.16;
+  stroke: none;
+}
+
+.passage-map {
+  width: 100%;
+  max-height: 330px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}

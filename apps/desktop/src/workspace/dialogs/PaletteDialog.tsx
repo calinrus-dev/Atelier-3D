@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { ActionPalette } from "../../ActionPalette";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
@@ -12,8 +13,8 @@ export function PaletteDialog(props: Input) {
   const { dialog, setDialog, actionList, setError } = props;
   return (
     <DialogBox
-      title="Buscar acciones"
-      description="Acciones disponibles en el contexto actual."
+      title={uiText("Buscar acciones")}
+      description={uiText("Acciones disponibles en el contexto actual.")}
       open={dialog === "palette"}
       onClose={() => setDialog(null)}
     >

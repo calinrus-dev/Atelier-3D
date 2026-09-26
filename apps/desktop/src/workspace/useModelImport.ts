@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useState, useRef, useEffect } from "react";
 import { type SceneNode, newProject } from "../../../../packages/document";
 import {
@@ -83,7 +84,7 @@ export function useModelImport(props: Input) {
       );
     }
     if (buffer.byteLength > 200 * 1024 * 1024)
-      throw Error("Límite: 200 MB por archivo");
+      throw Error(uiText("Límite: 200 MB por archivo"));
     const loaded = await loadGLB(buffer);
     try {
       const hash = await storeAsset(buffer);
@@ -133,10 +134,12 @@ export function useModelImport(props: Input) {
   const dropImport = useRef<() => void>(() => {});
   dropImport.current = () => {
     if (busy || videoActive || dialog) {
-      setNotice("Termina la acción actual y vuelve a soltar el archivo.");
+      setNotice(
+        uiText("Termina la acción actual y vuelve a soltar el archivo."),
+      );
       return;
     }
-    void run("Leyendo archivo…", async () => {
+    void run(uiText("Leyendo archivo…"), async () => {
       const item = await invoke<ModelImport>("consume_drop");
       await stageImport(item);
     });
@@ -250,13 +253,15 @@ export function useModelImport(props: Input) {
     setStaged(null);
     setDialog(null);
     setNotice(
-      "Importación completada. Revisa la jerarquía para confirmar los modelos reutilizables.",
+      uiText(
+        "Importación completada. Revisa la jerarquía para confirmar los modelos reutilizables.",
+      ),
     );
   };
   const demo = async () => {
     await makeNew();
     const r = await fetch("./demo/salon.glb");
-    if (!r.ok) throw Error("Falta el GLB demo");
+    if (!r.ok) throw Error(uiText("Falta el GLB demo"));
     await stage("Salón Serena.glb", await r.arrayBuffer());
   };
   return {

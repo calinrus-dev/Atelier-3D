@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { FilmPanel } from "../../FilmPanel";
 import { native, invoke } from "../../backend";
@@ -23,8 +24,10 @@ export function FilmDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title="Secuencia de vídeo"
-      description="Ordena estancias y planos. Las cámaras, tiempos y transiciones se guardan con el proyecto."
+      title={uiText("Secuencia de vídeo")}
+      description={uiText(
+        "Ordena estancias y planos. Las cámaras, tiempos y transiciones se guardan con el proyecto.",
+      )}
       open={dialog === "film"}
       onClose={() => setDialog(null)}
     >

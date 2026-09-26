@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import type { CameraState, Project } from "../document";
 import { buildScene, type AssetCache } from "../scene-core";
 import { ImageRenderer } from "./render";
@@ -60,7 +61,9 @@ export async function renderComparison(
   const blob = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob(
       (b) =>
-        b ? resolve(b) : reject(Error("No se pudo componer la comparación")),
+        b
+          ? resolve(b)
+          : reject(Error(uiText("No se pudo componer la comparación"))),
       "image/png",
     ),
   );

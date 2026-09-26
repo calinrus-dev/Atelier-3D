@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { RibbonGroup, CommandMenu } from "../../CommandMenu";
 import { defaultRoom } from "../../../../../packages/document";
 import { shortcutLabel } from "../../../../../packages/viewer-runtime/shortcuts";
@@ -76,14 +77,18 @@ export function EditRibbon(props: Input) {
       className="toolbar ribbon"
       inert={!!compare || interacting}
     >
-      <RibbonGroup title="Insertar">
+      <RibbonGroup title={uiText("Insertar")}>
         <button
           onClick={() => void run("Importando…", choose)}
           disabled={!!busy}
         >
-          + Importar modelo
+          {uiText("+ Importar modelo")}
         </button>
-        <CommandMenu label="+ Añadir" title="Añadir a la escena" closeOnAction>
+        <CommandMenu
+          label={uiText("+ Añadir")}
+          title={uiText("Añadir a la escena")}
+          closeOnAction
+        >
           <button
             onClick={() => {
               setRoomEditId(null);
@@ -91,13 +96,13 @@ export function EditRibbon(props: Input) {
               setDialog("room");
             }}
           >
-            Estancia con medidas
+            {uiText("Estancia con medidas")}
           </button>
           <button onClick={() => setDialog("templates")}>
-            Plantilla amueblada
+            {uiText("Plantilla amueblada")}
           </button>
           <button onClick={() => setDialog("catalog")}>
-            Mueble del catálogo
+            {uiText("Mueble del catálogo")}
           </button>
           <button
             onClick={() => {
@@ -108,26 +113,43 @@ export function EditRibbon(props: Input) {
               state.select(null);
             }}
           >
-            Dibujar pared
+            {uiText("Dibujar pared")}
           </button>
         </CommandMenu>
         <button onClick={() => setDialog("catalog")}>
-          Catálogo <small>{catalogItems.length}</small>
+          {uiText("Catálogo")} <small>{catalogItems.length}</small>
         </button>
       </RibbonGroup>
-      <RibbonGroup title="Transformar">
+      <RibbonGroup title={uiText("Transformar")}>
         {(["select", "translate", "rotate", "scale"] as const).map((m, i) => (
           <button
             key={m}
-            title={`${["Seleccionar", "Mover", "Girar", "Tamaño"][i]} · ${shortcutLabel(shortcuts[(["select", "move", "rotate", "scale"] as const)[i]])}`}
+            title={uiText("{0} · {1}", [
+              [
+                uiText("Seleccionar"),
+                uiText("Mover"),
+                uiText("Girar"),
+                uiText("Tamaño"),
+              ][i],
+              shortcutLabel(
+                shortcuts[(["select", "move", "rotate", "scale"] as const)[i]],
+              ),
+            ])}
             aria-pressed={state.tool === m}
             onClick={() => useEditor.setState({ tool: m })}
           >
-            {["Seleccionar", "Mover", "Girar", "Tamaño"][i]}
+            {
+              [
+                uiText("Seleccionar"),
+                uiText("Mover"),
+                uiText("Girar"),
+                uiText("Tamaño"),
+              ][i]
+            }
           </button>
         ))}
       </RibbonGroup>
-      <RibbonGroup title="Precisión">
+      <RibbonGroup title={uiText("Precisión")}>
         <button
           disabled={!state.selection.length || selectionLocked}
           aria-pressed={anchoring}
@@ -139,7 +161,7 @@ export function EditRibbon(props: Input) {
             setViewMode("scene");
           }}
         >
-          Ajustar por puntos
+          {uiText("Ajustar por puntos")}
         </button>
         {anchoring && (
           <label className="check">
@@ -148,7 +170,7 @@ export function EditRibbon(props: Input) {
               checked={anchorNormal}
               onChange={(e) => setAnchorNormal(e.target.checked)}
             />
-            Alinear caras
+            {uiText("Alinear caras")}
           </label>
         )}
         <label className="check">
@@ -157,25 +179,27 @@ export function EditRibbon(props: Input) {
             checked={snap}
             onChange={(e) => setSnap(e.target.checked)}
           />
-          Ajustar
+          {uiText("Ajustar")}
         </label>
         <span
           className="placement-status"
-          title="Las piezas permanecen dentro de la estancia y no atraviesan los obstáculos."
+          title={uiText(
+            "Las piezas permanecen dentro de la estancia y no atraviesan los obstáculos.",
+          )}
         >
-          Límites activos
+          {uiText("Límites activos")}
         </span>
       </RibbonGroup>
-      <RibbonGroup title="Encuadre">
+      <RibbonGroup title={uiText("Encuadre")}>
         <button
           onClick={() => {
             navigationRef.current?.frame?.(state.selection);
           }}
         >
-          Centrar <kbd>{shortcutLabel(shortcuts.frame)}</kbd>
+          {uiText("Centrar")} <kbd>{shortcutLabel(shortcuts.frame)}</kbd>
         </button>
         <button onClick={() => setFocus(!focus)}>
-          {focus ? "Mostrar paneles" : "Concentración"}
+          {focus ? uiText("Mostrar paneles") : uiText("Concentración")}
         </button>
       </RibbonGroup>
     </nav>

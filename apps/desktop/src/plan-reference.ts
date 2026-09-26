@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import {
   Group,
   Mesh,
@@ -18,12 +19,15 @@ import { storeAsset } from "./backend";
 export async function planReference(
   image: { url: string; width: number; height: number },
   scale: number,
+  referenceMetres = 1,
 ) {
   const width = image.width * scale,
     depth = image.height * scale;
   if (![width, depth].every((n) => Number.isFinite(n) && n > 0 && n <= 200))
     throw Error(
-      "Revisa la calibración: el plano de referencia admite hasta 200 m por lado.",
+      uiText(
+        "Revisa la calibración: el plano de referencia admite hasta 200 m por lado.",
+      ),
     );
   const bitmap = await createImageBitmap(await (await fetch(image.url)).blob());
   const canvas = document.createElement("canvas");
@@ -59,12 +63,23 @@ export async function planReference(
       n.surfaceRole = "floor";
       n.referenceImage = true;
       n.geometryBaked = true;
-      n.visible = false;
+      n.visible = true;
+      if (!n.parentId)
+        n.referenceSettings = {
+          widthPixels: image.width,
+          heightPixels: image.height,
+          metresPerPixel: scale,
+          referenceMetres,
+          opacity: 0.65,
+        };
     }
     return {
       nodes,
       resources: {
-        [hash]: { name: "Plano de referencia.glb", bytes: bytes.byteLength },
+        [hash]: {
+          name: uiText("Plano de referencia.glb"),
+          bytes: bytes.byteLength,
+        },
       },
     };
   } finally {

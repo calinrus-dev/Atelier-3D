@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
 import type { Options } from "../useOptions";
@@ -43,8 +44,10 @@ export function OptionDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title="Opción para el cliente"
-      description="Estas opciones declarativas se guardan con el proyecto y se publican con el visor."
+      title={uiText("Opción para el cliente")}
+      description={uiText(
+        "Estas opciones declarativas se guardan con el proyecto y se publican con el visor.",
+      )}
       open={dialog === "option"}
       onClose={() => setDialog(null)}
       footer={
@@ -53,46 +56,46 @@ export function OptionDialog(props: Input) {
           onClick={optionCreate}
           disabled={!optionName.trim()}
         >
-          Crear opción
+          {uiText("Crear opción")}
         </button>
       }
     >
       <label>
-        Etiqueta
+        {uiText("Etiqueta")}
         <input
           value={optionName}
           onChange={(e) => setOptionName(e.target.value)}
         />
       </label>
       <label>
-        Tipo
+        {uiText("Tipo")}
         <select
           value={optionType}
-          aria-label="Tipo de opción"
+          aria-label={uiText("Tipo de opción")}
           onChange={(e) => setOptionType(e.target.value as typeof optionType)}
         >
           {isMesh && (
             <>
-              <option value="color">Color</option>
+              <option value="color">{uiText("Color")}</option>
               <option value="material">
-                Acabado: color, rugosidad y metal
+                {uiText("Acabado: color, rugosidad y metal")}
               </option>
             </>
           )}
-          <option value="visibility">Visibilidad</option>
-          <option value="model">Modelo alternativo</option>
+          <option value="visibility">{uiText("Visibilidad")}</option>
+          <option value="model">{uiText("Modelo alternativo")}</option>
         </select>
       </label>
       {optionType === "model" && (
         <>
           <label>
-            Modelo alternativo de esta escena
+            {uiText("Modelo alternativo de esta escena")}
             <select
-              aria-label="Modelo alternativo de esta escena"
+              aria-label={uiText("Modelo alternativo de esta escena")}
               value={alternativeId}
               onChange={(e) => setAlternativeId(e.target.value)}
             >
-              <option value="">Elige un grupo o modelo</option>
+              <option value="">{uiText("Elige un grupo o modelo")}</option>
               {doc?.nodes
                 .filter((n) => n.id !== selected?.id)
                 .map((n) => (
@@ -103,9 +106,9 @@ export function OptionDialog(props: Input) {
             </select>
           </label>
           <p>
-            Se alinea el centro de apoyo inferior de ambos modelos. Cada uno
-            conserva su tamaño y orientación; revisa el encuadre antes de
-            publicar.
+            {uiText(
+              "Se alinea el centro de apoyo inferior de ambos modelos. Cada uno conserva su tamaño y orientación; revisa el encuadre antes de publicar.",
+            )}
           </p>
         </>
       )}
@@ -114,7 +117,7 @@ export function OptionDialog(props: Input) {
         optionColors.map((c, i) => (
           <div className="row" key={i}>
             <input
-              aria-label={`Color ${i + 1}`}
+              aria-label={uiText("Color {0}", [i + 1])}
               type="color"
               value={c}
               onChange={(e) =>
@@ -124,7 +127,7 @@ export function OptionDialog(props: Input) {
               }
             />
             <input
-              aria-label={`Nombre del acabado ${i + 1}`}
+              aria-label={uiText("Nombre del acabado {0}", [i + 1])}
               value={optionLabels[i]}
               onChange={(e) =>
                 setOptionLabels((v) =>

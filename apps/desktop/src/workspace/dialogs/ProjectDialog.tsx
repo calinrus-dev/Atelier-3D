@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { deleteProject, readProject, saveProject } from "../../backend";
 import type { EditorSession } from "../useEditorSession";
@@ -25,13 +26,17 @@ export function ProjectDialog(props: Input) {
     <DialogBox
       title={
         projectAction?.kind === "delete"
-          ? "Eliminar proyecto"
-          : "Renombrar proyecto"
+          ? uiText("Eliminar proyecto")
+          : uiText("Renombrar proyecto")
       }
       description={
         projectAction?.kind === "delete"
-          ? "Se retira de tus proyectos. Sus modelos compartidos y exportaciones se conservan."
-          : "El nombre identifica el proyecto; sus modelos y ajustes se conservan."
+          ? uiText(
+              "Se retira de tus proyectos. Sus modelos compartidos y exportaciones se conservan.",
+            )
+          : uiText(
+              "El nombre identifica el proyecto; sus modelos y ajustes se conservan.",
+            )
       }
       open={!!projectAction}
       onClose={() => setProjectAction(null)}
@@ -42,7 +47,7 @@ export function ProjectDialog(props: Input) {
             !!busy || (projectAction?.kind === "rename" && !projectName.trim())
           }
           onClick={() =>
-            void run("Actualizando proyecto…", async () => {
+            void run(uiText("Actualizando proyecto…"), async () => {
               if (!projectAction) return;
               if (projectAction.kind === "delete")
                 await deleteProject(projectAction.project.id);
@@ -61,17 +66,17 @@ export function ProjectDialog(props: Input) {
           }
         >
           {projectAction?.kind === "delete"
-            ? "Eliminar proyecto"
-            : "Guardar nombre"}
+            ? uiText("Eliminar proyecto")
+            : uiText("Guardar nombre")}
         </button>
       }
     >
       {projectAction?.kind === "rename" ? (
         <label>
-          Nombre del proyecto
+          {uiText("Nombre del proyecto")}
           <input
             autoFocus
-            aria-label="Nuevo nombre del proyecto"
+            aria-label={uiText("Nuevo nombre del proyecto")}
             maxLength={180}
             value={projectName}
             onChange={(e) => setProjectName(e.target.value)}

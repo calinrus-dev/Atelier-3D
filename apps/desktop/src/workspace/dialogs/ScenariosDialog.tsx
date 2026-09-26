@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { ScenariosPanel } from "../../ScenariosPanel";
 import { cache } from "../scene-cache";
@@ -11,8 +12,8 @@ export function ScenariosDialog(props: Input) {
   const { dialog, setDialog, doc, cameraRef, state } = props;
   return (
     <DialogBox
-      title="Escenarios"
-      description="Compara y recupera estados completos de la escena"
+      title={uiText("Escenarios")}
+      description={uiText("Compara y recupera estados completos de la escena")}
       open={dialog === "scenarios"}
       onClose={() => setDialog(null)}
     >

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { shortcutLabel } from "../../../../../packages/viewer-runtime/shortcuts";
 import { fitCamera } from "../../../../../packages/viewer-runtime/render";
 import { makeShot } from "../../../../../packages/document/film";
@@ -67,7 +68,7 @@ export function WorkspaceContextMenu(props: Input) {
           <div
             className="context-menu"
             role="menu"
-            aria-label={`Acciones de ${selected.name}`}
+            aria-label={uiText("Acciones de {0}", [selected.name])}
             style={{
               left: Math.max(
                 8,
@@ -102,7 +103,9 @@ export function WorkspaceContextMenu(props: Input) {
             }}
           >
             <strong>
-              {multiple ? `${state.selection.length} piezas` : selected.name}
+              {multiple
+                ? uiText("{0} piezas", [state.selection.length])
+                : selected.name}
             </strong>
             {!multiple && (
               <button
@@ -112,7 +115,8 @@ export function WorkspaceContextMenu(props: Input) {
                   setContextMenu(null);
                 }}
               >
-                Renombrar <kbd>{shortcutLabel(shortcuts.rename)}</kbd>
+                {uiText("Renombrar")}{" "}
+                <kbd>{shortcutLabel(shortcuts.rename)}</kbd>
               </button>
             )}
             <button
@@ -122,7 +126,8 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              Centrar pieza <kbd>{shortcutLabel(shortcuts.frame)}</kbd>
+              {uiText("Centrar pieza")}{" "}
+              <kbd>{shortcutLabel(shortcuts.frame)}</kbd>
             </button>
             {!multiple &&
               !selected.roomConfig &&
@@ -136,7 +141,7 @@ export function WorkspaceContextMenu(props: Input) {
                     setDialog("catalog-manager");
                   }}
                 >
-                  Sustituir desde catálogo…
+                  {uiText("Sustituir desde catálogo…")}
                 </button>
               )}
             <button
@@ -146,7 +151,7 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              {isolated ? "Volver a escena" : "Aislar pieza"}
+              {isolated ? uiText("Volver a escena") : uiText("Aislar pieza")}
             </button>
             <button
               role="menuitem"
@@ -155,7 +160,7 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              Comparar con otra pieza…
+              {uiText("Comparar con otra pieza…")}
             </button>
             <button
               role="menuitem"
@@ -171,7 +176,7 @@ export function WorkspaceContextMenu(props: Input) {
                 setDialog("film");
               }}
             >
-              Crear plano de vídeo
+              {uiText("Crear plano de vídeo")}
             </button>
             {!multiple && selected.parentId && (
               <button
@@ -181,7 +186,7 @@ export function WorkspaceContextMenu(props: Input) {
                   setContextMenu(null);
                 }}
               >
-                Seleccionar grupo padre
+                {uiText("Seleccionar grupo padre")}
               </button>
             )}
             <button
@@ -192,7 +197,7 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              Duplicar
+              {uiText("Duplicar")}
             </button>
             <button
               role="menuitem"
@@ -206,7 +211,9 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              {selected.visible ? "Ocultar pieza" : "Mostrar pieza"}
+              {selected.visible
+                ? uiText("Ocultar pieza")
+                : uiText("Mostrar pieza")}
             </button>
             <button
               role="menuitem"
@@ -217,7 +224,7 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              Guardar en biblioteca…
+              {uiText("Guardar en biblioteca…")}
             </button>
             <button
               role="menuitem"
@@ -228,7 +235,7 @@ export function WorkspaceContextMenu(props: Input) {
                 setContextMenu(null);
               }}
             >
-              Quitar de la escena
+              {uiText("Quitar de la escena")}
             </button>
           </div>
         </div>

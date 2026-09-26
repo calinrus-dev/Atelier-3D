@@ -285,9 +285,9 @@
           La clave privada permanece protegida en tu cuenta de Windows.</small
         >
         <details class="authority-backup"><summary>Copia y recuperación de autoridad</summary>
-          <p>La copia cifrada permite recuperar el generador en otra cuenta de Windows. Guarda su contraseña por separado.</p>
+          <p>La copia cifrada permite recuperar el generador en otra cuenta de Windows. Se guarda automáticamente en Llaves / Copias. Guarda su contraseña por separado.</p>
           <form id="backupForm"><label>Contraseña de la copia<input id="backupPassword" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label>
-          <label>Repetir contraseña<input id="backupConfirm" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label><button type="submit" id="backupButton">Guardar copia cifrada…</button></form>
+          <label>Repetir contraseña<input id="backupConfirm" type="password" minlength="12" maxlength="1024" autocomplete="new-password" required /></label><button type="submit" id="backupButton">Crear copia cifrada</button></form>
           <form id="restoreForm"><label>Contraseña de la copia existente<input id="restorePassword" type="password" minlength="12" maxlength="1024" autocomplete="current-password" required /></label><button type="submit" id="restoreButton">Restaurar desde copia…</button></form>
           <p id="backupStatus" role="status"></p>
         </details>

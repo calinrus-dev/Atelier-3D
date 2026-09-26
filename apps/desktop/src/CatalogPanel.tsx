@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useMemo, useState } from "react";
 import type { CatalogItem } from "./catalog";
 export function CatalogPanel({
@@ -29,33 +30,40 @@ export function CatalogPanel({
       <div className="catalog-tools">
         <input
           autoFocus
-          aria-label="Buscar muebles incluidos"
-          placeholder="Buscar muebles, lámparas, accesorios…"
+          aria-label={uiText("Buscar muebles incluidos")}
+          placeholder={uiText("Buscar muebles, lámparas, accesorios…")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <select
-          aria-label="Estilo de modelo"
+          aria-label={uiText("Estilo de modelo")}
           value={style}
           onChange={(e) => setStyle(e.target.value)}
         >
-          <option>Todos</option>
+          <option>{uiText("Todos")}</option>
           {[...new Set(items.map((i) => i.style))].map((style) => (
             <option key={style}>{style}</option>
           ))}
         </select>
-        <span>{filtered.length} modelos</span>
+        <span>
+          {filtered.length} {uiText("modelos")}
+        </span>
       </div>
-      <div className="catalog-categories" aria-label="Categorías de muebles">
-        {["Todos", ...new Set(items.map((i) => i.category))].map((c) => (
-          <button
-            key={c}
-            aria-pressed={category === c}
-            onClick={() => setCategory(c)}
-          >
-            {c}
-          </button>
-        ))}
+      <div
+        className="catalog-categories"
+        aria-label={uiText("Categorías de muebles")}
+      >
+        {[uiText("Todos"), ...new Set(items.map((i) => i.category))].map(
+          (c) => (
+            <button
+              key={c}
+              aria-pressed={category === c}
+              onClick={() => setCategory(c)}
+            >
+              {c}
+            </button>
+          ),
+        )}
       </div>
       <div className="catalog-grid">
         {filtered.map((item) => (
@@ -63,7 +71,7 @@ export function CatalogPanel({
             <button
               disabled={busy}
               onClick={() => onInsert(item)}
-              aria-label={`Colocar ${item.name}`}
+              aria-label={uiText("Colocar {0}", [item.name])}
             >
               <img
                 loading="lazy"
@@ -78,15 +86,21 @@ export function CatalogPanel({
                     .join(" × ")}{" "}
                   cm
                 </span>
-                <small>Ancho × alto × fondo · {item.style.toLowerCase()}</small>
+                <small>
+                  {uiText("Ancho × alto × fondo ·")} {item.style.toLowerCase()}
+                </small>
               </div>
             </button>
             <details>
-              <summary>Autor y medidas</summary>
+              <summary>{uiText("Autor y medidas")}</summary>
               <p>
                 {item.scaleBasis === "reference"
-                  ? "Medidas de referencia ajustables. Modelo esquemático, sin ficha de fabricante."
-                  : "Medidas del GLB de origen; no verificadas contra un producto comercial."}
+                  ? uiText(
+                      "Medidas de referencia ajustables. Modelo esquemático, sin ficha de fabricante.",
+                    )
+                  : uiText(
+                      "Medidas del GLB de origen; no verificadas contra un producto comercial.",
+                    )}
               </p>
               {item.credits.map((c) => (
                 <p key={c.url}>
@@ -100,21 +114,21 @@ export function CatalogPanel({
           </article>
         ))}
       </div>
-      {!filtered.length && <p>No hay modelos con esos filtros.</p>}
+      {!filtered.length && <p>{uiText("No hay modelos con esos filtros.")}</p>}
       <footer className="catalog-sources">
-        Fuentes adicionales:{" "}
+        {uiText("Fuentes adicionales:")}{" "}
         <a
           href="https://polyhaven.com/models/furniture"
           target="_blank"
           rel="noreferrer"
         >
-          Poly Haven
+          {uiText("Poly Haven")}
         </a>{" "}
         ·{" "}
         <a href="https://ambientcg.com" target="_blank" rel="noreferrer">
-          ambientCG
+          {uiText("ambientCG")}
         </a>{" "}
-        · Los modelos incluidos están disponibles sin conexión.
+        {uiText("· Los modelos incluidos están disponibles sin conexión.")}
       </footer>
     </div>
   );

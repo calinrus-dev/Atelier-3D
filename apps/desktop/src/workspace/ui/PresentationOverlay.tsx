@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { Configurator } from "../../../../../packages/viewer-runtime/Configurator";
 import { native } from "../../backend";
 import type { ExportSettings } from "../useExportSettings";
@@ -28,7 +29,9 @@ export function PresentationOverlay(props: Input) {
       {presentation && presentationCache && (
         <div className="presentation-overlay">
           <header>
-            <span>Presentación · {presentation.title}</span>
+            <span>
+              {uiText("Presentación ·")} {presentation.title}
+            </span>
             <button
               onClick={() => {
                 setPresentation(null);
@@ -36,7 +39,7 @@ export function PresentationOverlay(props: Input) {
                 setPresentationCache(null);
               }}
             >
-              Volver al editor
+              {uiText("Volver al editor")}
             </button>
           </header>
           <Configurator
@@ -46,7 +49,7 @@ export function PresentationOverlay(props: Input) {
             onOpenXRBrowser={
               native
                 ? () =>
-                    void run("Preparando vista en navegador…", () =>
+                    void run(uiText("Preparando vista en navegador…"), () =>
                       exportWeb(true),
                     )
                 : undefined

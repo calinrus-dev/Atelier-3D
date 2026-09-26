@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { native, invoke, saveOutput } from "../backend";
 import {
   extractWorld,
@@ -44,7 +45,10 @@ export function useOutputCommands(props: Input) {
         exportId: result.id,
         path: result.path,
         projectId: doc.id,
-        name: `${kind === "glb" ? (selected?.name ?? doc.name) : doc.name} · ${kind.toUpperCase()}`,
+        name: uiText("{0} · {1}", [
+          kind === "glb" ? (selected?.name ?? doc.name) : doc.name,
+          kind.toUpperCase(),
+        ]),
         kind,
         room:
           kind === "mp4" && videoSource === "sequence"
@@ -56,7 +60,7 @@ export function useOutputCommands(props: Input) {
   };
   const exportSelection = async () => {
     if (!built || !selected)
-      throw Error("Selecciona un objeto en la jerarquía");
+      throw Error(uiText("Selecciona un objeto en la jerarquía"));
     const group = extractWorld(built.group, new Set(state.selection));
     const bytes = await exportGLB(group);
     const loaded = await loadGLB(bytes);
@@ -64,7 +68,7 @@ export function useOutputCommands(props: Input) {
     const result = await saveOutput("glb", bytes);
     setOutput(result);
     await recordOutput(result, "glb");
-    setNotice("GLB independiente exportado y vuelto a cargar.");
+    setNotice(uiText("GLB independiente exportado y vuelto a cargar."));
     playSound("complete");
   };
   const exportImage = async () => {
@@ -81,7 +85,7 @@ export function useOutputCommands(props: Input) {
     );
     setOutput(result);
     await recordOutput(result, "png");
-    setNotice("PNG renderizado a la resolución de salida.");
+    setNotice(uiText("PNG renderizado a la resolución de salida."));
     playSound("complete");
   };
   return { recordOutput, exportSelection, exportImage };

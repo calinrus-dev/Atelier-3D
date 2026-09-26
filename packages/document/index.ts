@@ -1,4 +1,6 @@
+import { t as uiText } from "../i18n";
 import { audioSchema } from "./audio";
+import { architectureSchema, syncArchitecture } from "./architecture-model";
 import { bakeSchema } from "./bake";
 import { z } from "zod";
 import { sectionSchema, measurementSchema } from "./precision";
@@ -96,6 +98,16 @@ export const creditSchema = z.object({
 });
 export type AssetCredit = z.infer<typeof creditSchema>;
 export const materialSchema = z.object({
+  maps: z
+    .object({
+      color: hashSchema.optional(),
+      normal: hashSchema.optional(),
+      roughness: hashSchema.optional(),
+      metalness: hashSchema.optional(),
+      ao: hashSchema.optional(),
+      emissive: hashSchema.optional(),
+    })
+    .optional(),
   transmission: z.number().min(0).max(1).optional(),
   ior: z.number().min(1).max(2.33).optional(),
   thickness: z.number().min(0).max(10).optional(),
@@ -189,6 +201,15 @@ export const nodeSchema = z.object({
   support: z.enum(["floor", "surface", "wall", "ceiling"]).optional(),
   measured: z.boolean().optional(),
   referenceImage: z.boolean().optional(),
+  referenceSettings: z
+    .object({
+      widthPixels: z.number().positive(),
+      heightPixels: z.number().positive(),
+      metresPerPixel: z.number().positive().max(100),
+      referenceMetres: z.number().positive().max(200),
+      opacity: z.number().min(0.05).max(1),
+    })
+    .optional(),
 });
 const valueSchema = z.object({
   id,
@@ -266,6 +287,7 @@ export const catalogCollectionSchema = z.object({
 });
 export type CatalogCollection = z.infer<typeof catalogCollectionSchema>;
 export const projectSchema = z.object({
+  architecture: architectureSchema.optional(),
   bake: bakeSchema.optional(),
   zones: z.array(zoneSchema).max(100).optional(),
   resourcePack: z
@@ -309,6 +331,9 @@ export const projectSchema = z.object({
         mode: z.enum(["scene", "plan", "walk"]),
         published: z.boolean(),
         roomId: id.optional(),
+        chapter: z.string().max(100).optional(),
+        description: z.string().max(1000).optional(),
+        hotspot: z.boolean().optional(),
       }),
     )
     .max(100)
@@ -366,19 +391,19 @@ export function newProject(name = "Mi proyecto"): Project {
 export function validateProject(input: unknown): Project {
   const doc = projectSchema.parse(input);
   if (doc.film?.audio && !doc.resources[doc.film.audio.asset])
-    throw Error("Falta la pista de audio del vídeo");
+    throw Error(uiText("Falta la pista de audio del vídeo"));
   doc.version = 2;
   if (
     doc.lighting?.environment?.hdrAsset &&
     !doc.resources[doc.lighting.environment.hdrAsset]
   )
-    throw Error("Falta el entorno HDR del proyecto");
+    throw Error(uiText("Falta el entorno HDR del proyecto"));
   const snapshotIds = new Set<string>();
   if (doc.bake && !doc.resources[doc.bake.asset])
-    throw Error("Falta el recurso de iluminación calculada");
+    throw Error(uiText("Falta el recurso de iluminación calculada"));
   for (const snapshot of doc.snapshots) {
     if (snapshotIds.has(snapshot.id))
-      throw Error("Identificadores de escenario duplicados");
+      throw Error(uiText("Identificadores de escenario duplicados"));
     snapshotIds.add(snapshot.id);
     const ids = new Set(snapshot.nodes.map((n) => n.id));
     validateProject({
@@ -410,7 +435,7 @@ export function validateProject(input: unknown): Project {
   }
   const nodes = new Map(doc.nodes.map((n) => [n.id, n]));
   if (nodes.size !== doc.nodes.length)
-    throw Error("Identificadores de nodo duplicados");
+    throw Error(uiText("Identificadores de nodo duplicados"));
   const levelIds = new Set<string>();
   const zoneIds = new Set<string>();
   for (const zone of doc.zones ?? []) {
@@ -419,56 +444,61 @@ export function validateProject(input: unknown): Project {
       zone.roomIds.some((id) => !nodes.has(id)) ||
       new Set(zone.roomIds).size !== zone.roomIds.length
     )
-      throw Error("Zona duplicada o estancia ausente");
+      throw Error(uiText("Zona duplicada o estancia ausente"));
     zoneIds.add(zone.id);
   }
   for (const level of doc.levels ?? []) {
     if (levelIds.has(level.id))
-      throw Error("Identificador de planta duplicado");
+      throw Error(uiText("Identificador de planta duplicado"));
     levelIds.add(level.id);
   }
   for (const n of doc.nodes)
     if (n.levelId && !levelIds.has(n.levelId))
-      throw Error("Una estancia referencia una planta ausente");
+      throw Error(uiText("Una estancia referencia una planta ausente"));
   const viewIds = new Set<string>();
   for (const view of doc.views ?? []) {
     if (viewIds.has(view.id) || (view.roomId && !nodes.has(view.roomId)))
-      throw Error("Vista duplicada o estancia ausente");
+      throw Error(uiText("Vista duplicada o estancia ausente"));
     viewIds.add(view.id);
   }
   const shotIds = new Set<string>();
   for (const shot of doc.film?.shots ?? []) {
     if (shotIds.has(shot.id))
-      throw Error("Identificadores de plano duplicados");
+      throw Error(uiText("Identificadores de plano duplicados"));
     shotIds.add(shot.id);
     if (shot.targetId && !nodes.has(shot.targetId))
-      throw Error("Un plano referencia un elemento ausente");
+      throw Error(uiText("Un plano referencia un elemento ausente"));
     if (shot.preset === "path" && !shot.path)
-      throw Error("Faltan los puntos del recorrido");
+      throw Error(uiText("Faltan los puntos del recorrido"));
     if (shot.preset === "saved" && !shot.camera)
-      throw Error("Falta la cámara del plano guardado");
+      throw Error(uiText("Falta la cámara del plano guardado"));
   }
   const lightIds = new Set<string>();
   for (const light of doc.lights ?? []) {
     if (lightIds.has(light.id) || (light.roomId && !nodes.has(light.roomId)))
-      throw Error("Luminaria duplicada o estancia ausente");
+      throw Error(uiText("Luminaria duplicada o estancia ausente"));
     lightIds.add(light.id);
   }
   for (const n of doc.nodes) {
     if (n.roomConfig) validateRoomShape(n.roomConfig);
     if (n.audio && !doc.resources[n.audio.asset])
-      throw Error("Falta un recurso de audio");
-    if (!doc.resources[n.asset]) throw Error("Falta un recurso del proyecto");
+      throw Error(uiText("Falta un recurso de audio"));
+    if (!doc.resources[n.asset])
+      throw Error(uiText("Falta un recurso del proyecto"));
+    for (const material of Object.values(n.materials))
+      for (const hash of Object.values(material.maps ?? {}))
+        if (!doc.resources[hash])
+          throw Error(uiText("Falta una textura del material"));
     if (n.sourceBinding && !doc.resources[n.sourceBinding.revision])
-      throw Error("Falta la revisión del archivo de origen");
+      throw Error(uiText("Falta la revisión del archivo de origen"));
     let cursor: SceneNode | undefined = n;
     const visited = new Set<string>();
     while (cursor) {
       if (visited.has(cursor.id) || visited.size > 100)
-        throw Error("Jerarquía cíclica o demasiado profunda");
+        throw Error(uiText("Jerarquía cíclica o demasiado profunda"));
       visited.add(cursor.id);
       if (cursor.parentId && !nodes.has(cursor.parentId))
-        throw Error("Padre inexistente");
+        throw Error(uiText("Padre inexistente"));
       cursor = cursor.parentId ? nodes.get(cursor.parentId) : undefined;
     }
   }
@@ -480,7 +510,7 @@ export function validateProject(input: unknown): Project {
       !o.values.some((v) => v.id === o.initial) ||
       new Set(o.values.map((v) => v.id)).size !== o.values.length
     )
-      throw Error("Opción inválida");
+      throw Error(uiText("Opción inválida"));
     options.add(o.id);
     for (const value of o.values)
       for (const target of [
@@ -488,13 +518,14 @@ export function validateProject(input: unknown): Project {
         ...(value.hideNodes ?? []),
       ])
         if (!nodes.has(target))
-          throw Error("Una variante referencia un nodo ausente");
+          throw Error(uiText("Una variante referencia un nodo ausente"));
     if (
       doc.selections[o.id] &&
       !o.values.some((v) => v.id === doc.selections[o.id])
     )
-      throw Error("Selección inválida");
+      throw Error(uiText("Selección inválida"));
   }
+  syncArchitecture(doc, true);
   return doc;
 }
 export function descendants(nodes: SceneNode[], root: string): Set<string> {
@@ -519,7 +550,7 @@ export function publishedNodes(doc: Project): SceneNode[] {
 }
 export function parseMeasure(text: string): number {
   const match = text.trim().match(/^(-?\d+(?:[.,]\d+)?)\s*(m|cm|mm)?$/i);
-  if (!match) throw Error("Escribe una medida, por ejemplo 2,20 m");
+  if (!match) throw Error(uiText("Escribe una medida, por ejemplo 2,20 m"));
   const n =
     Number(match[1].replace(",", ".")) /
     (match[2]?.toLowerCase() === "cm"
@@ -527,7 +558,7 @@ export function parseMeasure(text: string): number {
       : match[2]?.toLowerCase() === "mm"
         ? 1000
         : 1);
-  if (!Number.isFinite(n)) throw Error("Medida inválida");
+  if (!Number.isFinite(n)) throw Error(uiText("Medida inválida"));
   return n;
 }
 export function frameCount(duration: number, fps: number) {
@@ -537,7 +568,7 @@ export function frameCount(duration: number, fps: number) {
     duration > 180 ||
     ![24, 25, 30, 60].includes(fps)
   )
-    throw Error("Duración o FPS fuera de rango");
+    throw Error(uiText("Duración o FPS fuera de rango"));
   return Math.max(1, Math.round(duration * fps));
 }
 export const libraryScopeSchema = z.discriminatedUnion("kind", [

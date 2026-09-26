@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import { playSound } from "../../../packages/ui/sound";
 export function AudioPreferences({ disabled }: { disabled: boolean }) {
@@ -8,9 +9,9 @@ export function AudioPreferences({ disabled }: { disabled: boolean }) {
   return (
     <div className="row">
       <label>
-        Volumen de la aplicación · {Math.round(v * 100)}%
+        {uiText("Volumen de la aplicación ·")} {Math.round(v * 100)}%
         <input
-          aria-label="Volumen de la aplicación"
+          aria-label={uiText("Volumen de la aplicación")}
           type="range"
           min="0"
           max="1"
@@ -25,7 +26,7 @@ export function AudioPreferences({ disabled }: { disabled: boolean }) {
         />
       </label>
       <button disabled={disabled} onClick={() => playSound("complete")}>
-        Probar sonido
+        {uiText("Probar sonido")}
       </button>
     </div>
   );

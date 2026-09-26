@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
   ACESFilmicToneMapping,
@@ -100,7 +101,7 @@ export class ImageRenderer {
     ) {
       this.renderer.dispose();
       this.renderer.forceContextLoss();
-      throw Error("La GPU no admite esta resolución");
+      throw Error(uiText("La GPU no admite esta resolución"));
     }
     this.renderer.setSize(width, height, false);
     this.renderer.setPixelRatio(1);
@@ -159,14 +160,18 @@ export class ImageRenderer {
       const lost = () =>
         finish(
           Error(
-            "Se perdió el contexto gráfico durante el render. La edición permanece abierta; reconstruye la vista e inténtalo de nuevo.",
+            uiText(
+              "Se perdió el contexto gráfico durante el render. La edición permanece abierta; reconstruye la vista e inténtalo de nuevo.",
+            ),
           ),
         );
       const timer = setTimeout(
         () =>
           finish(
             Error(
-              "El render no respondió a tiempo. Puedes volver a intentarlo.",
+              uiText(
+                "El render no respondió a tiempo. Puedes volver a intentarlo.",
+              ),
             ),
           ),
         30000,
@@ -235,7 +240,7 @@ export class ImageRenderer {
       this.behaviorProgress,
     );
     if (this.renderer.getContext().isContextLost())
-      throw Error("El contexto gráfico del render no está disponible.");
+      throw Error(uiText("El contexto gráfico del render no está disponible."));
     this.setCamera(c, cutaway);
     const restore = only ? isolateScene(this.root, only) : () => {};
     try {
@@ -256,7 +261,7 @@ export class ImageRenderer {
             (b) =>
               b
                 ? resolve(b)
-                : reject(Error("No se pudo capturar el fotograma")),
+                : reject(Error(uiText("No se pudo capturar el fotograma"))),
             "image/png",
           ),
         ),

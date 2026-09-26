@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { useMemo } from "react";
 import { Matrix4, Object3D, Vector3, Quaternion } from "three";
 import {
@@ -117,7 +118,7 @@ export function usePlacement(props: Input) {
     setDialog(null);
     setViewMode("scene");
     state.select(null);
-    setNotice("Haz clic para colocar. R gira 90°. Esc cancela.");
+    setNotice(uiText("Haz clic para colocar. R gira 90°. Esc cancela."));
   };
   const commitPlacement = async (matrix: number[]) => {
     if (!pending || !doc) return;
@@ -160,7 +161,7 @@ export function usePlacement(props: Input) {
     });
     state.select(pending.rootId);
     setPending(null);
-    setNotice("Modelo colocado.");
+    setNotice(uiText("Modelo colocado."));
     playSound("place");
   };
   const replacePart = async (
@@ -173,7 +174,9 @@ export function usePlacement(props: Input) {
     const roots = nodes.filter((n) => !n.parentId);
     if (roots.length !== 1)
       throw Error(
-        "Para sustituir, guarda la selección como una única pieza o grupo.",
+        uiText(
+          "Para sustituir, guarda la selección como una única pieza o grupo.",
+        ),
       );
     const next = structuredClone(doc),
       children = [...descendants(next.nodes, old.id)].filter(
@@ -231,7 +234,9 @@ export function usePlacement(props: Input) {
     selectNode(old.id);
     setDialog(null);
     setNotice(
-      "Pieza sustituida. Conserva posición y giro; usa las dimensiones del nuevo modelo. Puedes deshacer.",
+      uiText(
+        "Pieza sustituida. Conserva posición y giro; usa las dimensiones del nuevo modelo. Puedes deshacer.",
+      ),
     );
   };
   const useCatalogItem = async (item: CatalogItem) => {
@@ -243,11 +248,12 @@ export function usePlacement(props: Input) {
   const useCatalogKey = (key: string) => {
     if (key.startsWith("builtin:")) {
       const item = catalogItems.find((i) => i.id === key.slice(8));
-      if (item) void run("Preparando pieza…", () => useCatalogItem(item));
+      if (item)
+        void run(uiText("Preparando pieza…"), () => useCatalogItem(item));
     } else {
       const a = library.find((a) => a.id === key.slice(8));
       if (a)
-        void run("Preparando recurso…", async () => {
+        void run(uiText("Preparando recurso…"), async () => {
           if (replaceId) await replacePart(a.nodes, a.resources);
           else {
             await insert(a);

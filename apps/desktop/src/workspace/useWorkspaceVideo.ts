@@ -33,7 +33,7 @@ export function useWorkspaceVideo(props: Input) {
     setNotice,
     setBusy,
   } = props;
-  const { videoActive, exportVideo } = useVideoExport({
+  const { videoActive, exportVideo, enqueueVideo, runQueue } = useVideoExport({
     doc,
     getCamera: () => cameraRef.current,
     cache,
@@ -50,6 +50,6 @@ export function useWorkspaceVideo(props: Input) {
     onNotice: setNotice,
     onPhase: setBusy,
   });
-  return { videoActive, exportVideo };
+  return { videoActive, exportVideo, enqueueVideo, runQueue };
 }
 export type WorkspaceVideo = ReturnType<typeof useWorkspaceVideo>;

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import * as Dialog from "@radix-ui/react-dialog";
 import { useRef } from "react";
 export function DialogBox({
@@ -27,11 +28,11 @@ export function DialogBox({
           <div className="dialog-body">{children}</div>
           {footer && (
             <footer className="dialog-footer">
-              <button onClick={onClose}>Cancelar</button>
+              <button onClick={onClose}>{uiText("Cancelar")}</button>
               {footer}
             </footer>
           )}
-          <Dialog.Close className="dialog-close" aria-label="Cerrar">
+          <Dialog.Close className="dialog-close" aria-label={uiText("Cerrar")}>
             ×
           </Dialog.Close>
         </Dialog.Content>
@@ -58,7 +59,9 @@ export function PanelResize({
       role="separator"
       aria-orientation="vertical"
       aria-label={
-        side === "left" ? "Ancho de jerarquía" : "Ancho del inspector"
+        side === "left"
+          ? uiText("Ancho de jerarquía")
+          : uiText("Ancho del inspector")
       }
       aria-valuemin={min}
       aria-valuemax={max}

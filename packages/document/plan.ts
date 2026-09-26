@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { defaultRoom, roomConfigSchema, type RoomConfig } from "./index";
 import { validateRoomShape } from "./spatial";
 export type PlanRect = { x: number; y: number; width: number; height: number };
@@ -10,9 +11,9 @@ export function planRooms(
   combine: boolean,
 ) {
   if (!Number.isFinite(metresPerPixel) || metresPerPixel <= 0)
-    throw Error("Calibra la escala con una medida conocida");
+    throw Error(uiText("Calibra la escala con una medida conocida"));
   if (!rects.length || rects.length > 32)
-    throw Error("Marca entre 1 y 32 espacios");
+    throw Error(uiText("Marca entre 1 y 32 espacios"));
   const groups = combine ? [rects] : rects.map((r) => [r]);
   return groups.map((group) => {
     if (
@@ -23,7 +24,7 @@ export function planRooms(
           r.height <= 0,
       )
     )
-      throw Error("Hay un espacio sin dimensiones válidas");
+      throw Error(uiText("Hay un espacio sin dimensiones válidas"));
     const minX = Math.min(...group.map((r) => r.x)),
       minY = Math.min(...group.map((r) => r.y)),
       maxX = Math.max(...group.map((r) => r.x + r.width)),

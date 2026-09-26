@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useState } from "react";
 import { invoke, native } from "./backend";
 import { validateProject, type Project } from "../../../packages/document";
@@ -29,8 +30,9 @@ export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
   if (!native)
     return (
       <p>
-        Las copias de recuperación están disponibles en la aplicación de
-        escritorio.
+        {uiText(
+          "Las copias de recuperación están disponibles en la aplicación de escritorio.",
+        )}
       </p>
     );
   return (
@@ -50,7 +52,7 @@ export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
               .finally(() => setBusy(false));
           }}
         >
-          {busy ? "Comprobando…" : "Comprobar y reconstruir índice"}
+          {busy ? "Comprobando…" : uiText("Comprobar y reconstruir índice")}
         </button>
       </div>
       {notices.map((notice, i) => (
@@ -62,12 +64,12 @@ export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
         </article>
       ))}
       <p>
-        El autoguardado conserva hasta diez puntos de recuperación por proyecto,
-        separados al menos cinco minutos, y la copia del último guardado.
-        Recuperar abre un proyecto nuevo y conserva el original.
+        {uiText(
+          "El autoguardado conserva hasta diez puntos de recuperación por proyecto, separados al menos cinco minutos, y la copia del último guardado. Recuperar abre un proyecto nuevo y conserva el original.",
+        )}
       </p>
       <label>
-        Buscar proyecto
+        {uiText("Buscar proyecto")}
         <input value={query} onChange={(e) => setQuery(e.target.value)} />
       </label>
       {error && <p role="alert">{error}</p>}
@@ -81,7 +83,7 @@ export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
               <strong>{e.name}</strong>
               <small>
                 {e.key === "backup"
-                  ? "Último guardado anterior"
+                  ? uiText("Último guardado anterior")
                   : new Date(e.time * 1000).toLocaleString()}
               </small>
             </div>
@@ -95,12 +97,12 @@ export function RecoveryPanel({ onOpen }: { onOpen: (doc: Project) => void }) {
                   .finally(() => setBusy(false));
               }}
             >
-              Recuperar como copia
+              {uiText("Recuperar como copia")}
             </button>
           </article>
         ))}
       {entries.length === 0 && (
-        <p>Todavía no hay copias. Se crean al guardar proyectos.</p>
+        <p>{uiText("Todavía no hay copias. Se crean al guardar proyectos.")}</p>
       )}
     </div>
   );

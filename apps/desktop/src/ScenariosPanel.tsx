@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { invoke, native, saveOutput } from "./backend";
 import type { ComparisonCapture } from "../../../packages/viewer-runtime/comparison-render";
 import { useState } from "react";
@@ -47,7 +48,9 @@ export function ScenariosPanel({
             projectRevision: doc.modified,
           },
         });
-      setMessage("Comparación guardada en el historial de exportaciones.");
+      setMessage(
+        uiText("Comparación guardada en el historial de exportaciones."),
+      );
     } catch (e) {
       setMessage(String(e));
     } finally {
@@ -67,11 +70,11 @@ export function ScenariosPanel({
       />
       <div className="row">
         <label>
-          Nuevo escenario
+          {uiText("Nuevo escenario")}
           <input
             value={name}
             maxLength={80}
-            placeholder="Por ejemplo: Estado inicial"
+            placeholder={uiText("Por ejemplo: Estado inicial")}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
@@ -84,14 +87,14 @@ export function ScenariosPanel({
             setName("");
           }}
         >
-          Guardar estado actual
+          {uiText("Guardar estado actual")}
         </button>
       </div>
       <div className="scenario-list">
         {doc.snapshots.map((s) => (
           <div className="row" key={s.id}>
             <input
-              aria-label={`Nombre de ${s.label}`}
+              aria-label={uiText("Nombre de {0}", [s.label])}
               defaultValue={s.label}
               maxLength={80}
               onBlur={(e) => {
@@ -109,20 +112,26 @@ export function ScenariosPanel({
             <button
               onClick={() => {
                 onChange((d) => Object.assign(d, restoreScenario(d, s)));
-                setMessage(`Aplicado: ${s.label}. Puedes deshacer el cambio.`);
+                setMessage(
+                  uiText("Aplicado: {0}. Puedes deshacer el cambio.", [
+                    s.label,
+                  ]),
+                );
               }}
             >
-              Aplicar
+              {uiText("Aplicar")}
             </button>
             <button
               onClick={() => {
                 onChange((d) => {
                   d.snapshots = d.snapshots.filter((n) => n.id !== s.id);
                 });
-                setMessage("Escenario retirado. Puedes deshacer el cambio.");
+                setMessage(
+                  uiText("Escenario retirado. Puedes deshacer el cambio."),
+                );
               }}
             >
-              Eliminar
+              {uiText("Eliminar")}
             </button>
           </div>
         ))}

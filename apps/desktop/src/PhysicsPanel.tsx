@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type { Project, SceneNode } from "../../../packages/document";
 export function PhysicsPanel({
   node,
@@ -16,9 +17,9 @@ export function PhysicsPanel({
     );
   return (
     <details className="model-metadata">
-      <summary>Recorrido y colisión</summary>
+      <summary>{uiText("Recorrido y colisión")}</summary>
       <label>
-        Obstáculos
+        {uiText("Obstáculos")}
         <select
           value={node.collisionMode ?? "inherit"}
           onChange={(e) =>
@@ -30,14 +31,14 @@ export function PhysicsPanel({
             })
           }
         >
-          <option value="inherit">Heredar del grupo</option>
-          <option value="solid">Objeto sólido</option>
-          <option value="surface">Edificio · superficies</option>
-          <option value="none">Sin colisión</option>
+          <option value="inherit">{uiText("Heredar del grupo")}</option>
+          <option value="solid">{uiText("Objeto sólido")}</option>
+          <option value="surface">{uiText("Edificio · superficies")}</option>
+          <option value="none">{uiText("Sin colisión")}</option>
         </select>
       </label>
       <label>
-        Apoyo al caminar
+        {uiText("Apoyo al caminar")}
         <select
           value={
             node.walkable === undefined ? "inherit" : String(node.walkable)
@@ -51,15 +52,15 @@ export function PhysicsPanel({
             })
           }
         >
-          <option value="inherit">Heredar del grupo</option>
-          <option value="true">Usar caras transitables</option>
-          <option value="false">No es un suelo</option>
+          <option value="inherit">{uiText("Heredar del grupo")}</option>
+          <option value="true">{uiText("Usar caras transitables")}</option>
+          <option value="false">{uiText("No es un suelo")}</option>
         </select>
       </label>
       <small>
-        Los edificios importados se recorren por sus caras interiores. Los
-        objetos sólidos también bloquean su volumen. El recorrido respeta
-        escalones y huecos.
+        {uiText(
+          "Los edificios importados se recorren por sus caras interiores. Los objetos sólidos también bloquean su volumen. El recorrido respeta escalones y huecos.",
+        )}
       </small>
     </details>
   );

@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useState } from "react";
 const tones = [
   "#e7e2d5",
@@ -52,7 +53,7 @@ export function ColorField({
           onChange={(e) => apply(e.target.value)}
         />
         <input
-          aria-label={`${label} hexadecimal`}
+          aria-label={uiText("{0} hexadecimal", [label])}
           value={text}
           maxLength={7}
           spellCheck={false}
@@ -70,7 +71,7 @@ export function ColorField({
         {[...new Set([...tones, ...recent])].map((c) => (
           <button
             key={c}
-            aria-label={`Elegir ${c}`}
+            aria-label={uiText("Elegir {0}", [c])}
             title={c}
             aria-pressed={value.toLowerCase() === c.toLowerCase()}
             style={{ background: c }}

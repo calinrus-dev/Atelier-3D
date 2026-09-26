@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { TransformControls } from "@react-three/drei";
@@ -168,8 +169,8 @@ export function SelectionControls(props: {
     latest.current.onHint?.(
       blocked.current ||
         (mode === "rotate"
-          ? `Giro ${((pivot.rotation.y * 180) / Math.PI).toFixed(1)}° · Esc cancela`
-          : `Desplazamiento ${delta.length().toFixed(2)} m · Mayús precisión · Esc cancela`),
+          ? uiText("Giro {0}° · Esc cancela", [((pivot.rotation.y * 180) / Math.PI).toFixed(1)])
+          : uiText("Desplazamiento {0} m · Mayús precisión · Esc cancela", [delta.length().toFixed(2)])),
     );
     refresh();
   };
@@ -374,7 +375,7 @@ export function SelectionControls(props: {
       e.preventDefault();
       if (magnetic && !blocked.current)
         latest.current.onHint?.(
-          `Imán · ${magnetic.kind} · Mayús desactiva el ajuste`,
+          uiText("Imán · {0} · Mayús desactiva el ajuste", [magnetic.kind]),
         );
       e.stopImmediatePropagation();
     };

@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { EnvironmentTexturePanel } from "./EnvironmentTexturePanel";
 import { useState } from "react";
 import {
@@ -48,7 +49,10 @@ export function LightingPanel({
       d.lights ??= [];
       d.lights.push({
         id,
-        name: `${kind === "area" ? "Panel" : kind === "point" ? "Luz" : "Foco"} ${lights.length + 1}`,
+        name: uiText("{0} {1}", [
+          kind === "area" ? "Panel" : kind === "point" ? "Luz" : "Foco",
+          lights.length + 1,
+        ]),
         roomId: room?.id ?? null,
         kind,
         width: 1,
@@ -68,31 +72,34 @@ export function LightingPanel({
   return (
     <details className="architecture-panel">
       <summary>
-        Iluminación <small>{lights.length} luces</small>
+        {uiText("Iluminación")}{" "}
+        <small>
+          {lights.length} {uiText("luces")}
+        </small>
       </summary>
       <EnvironmentTexturePanel doc={doc} commit={commit} />
       <label>
-        Ambiente
+        {uiText("Ambiente")}
         <select
           value={env.preset}
           onChange={(e) =>
             environment(environments[e.target.value as Environment["preset"]])
           }
         >
-          <option value="studio">Estudio</option>
-          <option value="day">Día</option>
-          <option value="evening">Tarde</option>
-          <option value="night">Noche</option>
+          <option value="studio">{uiText("Estudio")}</option>
+          <option value="day">{uiText("Día")}</option>
+          <option value="evening">{uiText("Tarde")}</option>
+          <option value="night">{uiText("Noche")}</option>
         </select>
       </label>
       <label>
-        Hora visual · {env.hour ?? 12}:00
+        {uiText("Hora visual ·")} {env.hour ?? 12}:00
         <input
           type="range"
           min="0"
           max="24"
           step=".25"
-          aria-label="Hora visual"
+          aria-label={uiText("Hora visual")}
           value={env.hour ?? 12}
           onChange={(e) =>
             environment(environmentAtHour(Number(e.target.value)))
@@ -105,7 +112,7 @@ export function LightingPanel({
           checked={env.sky ?? false}
           onChange={(e) => environment({ sky: e.target.checked })}
         />
-        Fondo de cielo según la luz
+        {uiText("Fondo de cielo según la luz")}
       </label>
       <div className="double">
         {(
@@ -122,12 +129,12 @@ export function LightingPanel({
             key={k}
             label={
               [
-                "Intensidad del sol",
-                "Orientación del sol",
-                "Elevación del sol",
-                "Temperatura del sol",
-                "Luz ambiente",
-                "Reflejos",
+                uiText("Intensidad del sol"),
+                uiText("Orientación del sol"),
+                uiText("Elevación del sol"),
+                uiText("Temperatura del sol"),
+                uiText("Luz ambiente"),
+                uiText("Reflejos"),
               ][i]
             }
             unit={["", "°", "°", "K", "", ""][i]}
@@ -137,33 +144,35 @@ export function LightingPanel({
         ))}
       </div>
       <p className="field-help">
-        Sol y ambiente afectan a todo el piso. Las luminarias pertenecen a{" "}
-        {room?.name ?? "la escena"}.
+        {uiText(
+          "Sol y ambiente afectan a todo el piso. Las luminarias pertenecen a",
+        )}{" "}
+        {room?.name ?? uiText("la escena")}.
       </p>
       <div className="inspector-actions">
         <button
           disabled={(doc.lights?.length ?? 0) >= 32}
           onClick={() => add("point")}
         >
-          + Luz puntual
+          {uiText("+ Luz puntual")}
         </button>
         <button
           disabled={(doc.lights?.length ?? 0) >= 32}
           onClick={() => add("spot")}
         >
-          + Foco
+          {uiText("+ Foco")}
         </button>
         <button
           disabled={(doc.lights?.length ?? 0) >= 32}
           onClick={() => add("area")}
         >
-          + Panel de luz
+          {uiText("+ Panel de luz")}
         </button>
       </div>
       {selected && (
         <>
           <label>
-            Luminaria
+            {uiText("Luminaria")}
             <select
               value={selected.id}
               onChange={(e) => setCurrent(e.target.value)}
@@ -176,7 +185,7 @@ export function LightingPanel({
             </select>
           </label>
           <label>
-            Nombre de luminaria
+            {uiText("Nombre de luminaria")}
             <input
               key={selected.id}
               defaultValue={selected.name}
@@ -193,13 +202,19 @@ export function LightingPanel({
               checked={selected.enabled}
               onChange={(e) => edit({ enabled: e.target.checked })}
             />
-            Encendida
+            {uiText("Encendida")}
           </label>
           <div className="double">
             {(["lumens", "kelvin", "range"] as const).map((k, i) => (
               <NumberField
                 key={k}
-                label={["Flujo luminoso", "Temperatura", "Alcance"][i]}
+                label={
+                  [
+                    uiText("Flujo luminoso"),
+                    uiText("Temperatura"),
+                    uiText("Alcance"),
+                  ][i]
+                }
                 unit={["lm", "K", "m"][i]}
                 value={selected[k]}
                 onChange={(v) => edit({ [k]: v })}
@@ -207,10 +222,10 @@ export function LightingPanel({
             ))}
           </div>
           <div className="triple">
-            {["X", "Altura", "Z"].map((label, i) => (
+            {["X", uiText("Altura"), "Z"].map((label, i) => (
               <NumberField
                 key={label}
-                label={`Luz · ${label}`}
+                label={uiText("Luz · {0}", [label])}
                 unit="m"
                 value={selected.position[i]}
                 onChange={(v) => {
@@ -227,7 +242,7 @@ export function LightingPanel({
             <>
               {selected.kind === "spot" && (
                 <NumberField
-                  label="Apertura del foco"
+                  label={uiText("Apertura del foco")}
                   unit="°"
                   value={selected.angle}
                   onChange={(v) => edit({ angle: v })}
@@ -236,7 +251,7 @@ export function LightingPanel({
               {selected.kind === "area" && (
                 <div className="double">
                   <NumberField
-                    label="Ancho del panel"
+                    label={uiText("Ancho del panel")}
                     unit="m"
                     min={0.05}
                     max={30}
@@ -244,7 +259,7 @@ export function LightingPanel({
                     onChange={(width) => edit({ width })}
                   />
                   <NumberField
-                    label="Alto del panel"
+                    label={uiText("Alto del panel")}
                     unit="m"
                     min={0.05}
                     max={30}
@@ -257,7 +272,7 @@ export function LightingPanel({
                 {["X", "Y", "Z"].map((label, i) => (
                   <NumberField
                     key={label}
-                    label={`Apuntar · ${label}`}
+                    label={uiText("Apuntar · {0}", [label])}
                     unit="m"
                     value={selected.target[i]}
                     onChange={(v) => {
@@ -279,12 +294,16 @@ export function LightingPanel({
               checked={selected.kind !== "area" && selected.shadow}
               onChange={(e) => edit({ shadow: e.target.checked })}
             />
-            Solicitar sombra
+            {uiText("Solicitar sombra")}
           </label>
           <small>
             {selected.kind === "area"
-              ? "El panel produce sombras en la foto HD y luz indirecta calculada. La vista en tiempo real muestra su iluminación sin sombra."
-              : "Hasta 8 luminarias con sombra simultánea, además del sol. Los focos necesitan menos memoria que las luces puntuales."}
+              ? uiText(
+                  "El panel produce sombras en la foto HD y luz indirecta calculada. La vista en tiempo real muestra su iluminación sin sombra.",
+                )
+              : uiText(
+                  "Hasta 8 luminarias con sombra simultánea, además del sol. Los focos necesitan menos memoria que las luces puntuales.",
+                )}
           </small>
           <button
             onClick={() =>
@@ -293,7 +312,7 @@ export function LightingPanel({
               })
             }
           >
-            Eliminar luminaria
+            {uiText("Eliminar luminaria")}
           </button>
         </>
       )}

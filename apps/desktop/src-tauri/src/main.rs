@@ -115,6 +115,28 @@ async fn output_copy(s: State<'_, AppState>, id: String) -> Result<Option<String
         .map_err(err)?
 }
 #[tauri::command]
+async fn output_reconnect(s: State<'_, AppState>, id: String) -> Result<Option<Value>> {
+    s.require_license()?;
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let item = outputs::get(&root, &id)?;
+        let kind = item["kind"].as_str().ok_or("Formato ausente")?;
+        if ["web", "frames"].contains(&kind) {
+            return Err("Vuelve a exportar esta publicación o secuencia.".into());
+        }
+        let Some(path) = rfd::FileDialog::new()
+            .set_title("Localizar archivo de exportación")
+            .add_filter("Exportación", &[kind])
+            .pick_file()
+        else {
+            return Ok(None);
+        };
+        outputs::reconnect(&root, &id, &path).map(Some)
+    })
+    .await
+    .map_err(err)?
+}
+#[tauri::command]
 fn catalogs_read(s: State<AppState>) -> Result<Value> {
     let path = s.root.join("catalogs.json");
     if !path.exists() {
@@ -440,12 +462,14 @@ fn save_output(s: State<AppState>, kind: String, data: String) -> Result<Value> 
         "png" => "png",
         "glb" => "glb",
         "pdf" => "pdf",
+        "csv" => "csv",
         _ => return Err("Formato no permitido".into()),
     };
     let bytes = storage::decode(&data, 200 * 1024 * 1024)?;
     let valid = match ext {
         "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "pdf" => bytes.starts_with(b"%PDF-"),
+        "csv" => std::str::from_utf8(&bytes).is_ok() && !bytes.contains(&0),
         "glb" => {
             bytes.len() >= 12
                 && bytes.starts_with(b"glTF")
@@ -810,6 +834,26 @@ async fn video_pending(s: State<'_, AppState>) -> Result<Vec<Value>> {
         .map_err(err)?
 }
 #[tauri::command]
+async fn video_enqueue(
+    s: State<'_, AppState>,
+    spec: video::VideoSpec,
+    snapshot: Value,
+) -> Result<String> {
+    s.require_license()?;
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || video::enqueue(&root, spec, snapshot))
+        .await
+        .map_err(err)?
+}
+#[tauri::command]
+async fn video_queue_order(s: State<'_, AppState>, ids: Vec<String>) -> Result<()> {
+    s.require_license()?;
+    let root = s.root.clone();
+    tauri::async_runtime::spawn_blocking(move || video::queue_order(&root, &ids))
+        .await
+        .map_err(err)?
+}
+#[tauri::command]
 fn video_suspend(s: State<AppState>, id: String) -> Result<()> {
     let mut jobs = s.jobs.lock().unwrap();
     if let Some(job) = jobs.get(&id) {
@@ -971,6 +1015,7 @@ fn main() {
             output_delete,
             output_preview,
             output_copy,
+            output_reconnect,
             catalogs_read,
             catalogs_save,
             app_info,
@@ -1006,6 +1051,8 @@ fn main() {
             encoder_choose,
             video_start,
             video_pending,
+            video_enqueue,
+            video_queue_order,
             video_suspend,
             video_resume,
             video_discard,

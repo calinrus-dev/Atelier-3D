@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { cloneData } from "../document/clone";
 import { Box3, Matrix4, Vector3, type Object3D } from "three";
 import {
@@ -39,9 +40,9 @@ export function divideRoom(
     room = result.nodes.find((n) => n.id === id),
     config = room?.roomConfig;
   if (!room || !config)
-    throw Error("Elige una estancia con medidas editables.");
+    throw Error(uiText("Elige una estancia con medidas editables."));
   if (!Number.isFinite(coordinate))
-    throw Error("Posición del tabique inválida");
+    throw Error(uiText("Posición del tabique inválida"));
   if (
     room.parentId ||
     room.matrix.some(
@@ -50,7 +51,9 @@ export function divideRoom(
     )
   )
     throw Error(
-      "Divide una estancia sin giro ni escala global. Los muebles pueden conservar sus transformaciones.",
+      uiText(
+        "Divide una estancia sin giro ni escala global. Los muebles pueden conservar sus transformaciones.",
+      ),
     );
   const thickness = config.thickness,
     dimension = axis === "x" ? "width" : "depth",
@@ -69,7 +72,9 @@ export function divideRoom(
     }),
   ];
   if (halves.some((h) => !h.length))
-    throw Error("El tabique debe atravesar el interior de la estancia.");
+    throw Error(
+      uiText("El tabique debe atravesar el interior de la estancia."),
+    );
   const originalEdges = roomTiles(config).edges;
   const configs = halves.map((cells, i) => {
     const next: RoomConfig = {
@@ -105,7 +110,9 @@ export function divideRoom(
       const end = hole[axis] + hole[axis === "x" ? "width" : "depth"];
       if (hole[axis] < high && end > low)
         throw Error(
-          "El tabique cruzaría un hueco del suelo o techo. Mueve el hueco o el tabique.",
+          uiText(
+            "El tabique cruzaría un hueco del suelo o techo. Mueve el hueco o el tabique.",
+          ),
         );
       if (i === 0 ? end <= low : hole[axis] >= high)
         next.slabOpenings!.push(hole);
@@ -119,7 +126,9 @@ export function divideRoom(
     (config.openings?.length ?? 0)
   )
     throw Error(
-      "El tabique cortaría una puerta o ventana existente. Ajusta su posición.",
+      uiText(
+        "El tabique cortaría una puerta o ventana existente. Ajusta su posición.",
+      ),
     );
   const other: SceneNode = {
     ...cloneData(room),
@@ -164,12 +173,17 @@ export function divideRoom(
     const object = map?.get(n.id);
     if (!object)
       throw Error(
-        "Espera a que se cargue la escena para comprobar el espacio de los muebles.",
+        uiText(
+          "Espera a que se cargue la escena para comprobar el espacio de los muebles.",
+        ),
       );
     const box = new Box3().setFromObject(object).applyMatrix4(inverse);
     if (box.min[axis] < high - 0.001 && box.max[axis] > low + 0.001)
       throw Error(
-        `El tabique atravesaría «${n.name}». Mueve la pieza antes de dividir.`,
+        uiText(
+          "El tabique atravesaría «{0}». Mueve la pieza antes de dividir.",
+          [n.name],
+        ),
       );
     if (box.getCenter(new Vector3())[axis] > coordinate) n.parentId = other.id;
   }

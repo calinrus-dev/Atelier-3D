@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import type { RoomConfig } from "../../../packages/document";
 import {
@@ -47,27 +48,31 @@ export function OpeningControls({
   return (
     <details className="architecture-panel">
       <summary>
-        Puertas y ventanas <small>{config.openings?.length ?? 0} huecos</small>
+        {uiText("Puertas y ventanas")}{" "}
+        <small>
+          {config.openings?.length ?? 0} {uiText("huecos")}
+        </small>
       </summary>
       <label>
-        Tramo de pared
+        {uiText("Tramo de pared")}
         <select value={edge.id} onChange={(e) => setWall(e.target.value)}>
           {edges.map((e, i) => (
             <option key={e.id} value={e.id}>
-              {names[e.side]} · tramo {i + 1} · {e.length.toFixed(2)} m
+              {names[e.side]} {uiText("· tramo")} {i + 1} ·{" "}
+              {e.length.toFixed(2)} m
             </option>
           ))}
         </select>
       </label>
       <label>
-        Tipo de hueco
+        {uiText("Tipo de hueco")}
         <select
           value={kind}
           onChange={(e) => setKind(e.target.value as Opening["kind"])}
         >
-          <option value="door">Puerta</option>
-          <option value="window">Ventana</option>
-          <option value="passage">Paso sin marco</option>
+          <option value="door">{uiText("Puerta")}</option>
+          <option value="window">{uiText("Ventana")}</option>
+          <option value="passage">{uiText("Paso sin marco")}</option>
         </select>
       </label>
       <button
@@ -96,16 +101,16 @@ export function OpeningControls({
           })
         }
       >
-        + Añadir hueco
+        {uiText("+ Añadir hueco")}
       </button>
       {(config.openings ?? []).map((o, i) => (
         <details key={o.id} className="opening-item">
           <summary>
             {o.kind === "window"
-              ? "Ventana"
+              ? uiText("Ventana")
               : o.kind === "door"
-                ? "Puerta"
-                : "Paso"}{" "}
+                ? uiText("Puerta")
+                : uiText("Paso")}{" "}
             {i + 1} · {names[edgeForOpening(edges, o)!.side]}
           </summary>
           <div className="double">
@@ -114,10 +119,10 @@ export function OpeningControls({
                 key={k}
                 label={
                   [
-                    "Distancia al inicio",
-                    "Ancho del hueco",
-                    "Alto del hueco",
-                    "Antepecho",
+                    uiText("Distancia al inicio"),
+                    uiText("Ancho del hueco"),
+                    uiText("Alto del hueco"),
+                    uiText("Antepecho"),
                   ][j]
                 }
                 unit="m"
@@ -135,7 +140,7 @@ export function OpeningControls({
                 act(() => edit(o.id, { frame: e.target.checked }))
               }
             />
-            Marco
+            {uiText("Marco")}
           </label>
           {o.kind === "door" && (
             <>
@@ -157,12 +162,12 @@ export function OpeningControls({
                     )
                   }
                 />
-                Añadir hoja abatible
+                {uiText("Añadir hoja abatible")}
               </label>
               {o.leaf?.enabled && (
                 <>
                   <NumberField
-                    label="Apertura de la puerta"
+                    label={uiText("Apertura de la puerta")}
                     unit="°"
                     value={o.leaf.angle}
                     onChange={(angle) =>
@@ -170,7 +175,7 @@ export function OpeningControls({
                     }
                   />
                   <label>
-                    Bisagra
+                    {uiText("Bisagra")}
                     <select
                       value={o.leaf.hinge}
                       onChange={(e) =>
@@ -184,12 +189,16 @@ export function OpeningControls({
                         )
                       }
                     >
-                      <option value="start">Al inicio del tramo</option>
-                      <option value="end">Al final del tramo</option>
+                      <option value="start">
+                        {uiText("Al inicio del tramo")}
+                      </option>
+                      <option value="end">
+                        {uiText("Al final del tramo")}
+                      </option>
                     </select>
                   </label>
                   <label>
-                    Acabado de hoja
+                    {uiText("Acabado de hoja")}
                     <input
                       type="color"
                       value={o.leaf.color}
@@ -203,7 +212,9 @@ export function OpeningControls({
                     />
                   </label>
                   <p className="field-help">
-                    Durante el recorrido, pulsa la hoja para abrir o cerrar.
+                    {uiText(
+                      "Durante el recorrido, pulsa la hoja para abrir o cerrar.",
+                    )}
                   </p>
                 </>
               )}
@@ -218,7 +229,7 @@ export function OpeningControls({
                   act(() => edit(o.id, { glass: e.target.checked }))
                 }
               />
-              Vidrio
+              {uiText("Vidrio")}
             </label>
           )}
           <button
@@ -228,7 +239,7 @@ export function OpeningControls({
               )
             }
           >
-            Eliminar hueco
+            {uiText("Eliminar hueco")}
           </button>
         </details>
       ))}

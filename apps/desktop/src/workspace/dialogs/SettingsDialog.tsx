@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../../packages/i18n";
 import { DialogBox } from "../../EditorChrome";
 import { LicensePanel } from "../../LicenseGate";
 import { NavigationPreferences } from "../../NavigationPreferences";
@@ -8,8 +9,12 @@ import type { WorkspaceLayout } from "../useWorkspaceLayout";
 import type { NavigationState } from "../useNavigationState";
 import type { Appearance } from "../useAppearance";
 import type { EditorSession } from "../useEditorSession";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { AppearanceControls } from "../ui/AppearanceControls";
+import { GraphicsPreferences } from "../../GraphicsPreferences";
+import { LanguagePreferences } from "../../LanguagePreferences";
+import type { ProjectCommands } from "../useProjectCommands";
+import { useVideoJob } from "../../useVideoExport";
 
 type Input = Pick<
   WorkspaceLayout,
@@ -24,16 +29,23 @@ type Input = Pick<
   | "setLeftWidth"
   | "setRightWidth"
   | "setDrawer"
+  | "applyLayout"
+  | "saveLayout"
 > &
   Pick<
     NavigationState,
     "navigationSettings" | "changeNavigation" | "snap" | "setSnap"
   > &
   Pick<Appearance, "sounds" | "setSounds"> &
-  Pick<EditorSession, "page"> &
+  Pick<EditorSession, "page" | "doc"> &
+  Pick<ProjectCommands, "save"> &
   ComponentProps<typeof AppearanceControls>;
 
 export function SettingsDialog(props: Input) {
+  const [hasSavedLayout, setHasSavedLayout] = useState(
+    () => !!localStorage.getItem("atelier-layout-custom"),
+  );
+  const videoActive = useVideoJob((s) => s.active);
   const {
     dialog,
     setDialog,
@@ -56,17 +68,28 @@ export function SettingsDialog(props: Input) {
   } = props;
   return (
     <DialogBox
-      title="Configuración"
-      description="Preferencias de esta aplicación y catálogos reutilizables."
+      title={uiText("Configuración")}
+      description={uiText(
+        "Preferencias de esta aplicación y catálogos reutilizables.",
+      )}
       open={dialog === "settings"}
       onClose={() => setDialog(null)}
     >
+      <LanguagePreferences
+        disabled={videoActive}
+        beforeApply={async () => {
+          if (props.doc) {
+            await props.save();
+            sessionStorage.setItem("atelier-reopen", props.doc.id);
+          }
+        }}
+      />
       <section className="appearance-settings">
-        <h3>Apariencia</h3>
+        <h3>{uiText("Apariencia")}</h3>
         {<AppearanceControls {...props} />}
       </section>
       <details>
-        <summary>Licencia</summary>
+        <summary>{uiText("Licencia")}</summary>
         <LicensePanel />
       </details>
       <NavigationPreferences
@@ -82,21 +105,47 @@ export function SettingsDialog(props: Input) {
             localStorage.setItem("atelier-sounds", String(e.target.checked));
           }}
         />
-        Sonidos de edición, pasos y exportación
+        {uiText("Sonidos de edición, pasos y exportación")}
       </label>
       <AudioPreferences disabled={!sounds} />
+      <GraphicsPreferences />
       <CreatorCredit />
       <LegalNotices />
       {page === "editor" && (
         <section className="layout-settings">
-          <h3>Área de trabajo</h3>
+          <h3>{uiText("Área de trabajo")}</h3>
+          <div className="row">
+            <button onClick={() => props.applyLayout("editing")}>
+              {uiText("Edición")}
+            </button>
+            <button onClick={() => props.applyLayout("materials")}>
+              {uiText("Materiales y catálogo")}
+            </button>
+            <button onClick={() => props.applyLayout("presentation")}>
+              {uiText("Presentación")}
+            </button>
+            <button
+              onClick={() => {
+                props.saveLayout();
+                setHasSavedLayout(true);
+              }}
+            >
+              {uiText("Guardar mi distribución")}
+            </button>
+            <button
+              disabled={!hasSavedLayout}
+              onClick={() => props.applyLayout("custom")}
+            >
+              {uiText("Mi distribución")}
+            </button>
+          </div>
           <label className="check">
             <input
               type="checkbox"
               checked={showGrid}
               onChange={(e) => setShowGrid(e.target.checked)}
             />
-            Mostrar cuadrícula del suelo
+            {uiText("Mostrar cuadrícula del suelo")}
           </label>
           <label className="check">
             <input
@@ -104,10 +153,12 @@ export function SettingsDialog(props: Input) {
               checked={snap}
               onChange={(e) => setSnap(e.target.checked)}
             />
-            Ajustar movimientos a la distancia elegida
+            {uiText("Ajustar movimientos a la distancia elegida")}
           </label>
           <p className="muted">
-            Límites y colisiones activos: las piezas deben caber en la estancia.
+            {uiText(
+              "Límites y colisiones activos: las piezas deben caber en la estancia.",
+            )}
           </p>
           <label className="check">
             <input
@@ -115,7 +166,7 @@ export function SettingsDialog(props: Input) {
               checked={focus}
               onChange={(e) => setFocus(e.target.checked)}
             />
-            Concentración · ocultar paneles
+            {uiText("Concentración · ocultar paneles")}
           </label>
           <label className="check">
             <input
@@ -123,7 +174,7 @@ export function SettingsDialog(props: Input) {
               checked={inspectorOpen}
               onChange={(e) => setInspectorOpen(e.target.checked)}
             />
-            Mostrar inspector
+            {uiText("Mostrar inspector")}
           </label>
           <button
             onClick={() => {
@@ -134,22 +185,22 @@ export function SettingsDialog(props: Input) {
               setFocus(false);
             }}
           >
-            Restablecer distribución
+            {uiText("Restablecer distribución")}
           </button>
         </section>
       )}
       <div className="row">
         <button onClick={() => setDialog("catalog-manager")}>
-          Gestionar catálogos
+          {uiText("Gestionar catálogos")}
         </button>
         <button onClick={() => setDialog("outputs")}>
-          Ver todas las exportaciones
+          {uiText("Ver todas las exportaciones")}
         </button>
         <button onClick={() => setDialog("recovery")}>
-          Recuperar proyectos…
+          {uiText("Recuperar proyectos…")}
         </button>
         <button onClick={() => setDialog("shortcuts")}>
-          Atajos y navegación
+          {uiText("Atajos y navegación")}
         </button>
       </div>
     </DialogBox>

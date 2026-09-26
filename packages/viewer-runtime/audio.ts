@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import { Vector3, type Object3D } from "three";
 import type { CameraState, Project } from "../document";
 import { unpackMedia } from "../scene-core/media-resource";
@@ -10,7 +11,8 @@ export function wavBytes(
   right: Float32Array,
   sampleRate = 48000,
 ) {
-  if (left.length !== right.length) throw Error("Canales de audio distintos");
+  if (left.length !== right.length)
+    throw Error(uiText("Canales de audio distintos"));
   const buffer = new ArrayBuffer(44 + left.length * 4),
     v = new DataView(buffer),
     text = (at: number, s: string) =>
@@ -42,11 +44,12 @@ export function wavBytes(
   return buffer;
 }
 export async function importAudio(bytes: ArrayBuffer) {
-  if (bytes.byteLength > 30 * 1024 * 1024) throw Error("El audio supera 30 MB");
+  if (bytes.byteLength > 30 * 1024 * 1024)
+    throw Error(uiText("El audio supera 30 MB"));
   const ctx = new OfflineAudioContext(2, 48000, 48000),
     decoded = await ctx.decodeAudioData(bytes);
   if (decoded.duration > 180 || decoded.duration < 0.05)
-    throw Error("El audio debe durar entre 0,05 y 180 segundos");
+    throw Error(uiText("El audio debe durar entre 0,05 y 180 segundos"));
   const left = decoded.getChannelData(0),
     right = decoded.getChannelData(Math.min(1, decoded.numberOfChannels - 1));
   return wavBytes(left, right, decoded.sampleRate);
@@ -103,7 +106,7 @@ export async function filmAudio(
       start < count;
       start += 480
     ) {
-      if (canceled()) throw Error("Exportación cancelada");
+      if (canceled()) throw Error(uiText("Exportación cancelada"));
       const t = start / 48000,
         camera = cameraAt(t),
         position = object?.getWorldPosition(new Vector3());

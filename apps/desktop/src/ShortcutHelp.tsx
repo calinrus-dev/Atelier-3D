@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import {
   bindingError,
@@ -17,34 +18,33 @@ export function ShortcutHelp() {
   return (
     <div className="shortcut-help">
       <div className="help-summary">
-        <strong>Ratón</strong>
+        <strong>{uiText("Ratón")}</strong>
         <p>
-          Rueda: acercar / alejar. Arrastrar con botón derecho o rueda pulsada:
-          girar. Mayús + arrastre derecho o rueda pulsada: desplazar. Un clic
-          derecho sin arrastrar abre el menú. Alt + arrastre y Espacio +
-          arrastre siguen disponibles.
+          {uiText(
+            "Rueda: acercar / alejar. Arrastrar con botón derecho o rueda pulsada: girar. Mayús + arrastre derecho o rueda pulsada: desplazar. Un clic derecho sin arrastrar abre el menú. Alt + arrastre y Espacio + arrastre siguen disponibles.",
+          )}
         </p>
-        <strong>Recorrer</strong>
+        <strong>{uiText("Recorrer")}</strong>
         <p>
-          WASD / flechas: caminar. Arrastrar con botón izquierdo o derecho:
-          mirar. En navegador, «Mirada libre» captura el ratón y Esc lo libera.
-          En escritorio, mantén un botón para mirar. Mayús acelera. En XR, elige
-          teletransporte o desplazamiento continuo en los ajustes de recorrido.
+          {uiText(
+            "WASD / flechas: caminar. Arrastrar con botón izquierdo o derecho: mirar. En navegador, «Mirada libre» captura el ratón y Esc lo libera. En escritorio, mantén un botón para mirar. Mayús acelera. En XR, elige teletransporte o desplazamiento continuo en los ajustes de recorrido.",
+          )}
         </p>
       </div>
       <label>
-        Buscar acción
+        {uiText("Buscar acción")}
         <input
           autoFocus
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Guardar, cámara, biblioteca…"
+          placeholder={uiText("Guardar, cámara, biblioteca…")}
         />
       </label>
       <p className="field-help">
-        Pulsa un atajo para cambiarlo. Esc cancela la captura. Los cambios se
-        guardan en este equipo; los campos de texto conservan sus controles.
+        {uiText(
+          "Pulsa un atajo para cambiarlo. Esc cancela la captura. Los cambios se guardan en este equipo; los campos de texto conservan sus controles.",
+        )}
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="shortcut-list">
@@ -61,7 +61,7 @@ export function ShortcutHelp() {
                 <small>{group}</small>
               </span>
               <button
-                aria-label={`Cambiar atajo: ${label}`}
+                aria-label={uiText("Cambiar atajo: {0}", [label])}
                 aria-pressed={editing === id}
                 onBlur={() => setEditing(null)}
                 onClick={() => {
@@ -90,7 +90,7 @@ export function ShortcutHelp() {
                 }}
               >
                 {editing === id ? (
-                  "Pulsa la combinación…"
+                  uiText("Pulsa la combinación…")
                 ) : (
                   <kbd>{shortcutLabel(bindings[id])}</kbd>
                 )}
@@ -99,12 +99,11 @@ export function ShortcutHelp() {
           ))}
       </div>
       <details>
-        <summary>Controles fijos y precisión</summary>
+        <summary>{uiText("Controles fijos y precisión")}</summary>
         <p>
-          Flechas: desplazar cámara; Mayús + flechas: girar. Alt + flechas mueve
-          la pieza 10 cm, o 1 cm con Mayús. Alt + RePág / AvPág cambia su
-          altura. [ / ] gira la pieza 15°, o 90° con Mayús. Esc cancela. Durante
-          la colocación, R gira 90°.
+          {uiText(
+            "Flechas: desplazar cámara; Mayús + flechas: girar. Alt + flechas mueve la pieza 10 cm, o 1 cm con Mayús. Alt + RePág / AvPág cambia su altura. [ / ] gira la pieza 15°, o 90° con Mayús. Esc cancela. Durante la colocación, R gira 90°.",
+          )}
         </p>
       </details>
       <button
@@ -114,7 +113,7 @@ export function ShortcutHelp() {
           setError("");
         }}
       >
-        Restablecer todos los atajos
+        {uiText("Restablecer todos los atajos")}
       </button>
     </div>
   );

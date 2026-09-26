@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import type {
   AssetCredit,
   Project,
@@ -27,7 +28,7 @@ let catalogPromise: Promise<CatalogItem[]> | undefined;
 export function catalog() {
   return (catalogPromise ??= fetch("./catalog/manifest.json")
     .then(async (r) => {
-      if (!r.ok) throw Error("No se pudo cargar el catálogo incluido");
+      if (!r.ok) throw Error(uiText("No se pudo cargar el catálogo incluido"));
       return (await r.json()).items as CatalogItem[];
     })
     .catch((e) => {
@@ -41,11 +42,11 @@ export async function catalogNodes(item: CatalogItem): Promise<{
   rootId: string;
 }> {
   const r = await fetch("./catalog/" + item.file);
-  if (!r.ok) throw Error("No se encuentra el modelo incluido");
+  if (!r.ok) throw Error(uiText("No se encuentra el modelo incluido"));
   const bytes = await r.arrayBuffer(),
     hash = await storeAsset(bytes);
   if (item.sha256 && item.sha256 !== hash)
-    throw Error("El modelo incluido no coincide con su hash");
+    throw Error(uiText("El modelo incluido no coincide con su hash"));
   const loaded = await loadGLB(await readAsset(hash));
   loaded.root.name = item.name;
   const nodes = importNodes(loaded.root, hash);

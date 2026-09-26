@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import {
   descendants,
   type LibraryScope,
@@ -102,7 +103,9 @@ export function useLibraryCommands(props: Input) {
     await refresh();
     setDialog(null);
     setNotice(
-      "Revisión guardada en la biblioteca. Comparte los archivos originales por hash.",
+      uiText(
+        "Revisión guardada en la biblioteca. Comparte los archivos originales por hash.",
+      ),
     );
   };
   const insert = async (asset: LibraryAsset) => {
@@ -155,7 +158,7 @@ export function useLibraryCommands(props: Input) {
     setDialog(null);
     setViewMode("scene");
     state.select(null);
-    setNotice("Haz clic para colocar el recurso. R gira; Esc cancela.");
+    setNotice(uiText("Haz clic para colocar el recurso. R gira; Esc cancela."));
   };
   return { register, insert };
 }

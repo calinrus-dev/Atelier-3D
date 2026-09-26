@@ -1,3 +1,4 @@
+import { t as uiText } from "../i18n";
 import {
   ACESFilmicToneMapping,
   Group,
@@ -16,7 +17,7 @@ import { disposeSource } from "../scene-core";
 export async function enterObjectAR(url: string) {
   if (!isSecureContext || !navigator.xr)
     throw Error(
-      "Abre esta publicación con HTTPS en un navegador que admita AR.",
+      uiText("Abre esta publicación con HTTPS en un navegador que admita AR."),
     );
   const overlay = document.createElement("div");
   overlay.className = "ar-session";
@@ -73,7 +74,9 @@ export async function enterObjectAR(url: string) {
     const viewer = await session.requestReferenceSpace("viewer");
     hitSource = await session.requestHitTestSource?.({ space: viewer });
     if (!hitSource)
-      throw Error("Este dispositivo no ofrece detección de superficies.");
+      throw Error(
+        uiText("Este dispositivo no ofrece detección de superficies."),
+      );
     const loaded = await new GLTFLoader().loadAsync(url);
     if (ended) {
       disposeSource(loaded.scene);

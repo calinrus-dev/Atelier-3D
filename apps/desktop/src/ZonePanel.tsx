@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import type { Project, SceneNode } from "../../../packages/document";
 export function ZonePanel({
@@ -16,16 +17,17 @@ export function ZonePanel({
   return (
     <details className="architecture-panel">
       <summary>
-        Zonas <small>{doc.zones?.length ?? 0}</small>
+        {uiText("Zonas")} <small>{doc.zones?.length ?? 0}</small>
       </summary>
       <p className="field-help">
-        Agrupa estancias para seleccionarlas juntas. Sus paredes y nombres se
-        conservan.
+        {uiText(
+          "Agrupa estancias para seleccionarlas juntas. Sus paredes y nombres se conservan.",
+        )}
       </p>
       {doc.zones?.map((zone) => (
         <div className="zone-row" key={zone.id}>
           <input
-            aria-label={`Nombre de zona ${zone.name}`}
+            aria-label={uiText("Nombre de zona {0}", [zone.name])}
             defaultValue={zone.name}
             maxLength={100}
             onBlur={(e) => {
@@ -38,23 +40,24 @@ export function ZonePanel({
           />
           <div className="row">
             <button onClick={() => onSelect(zone.roomIds)}>
-              Seleccionar {zone.roomIds.length} estancias
+              {uiText("Seleccionar")} {zone.roomIds.length}{" "}
+              {uiText("estancias")}
             </button>
             <button
-              aria-label={`Desagrupar ${zone.name}`}
+              aria-label={uiText("Desagrupar {0}", [zone.name])}
               onClick={() =>
                 commit((d) => {
                   d.zones = d.zones!.filter((z) => z.id !== zone.id);
                 })
               }
             >
-              Desagrupar
+              {uiText("Desagrupar")}
             </button>
           </div>
         </div>
       ))}
       <label>
-        Nombre de zona
+        {uiText("Nombre de zona")}
         <input
           value={name}
           maxLength={100}
@@ -95,7 +98,7 @@ export function ZonePanel({
           setMembers([]);
         }}
       >
-        Agrupar estancias
+        {uiText("Agrupar estancias")}
       </button>
     </details>
   );

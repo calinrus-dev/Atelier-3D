@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../../packages/i18n";
 import { descendants } from "../../../../packages/document";
 import { TransformSession } from "../../../../packages/scene-core/transform";
 import { Matrix4, Box3, Vector3 } from "three";
@@ -50,7 +51,7 @@ export function useObjectCommands(props: Input) {
   } = props;
   const duplicate = () => {
     if (!doc || !selected) return;
-    void run("Duplicando selección…", async () => {
+    void run(uiText("Duplicando selección…"), async () => {
       const roots = new Set(selectedRoots.map((n) => n.id));
       const ids = new Set(
         selectedRoots.flatMap((n) => [...descendants(doc.nodes, n.id)]),
@@ -120,7 +121,9 @@ export function useObjectCommands(props: Input) {
           }
           if (!found)
             throw Error(
-              "No se encontró un hueco cercano para la copia. Libera espacio o elige otra ubicación.",
+              uiText(
+                "No se encontró un hueco cercano para la copia. Libera espacio o elige otra ubicación.",
+              ),
             );
         } finally {
           candidate.dispose();
@@ -169,7 +172,7 @@ export function useObjectCommands(props: Input) {
       transformLocked(doc.nodes, roomId)
     )
       throw Error(
-        "Selecciona una pieza desbloqueada y una estancia disponible",
+        uiText("Selecciona una pieza desbloqueada y una estancia disponible"),
       );
     if (source.parentId === roomId) return;
     const next = structuredClone(doc),
@@ -208,7 +211,9 @@ export function useObjectCommands(props: Input) {
       }
       if (!found)
         throw Error(
-          "No hay un hueco libre para esta pieza en la estancia. Revisa sus medidas y el espacio disponible.",
+          uiText(
+            "No hay un hueco libre para esta pieza en la estancia. Revisa sus medidas y el espacio disponible.",
+          ),
         );
       state.commit((d) => {
         const n = d.nodes.find((n) => n.id === id)!;

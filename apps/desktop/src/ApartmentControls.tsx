@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import type { Project, SceneNode } from "../../../packages/document";
 import { defaultRoom } from "../../../packages/document";
@@ -99,12 +100,15 @@ export function ApartmentControls({
   return (
     <details className="architecture-panel" open>
       <summary>
-        Piso y conexiones <small>{rooms.length} estancias</small>
+        {uiText("Piso y conexiones")}{" "}
+        <small>
+          {rooms.length} {uiText("estancias")}
+        </small>
       </summary>
       <svg
         className="apartment-plan"
         viewBox="0 0 280 150"
-        aria-label="Distribución del piso"
+        aria-label={uiText("Distribución del piso")}
       >
         {cells.map((c, i) => (
           <rect
@@ -138,12 +142,13 @@ export function ApartmentControls({
         })}
       </svg>
       <p className="field-help">
-        Las estancias se recorren sin combinarlas. Conecta una puerta; combina
-        solo para retirar la separación.
+        {uiText(
+          "Las estancias se recorren sin combinarlas. Conecta una puerta; combina solo para retirar la separación.",
+        )}
       </p>
       <div className="double">
         <NumberField
-          label="Ancho nueva estancia"
+          label={uiText("Ancho nueva estancia")}
           unit="m"
           value={width}
           onChange={(v) => {
@@ -152,7 +157,7 @@ export function ApartmentControls({
           }}
         />
         <NumberField
-          label="Fondo nueva estancia"
+          label={uiText("Fondo nueva estancia")}
           unit="m"
           value={depth}
           onChange={(v) => {
@@ -162,16 +167,16 @@ export function ApartmentControls({
         />
       </div>
       <label>
-        Añadir junto a esta estancia
+        {uiText("Añadir junto a esta estancia")}
         <select value={side} onChange={(e) => setSide(e.target.value as Side)}>
           {(["east", "west", "north", "south"] as const).map((s, i) => (
             <option key={s} value={s}>
               {
                 [
-                  "Derecha · este",
-                  "Izquierda · oeste",
-                  "Arriba · norte",
-                  "Abajo · sur",
+                  uiText("Derecha · este"),
+                  uiText("Izquierda · oeste"),
+                  uiText("Arriba · norte"),
+                  uiText("Abajo · sur"),
                 ][i]
               }
             </option>
@@ -179,12 +184,12 @@ export function ApartmentControls({
         </select>
       </label>
       <button disabled={busy} onClick={() => void add()}>
-        {busy ? "Creando…" : "+ Añadir estancia contigua"}
+        {busy ? "Creando…" : uiText("+ Añadir estancia contigua")}
       </button>
       {others.length > 0 && (
         <>
           <label>
-            Conectar con
+            {uiText("Conectar con")}
             <select
               value={targetId}
               onChange={(e) => setTarget(e.target.value)}
@@ -202,7 +207,7 @@ export function ApartmentControls({
                 action(() => commit((d) => connectRooms(d, room.id, targetId!)))
               }
             >
-              Abrir puerta común
+              {uiText("Abrir puerta común")}
             </button>
             <button
               onClick={() =>
@@ -222,30 +227,36 @@ export function ApartmentControls({
                 })
               }
             >
-              Combinar{" "}
+              {uiText("Combinar")}{" "}
               {combineIds.length >= 2
-                ? `${combineIds.length} estancias`
+                ? uiText("{0} estancias", [combineIds.length])
                 : "ambas"}
             </button>
           </div>
         </>
       )}
       <small>
-        {roomArea(room.roomConfig!).toFixed(2)} m² · cota{" "}
-        {room.matrix[13].toFixed(2)} m · Ctrl+Z deshace
+        {roomArea(room.roomConfig!).toFixed(2)} {uiText("m² · cota")}{" "}
+        {room.matrix[13].toFixed(2)} {uiText("m · Ctrl+Z deshace")}
       </small>
       {proposal && (
         <div className="operation-preview">
-          <strong>Combinar {proposal.count} estancias</strong>
+          <strong>
+            {uiText("Combinar")} {proposal.count} {uiText("estancias")}
+          </strong>
           <p>
-            Se retirarán las separaciones interiores. El resultado tendrá{" "}
+            {uiText(
+              "Se retirarán las separaciones interiores. El resultado tendrá",
+            )}{" "}
             {roomArea(
               proposal.doc.nodes.find((n) => n.id === proposal.id)!.roomConfig!,
             ).toFixed(2)}{" "}
-            m². Muebles, luces y huecos exteriores se conservan.
+            {uiText("m². Muebles, luces y huecos exteriores se conservan.")}
           </p>
           <div className="row">
-            <button onClick={() => setProposal(null)}>Cancelar</button>
+            <button onClick={() => setProposal(null)}>
+              {uiText("Cancelar")}
+            </button>
             <button
               className="primary"
               onClick={() =>
@@ -253,7 +264,9 @@ export function ApartmentControls({
                   commit((d) => {
                     if (JSON.stringify(d) !== proposal.base)
                       throw Error(
-                        "El proyecto cambió; vuelve a revisar la combinación.",
+                        uiText(
+                          "El proyecto cambió; vuelve a revisar la combinación.",
+                        ),
                       );
                     Object.assign(d, proposal.doc);
                   });
@@ -262,7 +275,7 @@ export function ApartmentControls({
                 })
               }
             >
-              Aplicar combinación
+              {uiText("Aplicar combinación")}
             </button>
           </div>
         </div>

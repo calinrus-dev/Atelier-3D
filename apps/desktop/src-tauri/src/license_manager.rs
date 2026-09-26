@@ -58,16 +58,16 @@ fn backup_authority(password: &str) -> Result<serde_json::Value> {
         return Err("La copia supera 20 MB".into());
     }
     let encrypted = issuer_backup::encrypt(&bytes, password)?;
-    // Verify before opening the save dialog; a failed operation cannot publish a bad backup.
+    // Verify before publishing the backup; never overwrite a previous recovery copy.
     if issuer_backup::decrypt(&encrypted, password)?.as_slice() != bytes.as_slice() {
         return Err("No se pudo verificar la copia".into());
     }
-    let target = rfd::FileDialog::new()
-        .set_title("Guardar copia cifrada de autoridad")
-        .set_file_name("Atelier-autoridad.atelier-authority")
-        .add_filter("Autoridad cifrada", &["atelier-authority"])
-        .save_file()
-        .ok_or("Operación cancelada")?;
+    let backups = dir.join("Copias");
+    fs::create_dir_all(&backups).map_err(|e| e.to_string())?;
+    let target = backups.join(format!(
+        "Atelier-autoridad-{}.atelier-authority",
+        uuid::Uuid::new_v4()
+    ));
     write_synced(&target, &encrypted)?;
     Ok(serde_json::json!({"path":target,"licenses":contents.licenses.len()}))
 }

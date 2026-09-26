@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "../../../packages/document";
 import { AssetCache, buildScene } from "../../../packages/scene-core";
@@ -80,14 +81,18 @@ export function PhotoPanel({
       if (mounted.current)
         setMessage(
           abort.signal.aborted
-            ? "Captura pausada. Puedes continuar o guardar las muestras completas."
-            : "Captura preparada. Puedes continuar refinando o guardar la foto.",
+            ? uiText(
+                "Captura pausada. Puedes continuar o guardar las muestras completas.",
+              )
+            : uiText(
+                "Captura preparada. Puedes continuar refinando o guardar la foto.",
+              ),
         );
     } catch (error) {
       if (mounted.current)
         setMessage(
           abort.signal.aborted
-            ? "Preparación cancelada. Puedes iniciar una nueva captura."
+            ? uiText("Preparación cancelada. Puedes iniciar una nueva captura.")
             : String(error),
         );
       release();
@@ -109,7 +114,7 @@ export function PhotoPanel({
             exportId: result.id,
             path: result.path,
             projectId: frozen.id,
-            name: `${frozen.name} · Foto HD`,
+            name: uiText("{0} · Foto HD", [frozen.name]),
             kind: "png",
             room: "Captura de cámara",
             render: {
@@ -121,7 +126,9 @@ export function PhotoPanel({
           },
         });
       if (mounted.current)
-        setMessage("Foto PNG guardada en el historial de exportaciones.");
+        setMessage(
+          uiText("Foto PNG guardada en el historial de exportaciones."),
+        );
     } catch (error) {
       if (mounted.current) setMessage(String(error));
     } finally {
@@ -134,61 +141,64 @@ export function PhotoPanel({
     <div className="photo-panel">
       <div className="row">
         <label>
-          Resolución
+          {uiText("Resolución")}
           <select
+            aria-label={uiText("Resolución")}
             value={resolution}
             disabled={busy || !!photo.current}
             onChange={(e) => setResolution(e.target.value)}
           >
-            <option value="1280x720">1280 × 720</option>
-            <option value="1920x1080">1920 × 1080</option>
-            <option value="2560x1440">2560 × 1440</option>
-            <option value="1080x1080">1080 × 1080</option>
+            <option value="1280x720">{uiText("1280 × 720")}</option>
+            <option value="1920x1080">{uiText("1920 × 1080")}</option>
+            <option value="2560x1440">{uiText("2560 × 1440")}</option>
+            <option value="1080x1080">{uiText("1080 × 1080")}</option>
           </select>
         </label>
         <label>
-          Acumular durante
+          {uiText("Acumular durante")}
           <select
+            aria-label={uiText("Acumular durante")}
             value={seconds}
             disabled={busy}
             onChange={(e) => setSeconds(Number(e.target.value))}
           >
-            <option value={5}>5 segundos</option>
-            <option value={10}>10 segundos</option>
-            <option value={30}>30 segundos</option>
-            <option value={60}>60 segundos</option>
+            <option value={5}>{uiText("5 segundos")}</option>
+            <option value={10}>{uiText("10 segundos")}</option>
+            <option value={30}>{uiText("30 segundos")}</option>
+            <option value={60}>{uiText("60 segundos")}</option>
           </select>
         </label>
       </div>
       <div
         className="photo-preview"
         ref={host}
-        aria-label="Previsualización de foto HD"
+        aria-label={uiText("Previsualización de foto HD")}
       />
       {progress && (
         <div className="photo-progress">
           <span>
             {progress.stage === "prepare"
-              ? "Preparando escena y GPU"
-              : "Acumulando luz"}{" "}
-            · {Math.floor(samples)} muestras · {progress.seconds.toFixed(1)} s
+              ? uiText("Preparando escena y GPU")
+              : uiText("Acumulando luz")}{" "}
+            · {Math.floor(samples)} {uiText("muestras ·")}{" "}
+            {progress.seconds.toFixed(1)} s
           </span>
           <progress
             max={1}
             value={progress.fraction}
-            aria-label="Progreso de captura"
+            aria-label={uiText("Progreso de captura")}
           />
         </div>
       )}
       <p className="field-help">
-        La foto usa la cámara y el estado al abrir este panel. El tiempo de
-        preparación y el ruido final dependen de la escena y la GPU. Puedes
-        añadir muestras sin empezar de nuevo.
+        {uiText(
+          "La foto usa la cámara y el estado al abrir este panel. El tiempo de preparación y el ruido final dependen de la escena y la GPU. Puedes añadir muestras sin empezar de nuevo.",
+        )}
       </p>
       {message && <p role="status">{message}</p>}
       {!!photo.current?.warnings.length && (
         <details>
-          <summary>Adaptaciones de materiales</summary>
+          <summary>{uiText("Adaptaciones de materiales")}</summary>
           {[...new Set(photo.current.warnings)].map((w) => (
             <p key={w}>{w}</p>
           ))}
@@ -205,20 +215,24 @@ export function PhotoPanel({
             setMessage("");
           }}
         >
-          Nueva captura
+          {uiText("Nueva captura")}
         </button>
         {busy ? (
-          <button onClick={() => controller.current?.abort()}>Pausar</button>
+          <button onClick={() => controller.current?.abort()}>
+            {uiText("Pausar")}
+          </button>
         ) : (
           <button className="primary" onClick={() => void refine()}>
-            {samples >= 1 ? "Continuar refinando" : "Capturar foto HD"}
+            {samples >= 1
+              ? uiText("Continuar refinando")
+              : uiText("Capturar foto HD")}
           </button>
         )}
         <button
           disabled={busy || samples < 1 || !photo.current}
           onClick={() => void save()}
         >
-          Guardar PNG
+          {uiText("Guardar PNG")}
         </button>
       </div>
     </div>

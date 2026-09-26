@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { AudioPanel } from "./AudioPanel";
 import { FilmTimeline } from "./FilmTimeline";
 import { ShotEvents } from "./ShotEvents";
@@ -138,20 +139,25 @@ function FilmPreview({
   return (
     <div className="film-preview">
       <div className="film-screen">
-        <canvas ref={canvas} aria-label="Previsualización de la secuencia" />
+        <canvas
+          ref={canvas}
+          aria-label={uiText("Previsualización de la secuencia")}
+        />
         {!ready && (
           <span>
             {error ||
               (!duration
-                ? "Activa o añade un plano"
-                : "Preparando previsualización…")}
+                ? uiText("Activa o añade un plano")
+                : uiText("Preparando previsualización…"))}
           </span>
         )}
       </div>
       <div className="film-playback">
         <button
           disabled={!ready}
-          aria-label={active ? "Pausar secuencia" : "Reproducir secuencia"}
+          aria-label={
+            active ? uiText("Pausar secuencia") : uiText("Reproducir secuencia")
+          }
           onClick={() => {
             if (clock.current >= duration) clock.current = 0;
             playing.current = !playing.current;
@@ -161,7 +167,7 @@ function FilmPreview({
           {active ? "Ⅱ" : "▶"}
         </button>
         <input
-          aria-label="Tiempo de secuencia"
+          aria-label={uiText("Tiempo de secuencia")}
           type="range"
           min="0"
           max={duration || 1}
@@ -179,7 +185,7 @@ function FilmPreview({
           {time.toFixed(1)} / {duration.toFixed(1)} s
         </span>
       </div>
-      <small>{shot?.name ?? "Añade un plano para empezar"}</small>
+      <small>{shot?.name ?? uiText("Añade un plano para empezar")}</small>
       {error && <p role="alert">{error}</p>}
     </div>
   );
@@ -242,10 +248,11 @@ export function FilmPanel({
           time={time}
         />
         <details className="film-recipes">
-          <summary>Plantillas de recorrido</summary>
+          <summary>{uiText("Plantillas de recorrido")}</summary>
           <p className="field-help">
-            Elige estancias y orden. Cada plantilla crea planos que podrás
-            ajustar. Se añaden a la secuencia actual.
+            {uiText(
+              "Elige estancias y orden. Cada plantilla crea planos que podrás ajustar. Se añaden a la secuencia actual.",
+            )}
           </p>
           <div className="film-rooms">
             {ordered.map((id, i) => {
@@ -270,7 +277,7 @@ export function FilmPanel({
                     </label>
                     <button
                       disabled={!i}
-                      aria-label={`Subir ${r.name}`}
+                      aria-label={uiText("Subir {0}", [r.name])}
                       onClick={() =>
                         setOrdered((a) => {
                           const b = [...a];
@@ -283,7 +290,7 @@ export function FilmPanel({
                     </button>
                     <button
                       disabled={i === ordered.length - 1}
-                      aria-label={`Bajar ${r.name}`}
+                      aria-label={uiText("Bajar {0}", [r.name])}
                       onClick={() =>
                         setOrdered((a) => {
                           const b = [...a];
@@ -339,19 +346,19 @@ export function FilmPanel({
           </div>
         </details>
         <p className="field-help">
-          La previsualización usa las mismas cámaras y transiciones que el
-          exportador. Revisa los planos interiores: una trayectoria automática
-          puede atravesar un mueble.
+          {uiText(
+            "La previsualización usa las mismas cámaras y transiciones que el exportador. Revisa los planos interiores: una trayectoria automática puede atravesar un mueble.",
+          )}
         </p>
       </div>
       <div className="film-right">
         <div className="film-add">
           <select
-            aria-label="Destino del nuevo plano"
+            aria-label={uiText("Destino del nuevo plano")}
             value={target}
             onChange={(e) => setTarget(e.target.value)}
           >
-            <option value="">Escena completa</option>
+            <option value="">{uiText("Escena completa")}</option>
             {targets.map((n) => (
               <option key={n.id} value={n.id}>
                 {n.name}
@@ -359,7 +366,7 @@ export function FilmPanel({
             ))}
           </select>
           <select
-            aria-label="Plantilla de plano"
+            aria-label={uiText("Plantilla de plano")}
             value={preset}
             onChange={(e) => setPreset(e.target.value as Shot["preset"])}
           >
@@ -372,7 +379,7 @@ export function FilmPanel({
               ))}
           </select>
           <button disabled={shots.length >= 60} onClick={add}>
-            + Añadir plano
+            {uiText("+ Añadir plano")}
           </button>
           <button
             disabled={shots.length >= 60}
@@ -383,7 +390,7 @@ export function FilmPanel({
               ])
             }
           >
-            Capturar vista actual
+            {uiText("Capturar vista actual")}
           </button>
         </div>
         <ol className="shot-list">
@@ -391,13 +398,13 @@ export function FilmPanel({
             <li key={s.id} className={!s.enabled ? "shot-disabled" : ""}>
               <div className="shot-heading">
                 <input
-                  aria-label={`Incluir plano ${i + 1}`}
+                  aria-label={uiText("Incluir plano {0}", [i + 1])}
                   type="checkbox"
                   checked={s.enabled}
                   onChange={(e) => edit(s.id, { enabled: e.target.checked })}
                 />
                 <input
-                  aria-label={`Nombre del plano ${i + 1}`}
+                  aria-label={uiText("Nombre del plano {0}", [i + 1])}
                   key={s.name}
                   defaultValue={s.name}
                   maxLength={100}
@@ -411,20 +418,20 @@ export function FilmPanel({
                 />
                 <button
                   disabled={!i}
-                  aria-label={`Subir plano ${i + 1}`}
+                  aria-label={uiText("Subir plano {0}", [i + 1])}
                   onClick={() => move(i, -1)}
                 >
                   ↑
                 </button>
                 <button
                   disabled={i === shots.length - 1}
-                  aria-label={`Bajar plano ${i + 1}`}
+                  aria-label={uiText("Bajar plano {0}", [i + 1])}
                   onClick={() => move(i, 1)}
                 >
                   ↓
                 </button>
                 <button
-                  aria-label={`Eliminar plano ${i + 1}`}
+                  aria-label={uiText("Eliminar plano {0}", [i + 1])}
                   onClick={() => onChange(shots.filter((x) => x.id !== s.id))}
                 >
                   ×
@@ -432,15 +439,15 @@ export function FilmPanel({
               </div>
               <div className="shot-fields">
                 <label>
-                  Destino
+                  {uiText("Destino")}
                   <select
-                    aria-label={`Destino del plano ${i + 1}`}
+                    aria-label={uiText("Destino del plano {0}", [i + 1])}
                     value={s.targetId ?? ""}
                     onChange={(e) =>
                       edit(s.id, { targetId: e.target.value || null })
                     }
                   >
-                    <option value="">Escena completa</option>
+                    <option value="">{uiText("Escena completa")}</option>
                     {targets.map((n) => (
                       <option key={n.id} value={n.id}>
                         {n.name}
@@ -449,9 +456,9 @@ export function FilmPanel({
                   </select>
                 </label>
                 <label>
-                  Cámara
+                  {uiText("Cámara")}
                   <select
-                    aria-label={`Cámara del plano ${i + 1}`}
+                    aria-label={uiText("Cámara del plano {0}", [i + 1])}
                     value={s.preset}
                     onChange={(e) =>
                       edit(s.id, { preset: e.target.value as Shot["preset"] })
@@ -471,19 +478,19 @@ export function FilmPanel({
                   </select>
                 </label>
                 <NumberField
-                  label={`Duración del plano ${i + 1}`}
+                  label={uiText("Duración del plano {0}", [i + 1])}
                   value={s.duration}
                   unit="s"
                   onChange={(duration) => {
                     if (duration < 1 || duration > 30)
-                      throw Error("Entre 1 y 30 s por plano");
+                      throw Error(uiText("Entre 1 y 30 s por plano"));
                     edit(s.id, { duration });
                   }}
                 />
                 <label>
-                  Entrada
+                  {uiText("Entrada")}
                   <select
-                    aria-label={`Transición del plano ${i + 1}`}
+                    aria-label={uiText("Transición del plano {0}", [i + 1])}
                     value={s.transition}
                     onChange={(e) =>
                       edit(s.id, {
@@ -491,9 +498,11 @@ export function FilmPanel({
                       })
                     }
                   >
-                    <option value="cut">Corte</option>
-                    <option value="dissolve">Fundido cruzado</option>
-                    <option value="fade">Fundido a oscuro</option>
+                    <option value="cut">{uiText("Corte")}</option>
+                    <option value="dissolve">
+                      {uiText("Fundido cruzado")}
+                    </option>
+                    <option value="fade">{uiText("Fundido a oscuro")}</option>
                   </select>
                 </label>
               </div>
@@ -503,9 +512,9 @@ export function FilmPanel({
                 change={(events) => edit(s.id, { events })}
               />
               <details className="shot-adjust">
-                <summary>Cámara, arquitectura y movimiento</summary>
+                <summary>{uiText("Cámara, arquitectura y movimiento")}</summary>
                 <label>
-                  Paredes en el plano
+                  {uiText("Paredes en el plano")}
                   <select
                     value={s.architecture ?? "stable"}
                     onChange={(e) =>
@@ -514,9 +523,15 @@ export function FilmPanel({
                       })
                     }
                   >
-                    <option value="stable">Vista abierta estable</option>
-                    <option value="closed">Arquitectura completa</option>
-                    <option value="dynamic">Ocultación según cámara</option>
+                    <option value="stable">
+                      {uiText("Vista abierta estable")}
+                    </option>
+                    <option value="closed">
+                      {uiText("Arquitectura completa")}
+                    </option>
+                    <option value="dynamic">
+                      {uiText("Ocultación según cámara")}
+                    </option>
                   </select>
                 </label>
                 {["path", "walk"].includes(s.preset) && (
@@ -528,40 +543,40 @@ export function FilmPanel({
                         edit(s.id, { walkBob: e.target.checked })
                       }
                     />
-                    Balanceo muy suave
+                    {uiText("Balanceo muy suave")}
                   </label>
                 )}
                 <div className="triple">
                   <NumberField
-                    label={`Altura del plano ${i + 1}`}
+                    label={uiText("Altura del plano {0}", [i + 1])}
                     value={s.height}
                     unit="m"
                     disabled={s.preset === "saved"}
                     onChange={(height) => {
                       if (height < 0.5 || height > 30)
-                        throw Error("Entre 0,5 y 30 m");
+                        throw Error(uiText("Entre 0,5 y 30 m"));
                       edit(s.id, { height });
                     }}
                   />
                   <NumberField
-                    label={`Ángulo del plano ${i + 1}`}
+                    label={uiText("Ángulo del plano {0}", [i + 1])}
                     value={s.angle}
                     unit="°"
                     disabled={s.preset === "saved"}
                     onChange={(angle) => {
                       if (angle < -180 || angle > 180)
-                        throw Error("Entre -180° y 180°");
+                        throw Error(uiText("Entre -180° y 180°"));
                       edit(s.id, { angle });
                     }}
                   />
                   <NumberField
-                    label={`Distancia del plano ${i + 1}`}
+                    label={uiText("Distancia del plano {0}", [i + 1])}
                     value={s.distance}
                     unit="×"
                     disabled={s.preset === "saved"}
                     onChange={(distance) => {
                       if (distance < 0.35 || distance > 3)
-                        throw Error("Entre 0,35× y 3×");
+                        throw Error(uiText("Entre 0,35× y 3×"));
                       edit(s.id, { distance });
                     }}
                   />
@@ -573,7 +588,7 @@ export function FilmPanel({
         {commit && <AudioPanel doc={doc} cache={cache} commit={commit} />}
         <div className="film-summary">
           <span>
-            {shots.filter((s) => s.enabled).length} planos ·{" "}
+            {shots.filter((s) => s.enabled).length} {uiText("planos ·")}{" "}
             <strong>{filmDuration(shots).toFixed(1)} s</strong>
           </span>
           <button
@@ -583,11 +598,13 @@ export function FilmPanel({
             }
             onClick={onExport}
           >
-            Exportar secuencia…
+            {uiText("Exportar secuencia…")}
           </button>
         </div>
         {filmDuration(shots) > 180 && (
-          <p role="alert">Reduce la secuencia a 180 segundos para exportar.</p>
+          <p role="alert">
+            {uiText("Reduce la secuencia a 180 segundos para exportar.")}
+          </p>
         )}
       </div>
     </div>

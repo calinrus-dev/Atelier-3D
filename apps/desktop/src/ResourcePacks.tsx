@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useState } from "react";
 import type { LibraryAsset } from "../../../packages/document";
 import {
@@ -32,8 +33,9 @@ export function ResourcePacks({
   if (!native)
     return (
       <p>
-        Los paquetes portables de recursos se gestionan desde la aplicación de
-        escritorio.
+        {uiText(
+          "Los paquetes portables de recursos se gestionan desde la aplicación de escritorio.",
+        )}
       </p>
     );
   return (
@@ -47,15 +49,15 @@ export function ResourcePacks({
           })
         }
       >
-        Abrir paquete .atelierpack…
+        {uiText("Abrir paquete .atelierpack…")}
       </button>
       {pending.length > 0 && (
         <section>
-          <h3>Recursos del paquete</h3>
+          <h3>{uiText("Recursos del paquete")}</h3>
           <ul>
             {pending.map((a) => (
               <li key={a.id}>
-                {a.name} · {a.nodes.length} nodos
+                {a.name} · {a.nodes.length} {uiText("nodos")}
               </li>
             ))}
           </ul>
@@ -73,7 +75,10 @@ export function ResourcePacks({
                     }
                     setPending([]);
                     setMessage(
-                      `${saved} recursos añadidos a tu biblioteca personal.`,
+                      uiText(
+                        "{0} recursos añadidos a tu biblioteca personal.",
+                        [saved],
+                      ),
                     );
                   } finally {
                     if (saved) {
@@ -84,18 +89,19 @@ export function ResourcePacks({
                 })
               }
             >
-              Añadir {pending.length} recursos
+              {uiText("Añadir")} {pending.length} {uiText("recursos")}
             </button>
             <button disabled={busy} onClick={() => setPending([])}>
-              Descartar
+              {uiText("Descartar")}
             </button>
           </div>
         </section>
       )}
-      <h3>Crear paquete de mi biblioteca</h3>
+      <h3>{uiText("Crear paquete de mi biblioteca")}</h3>
       <p className="field-help">
-        Incluye los modelos, materiales y créditos. Los recursos se importan
-        como copias nuevas en el otro equipo.
+        {uiText(
+          "Incluye los modelos, materiales y créditos. Los recursos se importan como copias nuevas en el otro equipo.",
+        )}
       </p>
       <div className="pack-list">
         {library.map((a) => (
@@ -119,7 +125,9 @@ export function ResourcePacks({
       </div>
       {!library.length && (
         <p>
-          Guarda una pieza o un conjunto en tu biblioteca para crear un paquete.
+          {uiText(
+            "Guarda una pieza o un conjunto en tu biblioteca para crear un paquete.",
+          )}
         </p>
       )}
       <button
@@ -133,11 +141,13 @@ export function ResourcePacks({
               path = await invoke<string | null>("resource_pack_save", {
                 document,
               });
-            if (path) setMessage(`Paquete guardado: ${path}`);
+            if (path) setMessage(uiText("Paquete guardado: {0}", [path]));
           })
         }
       >
-        {busy ? "Procesando…" : `Guardar paquete · ${chosen.size} recursos`}
+        {busy
+          ? "Procesando…"
+          : uiText("Guardar paquete · {0} recursos", [chosen.size])}
       </button>
       <p role="status">{message}</p>
       {error && <p role="alert">{error}</p>}

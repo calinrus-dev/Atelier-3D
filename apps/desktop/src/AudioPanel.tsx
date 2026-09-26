@@ -1,3 +1,4 @@
+import { t as uiText } from "../../../packages/i18n";
 import { useRef, useState } from "react";
 import type { Project, SceneNode } from "../../../packages/document";
 import type { AudioSource } from "../../../packages/document/audio";
@@ -91,8 +92,8 @@ export function AudioPanel({
   return (
     <details className="model-metadata">
       <summary>
-        {node ? "Sonido espacial" : "Pista de audio"}
-        <small>{audio ? "Configurado" : "Sin pista"}</small>
+        {node ? uiText("Sonido espacial") : uiText("Pista de audio")}
+        <small>{audio ? uiText("Configurado") : uiText("Sin pista")}</small>
       </summary>
       <input
         ref={input}
@@ -105,7 +106,11 @@ export function AudioPanel({
         }}
       />
       <button disabled={busy} onClick={() => input.current?.click()}>
-        {busy ? "Preparando…" : audio ? "Sustituir audio" : "Importar audio…"}
+        {busy
+          ? "Preparando…"
+          : audio
+            ? uiText("Sustituir audio")
+            : uiText("Importar audio…")}
       </button>
       {audio && (
         <>
@@ -116,7 +121,7 @@ export function AudioPanel({
               checked={audio.enabled}
               onChange={(e) => change({ enabled: e.target.checked })}
             />
-            Habilitado
+            {uiText("Habilitado")}
           </label>
           <label className="check">
             <input
@@ -124,10 +129,10 @@ export function AudioPanel({
               checked={audio.loop}
               onChange={(e) => change({ loop: e.target.checked })}
             />
-            Repetir
+            {uiText("Repetir")}
           </label>
           <NumberField
-            label="Volumen"
+            label={uiText("Volumen")}
             min={0}
             max={1}
             value={audio.volume}
@@ -135,7 +140,7 @@ export function AudioPanel({
           />
           {node && (
             <NumberField
-              label="Distancia de referencia"
+              label={uiText("Distancia de referencia")}
               unit="m"
               min={0.1}
               max={100}
@@ -144,7 +149,7 @@ export function AudioPanel({
             />
           )}
           <NumberField
-            label="Entrada en vídeo"
+            label={uiText("Entrada en vídeo")}
             unit="s"
             min={0}
             max={180}
@@ -152,7 +157,7 @@ export function AudioPanel({
             onChange={(start) => change({ start })}
           />
           <NumberField
-            label="Comenzar el archivo en"
+            label={uiText("Comenzar el archivo en")}
             unit="s"
             min={0}
             max={180}
@@ -161,17 +166,23 @@ export function AudioPanel({
           />
           <div className="toolbar">
             <button disabled={busy} onClick={() => void preview()}>
-              Escuchar 5 s
+              {uiText("Escuchar 5 s")}
             </button>
-            <button onClick={() => change(null)}>Retirar audio</button>
+            <button onClick={() => change(null)}>
+              {uiText("Retirar audio")}
+            </button>
           </div>
         </>
       )}
       <small>
         {node
-          ? "Se escucha al recorrer o presentar y se mezcla según la cámara al exportar vídeo."
-          : "Se incorpora al vídeo cuando activas Audio en la exportación."}{" "}
-        Hasta 180 s; archivo incluido en el proyecto.
+          ? uiText(
+              "Se escucha al recorrer o presentar y se mezcla según la cámara al exportar vídeo.",
+            )
+          : uiText(
+              "Se incorpora al vídeo cuando activas Audio en la exportación.",
+            )}{" "}
+        {uiText("Hasta 180 s; archivo incluido en el proyecto.")}
       </small>
       {error && <p role="alert">{error}</p>}
     </details>

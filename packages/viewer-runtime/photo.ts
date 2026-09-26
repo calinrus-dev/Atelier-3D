@@ -62,6 +62,7 @@ export class PhotoRenderer {
   private disposed = false;
   private lost = false;
   private prepared = false;
+  private completedGpuTile = false;
   readonly started = performance.now();
   constructor(
     readonly root: Object3D,
@@ -241,7 +242,7 @@ export class PhotoRenderer {
     this.worker = undefined;
     worker?.dispose();
   }
-  private async drainGpu() {
+  private async drainGpu(signal: AbortSignal) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fence) {
@@ -257,10 +258,23 @@ export class PhotoRenderer {
     try {
       for (;;) {
         this.check();
+        // There is no completed preview to preserve during the initial draw.
+        // Let cancellation release this context instead of waiting for a slow
+        // driver's compilation deadline.
+        if (!this.completedGpuTile) signal.throwIfAborted();
         const result = gl.clientWaitSync(fence, 0, 0);
-        if (result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED)
+        if (
+          result === gl.ALREADY_SIGNALED ||
+          result === gl.CONDITION_SATISFIED
+        ) {
+          this.completedGpuTile = true;
           return;
-        if (result === gl.WAIT_FAILED || performance.now() - started > 15000)
+        }
+        // Drivers can defer shader compilation until the first actual draw.
+        // Keep that first tile under the preparation budget; subsequent tiles
+        // retain the shorter deadline and the same queue backpressure.
+        const timeout = this.completedGpuTile ? 15000 : 90000;
+        if (result === gl.WAIT_FAILED || performance.now() - started > timeout)
           throw Error(
             uiText(
               "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
@@ -477,11 +491,15 @@ export class PhotoRenderer {
     do {
       this.check();
       if (signal.aborted) return;
+      const previousSamples = this.samples;
       this.tracer.renderSample();
       // renderSample submits work; it does not wait for it. Without a fence
       // the CPU can queue hundreds of expensive tiles and reset the driver,
       // losing both the photo and the editor's WebGL contexts.
-      await this.drainGpu();
+      // Shader compilation can take longer than a tile on a software GPU.
+      // renderSample also runs while compiling, without submitting a sample;
+      // leave that work under the preparation deadline, not the tile deadline.
+      if (this.samples > previousSamples) await this.drainGpu(signal);
       if (!renderingStarted && this.samples > initial)
         renderingStarted = performance.now();
       const elapsed = renderingStarted

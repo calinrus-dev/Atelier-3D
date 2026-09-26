@@ -19,7 +19,10 @@ export async function photoAcceptance() {
   const photo = make();
   let samples = 0,
     refined = 0,
-    pngBytes = 0;
+    pngBytes = 0,
+    pngWidth = 0,
+    pngHeight = 0,
+    distinctColors = 0;
   try {
     const signal = new AbortController().signal;
     await photo.prepare(signal, () => {});
@@ -27,7 +30,24 @@ export async function photoAcceptance() {
     samples = photo.samples;
     await photo.refine(0.1, signal, () => {});
     refined = photo.samples;
-    pngBytes = (await photo.png()).byteLength;
+    const png = await photo.png();
+    pngBytes = png.byteLength;
+    const bitmap = await createImageBitmap(
+      new Blob([new Uint8Array(png)], { type: "image/png" }),
+    );
+    pngWidth = bitmap.width;
+    pngHeight = bitmap.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = pngWidth;
+    canvas.height = pngHeight;
+    const context = canvas.getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    bitmap.close();
+    const pixels = context.getImageData(0, 0, pngWidth, pngHeight).data;
+    const colors = new Set<number>();
+    for (let i = 0; i < pixels.length; i += 4)
+      colors.add((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]);
+    distinctColors = colors.size;
   } finally {
     photo.dispose();
   }
@@ -50,5 +70,13 @@ export async function photoAcceptance() {
     geometry.dispose();
     material.dispose();
   }
-  return { samples, refined, pngBytes, aborted };
+  return {
+    samples,
+    refined,
+    pngBytes,
+    pngWidth,
+    pngHeight,
+    distinctColors,
+    aborted,
+  };
 }

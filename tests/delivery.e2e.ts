@@ -15,6 +15,8 @@ test("foto progresiva: refinar, PNG y cancelar antes de cerrar", async ({
   expect(result.samples).toBeGreaterThanOrEqual(1);
   expect(result.refined).toBeGreaterThan(result.samples);
   expect(result.pngBytes).toBeGreaterThan(1000);
+  expect([result.pngWidth, result.pngHeight]).toEqual([320, 180]);
+  expect(result.distinctColors).toBeGreaterThan(16);
   expect(result.aborted).toBe(true);
   expect(errors).toEqual([]);
 });

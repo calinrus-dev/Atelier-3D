@@ -74,6 +74,33 @@ it("rejected edits preserve document, selection, history and saved revision", ()
   }
 });
 
+it("undo and redo retain existing selections and prune objects absent from the restored revision", () => {
+  useEditor.getState().open(fixture());
+  useEditor.getState().selectMany(["n1", "n2"]);
+  useEditor.getState().commit((d) => {
+    d.nodes[2].matrix[12] = 0.1;
+  });
+  useEditor.getState().undo();
+  expect(useEditor.getState().selection).toEqual(["n1", "n2"]);
+  expect(useEditor.getState().selected).toBe("n2");
+  useEditor.getState().redo();
+  expect(useEditor.getState().selection).toEqual(["n1", "n2"]);
+
+  let copy = "";
+  useEditor.getState().commit((d) => {
+    copy = duplicateNodes(d, ["n2"])[0];
+  });
+  useEditor.getState().selectMany(["n1", copy]);
+  useEditor.getState().undo();
+  expect(useEditor.getState().selection).toEqual(["n1"]);
+  expect(useEditor.getState().selected).toBe("n1");
+  useEditor.getState().redo();
+  expect(useEditor.getState().selection).toEqual(["n1"]);
+  expect(
+    useEditor.getState().document!.nodes.some((node) => node.id === copy),
+  ).toBe(true);
+});
+
 it("domain duplication and scenario capture remain independent when called inside a draft", () => {
   useEditor.getState().open(fixture());
   let id = "";

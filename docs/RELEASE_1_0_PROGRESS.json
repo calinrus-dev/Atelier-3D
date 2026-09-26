@@ -64,7 +64,9 @@
       "status": "in_progress",
       "evidence": [
         "Exportación de vídeo extraída a video-export.ts, con escena congelada, recuperación y limpieza explícita.",
-        "Historial con Immer y ramas compartidas; validación local para atributos sin referencias, completa en cambios estructurales. useVideoExport y progreso aislado del App. Suite 130/130; tutorial real de 7 pasos vuelve a pasar."
+        "Historial con Immer y ramas compartidas; validación local para atributos sin referencias, completa en cambios estructurales. useVideoExport y progreso aislado del App. Suite 130/130; tutorial real de 7 pasos vuelve a pasar.",
+        "App.tsx reducido de 5.819 a 33 líneas. Servicios de sesión, navegación, selección, transformaciones, colocación, importación, guardado y exportación separados en workspace/. Inspector, barra de herramientas y diálogos divididos con contratos tipados. Coordinador useWorkspace de 219 líneas; ningún módulo extraído supera 390. Tipos, lint, 131 unitarias, build y validación de producción pasan. Recorridos E2E: editor, IFC/PDF, tutorial completo y atajos/bloqueo/duplicación/diálogos exclusivos. No instalado.",
+        "Undo/redo conservan la selección existente y retiran solo IDs ausentes de la revisión restaurada. Teclado usa una suscripción estable con estado actual. Regresión unitaria y prueba UI real de duplicar/eliminar la selección nueva pasan."
       ]
     },
     {
@@ -399,7 +401,7 @@
     "installed": false,
     "zipPrepared": false
   },
-  "updated": "2026-09-26T19:17:14.060Z",
+  "updated": "2026-09-26T19:44:19.382Z",
   "additions": {
     "gamepad": {
       "status": "in_progress",
@@ -425,7 +427,8 @@
       "repository": "https://github.com/calinrus-dev/Atelier-3D",
       "private": true,
       "evidence": [
-        "Repositorio privado creado. Workflows CI Windows/Linux y distribución Windows preparados; aún no enviados ni ejecutados en GitHub."
+        "Repositorio privado publicado en calinrus-dev/Atelier-3D. CI de main c34d5c8 completada en GitHub: Linux (editor/documentos/navegador) y Windows (pruebas nativas) correctos. https://github.com/calinrus-dev/Atelier-3D/actions/runs/36265695564",
+        "Publicación/instalación de release todavía no ejecutada."
       ]
     }
   }

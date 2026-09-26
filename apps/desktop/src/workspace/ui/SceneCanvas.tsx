@@ -1,0 +1,301 @@
+import { Viewport } from "../../../../../packages/viewer-runtime/Viewport";
+import { defaultLighting, defaultRoom } from "../../../../../packages/document";
+import { Vector3 } from "three";
+import { native } from "../../backend";
+import { cache } from "../scene-cache";
+import type { EditorSession } from "../useEditorSession";
+import type { NavigationState } from "../useNavigationState";
+import type { WorkspaceLayout } from "../useWorkspaceLayout";
+import type { PlacementDraft } from "../usePlacementDraft";
+import type { Feedback } from "../useFeedback";
+import type { WorkspaceVideo } from "../useWorkspaceVideo";
+import type { Selection } from "../useSelection";
+import type { Placement } from "../usePlacement";
+import type { RoomDraft } from "../useRoomDraft";
+import type { ArchitectureCommands } from "../useArchitectureCommands";
+import type { Scenarios } from "../useScenarios";
+import type { WebExport } from "../useWebExport";
+import type { Transforms } from "../useTransforms";
+import type { ModelImport } from "../useModelImport";
+import type { ComponentProps } from "react";
+import { PlacementBar } from "./PlacementBar";
+
+type Input = Pick<
+  EditorSession,
+  | "state"
+  | "doc"
+  | "built"
+  | "setInteracting"
+  | "onReady"
+  | "camera"
+  | "onCamera"
+  | "navigationReady"
+> &
+  Pick<
+    NavigationState,
+    | "anchoring"
+    | "drawWall"
+    | "measuring"
+    | "viewMode"
+    | "anchorNormal"
+    | "setAnchoring"
+    | "measurementUnit"
+    | "navigationSettings"
+    | "changeNavigation"
+    | "setViewMode"
+    | "selectNode"
+    | "compare"
+    | "proportions"
+    | "isolated"
+    | "snap"
+  > &
+  Pick<
+    WorkspaceLayout,
+    "dialog" | "contextMenu" | "context" | "showGrid" | "setDialog"
+  > &
+  Pick<PlacementDraft, "pending" | "setPending"> &
+  Pick<Feedback, "busy" | "run" | "setError"> &
+  Pick<WorkspaceVideo, "videoActive"> &
+  Pick<Selection, "activeRoom" | "selectedRoots"> &
+  Pick<Placement, "insertionValidator" | "commitPlacement"> &
+  Pick<RoomDraft, "room" | "setRoomEditId" | "setRoom"> &
+  Pick<ArchitectureCommands, "finishWall"> &
+  Pick<Scenarios, "displayed"> &
+  Pick<WebExport, "exportWeb"> &
+  Pick<Transforms, "transforms" | "checkPlacement"> &
+  Pick<ModelImport, "choose" | "demo"> &
+  ComponentProps<typeof PlacementBar>;
+
+export function SceneCanvas(props: Input) {
+  const {
+    state,
+    doc,
+    built,
+    setInteracting,
+    onReady,
+    camera,
+    onCamera,
+    navigationReady,
+    anchoring,
+    drawWall,
+    measuring,
+    viewMode,
+    anchorNormal,
+    setAnchoring,
+    measurementUnit,
+    navigationSettings,
+    changeNavigation,
+    setViewMode,
+    selectNode,
+    compare,
+    proportions,
+    isolated,
+    snap,
+    dialog,
+    contextMenu,
+    context,
+    showGrid,
+    setDialog,
+    pending,
+    setPending,
+    busy,
+    run,
+    setError,
+    videoActive,
+    activeRoom,
+    selectedRoots,
+    insertionValidator,
+    commitPlacement,
+    room,
+    setRoomEditId,
+    setRoom,
+    finishWall,
+    displayed,
+    exportWeb,
+    transforms,
+    checkPlacement,
+    choose,
+    demo,
+  } = props;
+  if (!doc || !displayed) return null;
+  return (
+    <main className="viewport">
+      <PlacementBar {...props} />
+      <Viewport
+        onVariant={(id, value) =>
+          state.commit((d) => {
+            d.selections[id] = value;
+          })
+        }
+        anchor={
+          anchoring &&
+          !dialog &&
+          !pending &&
+          !drawWall &&
+          !measuring &&
+          viewMode !== "walk"
+            ? {
+                align: anchorNormal,
+                onDone: () => setAnchoring(false),
+              }
+            : undefined
+        }
+        measureMode={measuring && (doc.measurements?.length ?? 0) < 100}
+        onMeasure={(a, b) =>
+          state.commit((d) => {
+            d.measurements ??= [];
+            if (d.measurements.length >= 100) return;
+            d.measurements.push({
+              id: crypto.randomUUID(),
+              name: `Medida ${d.measurements.length + 1}`,
+              unit: measurementUnit,
+              a,
+              b,
+              visible: true,
+            });
+          })
+        }
+        navigationSettings={navigationSettings}
+        onNavigationSettings={changeNavigation}
+        inputDisabled={!!dialog || !!contextMenu || !!busy || videoActive}
+        roomId={activeRoom?.id}
+        viewMode={viewMode}
+        onViewMode={setViewMode}
+        cutaway={doc.lighting?.cutaway ?? true}
+        onCutaway={(cutaway) =>
+          state.commit((d) => {
+            d.lighting = {
+              ...(d.lighting ?? defaultLighting),
+              cutaway,
+            };
+          })
+        }
+        placement={
+          pending
+            ? {
+                object: pending.built.group,
+                support: pending.support,
+                angle: pending.angle,
+                onValidate: insertionValidator,
+                floorHeight: activeRoom
+                  ? (built?.map
+                      .get(activeRoom.id)
+                      ?.getWorldPosition(new Vector3()).y ?? 0)
+                  : 0,
+                ceilingHeight:
+                  (activeRoom?.roomConfig?.height ?? 2.7) +
+                  (activeRoom
+                    ? (built?.map
+                        .get(activeRoom.id)
+                        ?.getWorldPosition(new Vector3()).y ?? 0)
+                    : 0),
+                onPlace: (matrix) => {
+                  if (!busy)
+                    void run("Colocando modelo…", () =>
+                      commitPlacement(matrix),
+                    );
+                },
+                onCancel: () => setPending(null),
+              }
+            : null
+        }
+        wallDrawing={
+          drawWall
+            ? {
+                height: room.height,
+                thickness: room.thickness,
+                onComplete: finishWall,
+              }
+            : null
+        }
+        document={displayed}
+        onOpenXRBrowser={
+          native
+            ? () =>
+                void run("Preparando vista en navegador…", () =>
+                  exportWeb(true),
+                )
+            : undefined
+        }
+        cache={cache}
+        selection={state.selection}
+        onSelect={selectNode}
+        onContext={context}
+        onTransforms={
+          compare ||
+          (selectedRoots.some((n) => n.roomConfig) && state.tool === "scale")
+            ? undefined
+            : transforms
+        }
+        onTransformError={setError}
+        onValidateTransforms={checkPlacement}
+        onInteractionChange={setInteracting}
+        proportions={proportions}
+        mode={state.tool}
+        onReady={onReady}
+        camera={camera}
+        onCamera={onCamera}
+        onSaveView={(name, camera, mode) =>
+          state.commit((d) => {
+            d.views ??= [];
+            d.views.push({
+              id: crypto.randomUUID(),
+              name,
+              camera,
+              mode,
+              published: false,
+              roomId: activeRoom?.id,
+            });
+          })
+        }
+        onRemoveView={(id) =>
+          state.commit((d) => {
+            d.views = d.views?.filter((v) => v.id !== id);
+          })
+        }
+        onRenameView={(id, name) =>
+          state.commit((d) => {
+            const v = d.views?.find((v) => v.id === id);
+            if (v) v.name = name;
+          })
+        }
+        onPublishView={(id, value) =>
+          state.commit((d) => {
+            const v = d.views?.find((v) => v.id === id);
+            if (v) v.published = value;
+          })
+        }
+        onNavigationReady={navigationReady}
+        guides={showGrid && !compare}
+        isolated={isolated}
+        snap={snap}
+      />
+      {!doc.nodes.length && (
+        <div className="viewport-empty">
+          <h2>Escena vacía</h2>
+          <button
+            onClick={() => {
+              setRoomEditId(null);
+              setRoom(defaultRoom);
+              setDialog("room");
+            }}
+          >
+            Crear estancia
+          </button>
+          <button onClick={() => setDialog("templates")}>
+            Elegir plantilla
+          </button>
+          <button
+            className="primary"
+            onClick={() => void run("Importando…", choose)}
+          >
+            Importar modelo
+          </button>
+          <button onClick={() => void run("Cargando demo…", demo)}>
+            Abrir salón de ejemplo
+          </button>
+        </div>
+      )}
+    </main>
+  );
+}

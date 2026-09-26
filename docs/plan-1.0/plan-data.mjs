@@ -140,7 +140,7 @@ export const plan = {
       area: "Interfaz y estructura del editor",
       state: "Implementado con límites",
       finding:
-        "Temas, acento, escala, árbol separado del inspector, + contextual de muebles, arrastre entre estancias, menús, paleta y 23 atajos existen. App.tsx mantiene 5.501 líneas: el desacoplamiento está empezado; conviene extraer por responsabilidad mientras se añaden pruebas de contrato.",
+        "Temas, acento, escala, árbol separado del inspector, + contextual de muebles, arrastre entre estancias, menús, paleta y 23 atajos existen. App.tsx se ha reducido de 5.819 a 33 líneas; workspace/ contiene servicios por responsabilidad, composición, inspector y diálogos tipados. Los recorridos de editor, tutorial y exportación se verifican tras la extracción.",
       evidence:
         "flow.json verifica +, paleta, metadatos y plano; las pruebas históricas cubren exclusión de menús y pies de formularios. No se ha inspeccionado visualmente cada diálogo en esta revisión.",
       code: [
@@ -843,7 +843,7 @@ addTask(
   "P0",
   "L",
   "Comandos, transacciones y límites del editor",
-  "Undo limitado y paleta funcional; API de acciones finita y App.tsx grande.",
+  "Historial con ramas compartidas y validación por transacción; API de acciones finita. App.tsx compone servicios y pantallas desacoplados en workspace/. La unificación completa de comandos sigue en revisión.",
   "Unificar ejecutar/validar/deshacer y disponibilidad por contexto; separar documento, selección/herramientas, render y servicios Tauri. Capturar un undo por gesto y agrupar cambios relacionados. Medir antes de sustituir snapshots por parches.",
   "Misma acción desde menú, árbol, paleta y atajo produce el mismo estado. Esc restaura exactamente; eventos transitorios no ensucian el documento. Extraer módulos conservando las regresiones.",
   ["B03", "D02"],

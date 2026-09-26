@@ -1,0 +1,92 @@
+import type { EditorSession } from "../useEditorSession";
+import type { NavigationState } from "../useNavigationState";
+import type { WorkspaceLayout } from "../useWorkspaceLayout";
+import type { Selection } from "../useSelection";
+import type { ComponentProps } from "react";
+import { WalkInspector } from "./WalkInspector";
+import { SceneSettings } from "./SceneSettings";
+import { MultipleInspector } from "./MultipleInspector";
+import { ObjectInspector } from "./ObjectInspector";
+
+type Input = Pick<EditorSession, "state"> &
+  Pick<NavigationState, "compare" | "viewMode"> &
+  Pick<WorkspaceLayout, "inspectorOpen" | "rightWidth" | "setInspectorOpen"> &
+  Pick<
+    Selection,
+    "multiple" | "sceneContext" | "selected" | "hiddenArchitecture"
+  > &
+  ComponentProps<typeof WalkInspector> &
+  ComponentProps<typeof SceneSettings> &
+  ComponentProps<typeof MultipleInspector> &
+  ComponentProps<typeof ObjectInspector>;
+
+export function Inspector(props: Input) {
+  const {
+    state,
+    compare,
+    viewMode,
+    inspectorOpen,
+    rightWidth,
+    setInspectorOpen,
+    multiple,
+    sceneContext,
+    selected,
+    hiddenArchitecture,
+  } = props;
+  return (
+    <aside
+      key={state.selection.join(":")}
+      inert={!!compare}
+      className={`inspector contextual-inspector ${!inspectorOpen ? "inspector-hidden" : ""}`}
+      style={{ width: rightWidth }}
+    >
+      <div className="panel-heading">
+        <h2>
+          {viewMode === "walk"
+            ? "Recorrido"
+            : multiple
+              ? "Selección"
+              : sceneContext
+                ? "Estancia"
+                : selected?.surfaceRole ||
+                    hiddenArchitecture.has(selected?.id ?? "")
+                  ? "Superficie"
+                  : "Mueble"}
+        </h2>
+        <span>
+          {multiple
+            ? `${state.selection.length} piezas`
+            : selected
+              ? ""
+              : "Escena"}
+        </span>
+        <button
+          aria-label="Ocultar inspector"
+          title="Ocultar inspector"
+          onClick={() => setInspectorOpen(false)}
+        >
+          ×
+        </button>
+      </div>
+      {viewMode === "walk" ? (
+        <WalkInspector {...props} />
+      ) : !multiple && sceneContext ? (
+        <SceneSettings {...props} />
+      ) : multiple ? (
+        <MultipleInspector {...props} />
+      ) : selected ? (
+        <ObjectInspector {...props} />
+      ) : (
+        <section className="inspector-empty">
+          <span className="outline-object">◇</span>
+          <h3>Selecciona una pieza</h3>
+          <p>Pulsa sobre un objeto o búscalo en la jerarquía para editarlo.</p>
+          <p>
+            Las opciones que definas aquí estarán disponibles en la presentación
+            y en la publicación web.
+          </p>
+        </section>
+      )}
+    </aside>
+  );
+}

@@ -2,7 +2,7 @@
 
 El repositorio es privado: https://github.com/calinrus-dev/Atelier-3D.
 
-`CI` se ejecuta en pushes y pull requests. En Linux comprueba tipos, lint, pruebas de documentos, catálogo, compilación de producción y recorridos Playwright (editor, IFC/PDF y tutorial completo). En Windows comprueba formato, Clippy, pruebas nativas de almacenamiento/licencias/exportación y codificación/decodificación H.264/AAC. Node y Rust están fijados; npm y Cargo usan sus lockfiles. Las pruebas no necesitan claves reales ni proyectos del usuario.
+`CI` se ejecuta en pushes a main/master y en pull requests, evitando ejecutar dos veces los cambios de Dependabot. En Linux comprueba tipos, lint, pruebas de documentos, catálogo, compilación de producción y recorridos Playwright (editor, IFC/PDF y tutorial completo). En Windows comprueba formato, Clippy, pruebas nativas de almacenamiento/licencias/exportación y codificación/decodificación H.264/AAC. Node y Rust están fijados; npm y Cargo usan sus lockfiles. Las pruebas no necesitan claves reales ni proyectos del usuario.
 
 `Windows distribution` se lanza manualmente o con una etiqueta `vX.Y.Z`. Primero exige la misma CI, compila NSIS, comprueba los archivos de producción, prepara un ZIP que contiene únicamente el instalador y prueba la instalación/activación en un runner desechable. Guarda evidencias aparte. Una etiqueta debe coincidir con package.json, Cargo.toml y tauri.conf.json; genera una release **borrador**. La ejecución manual produce artefactos sin publicar una release. Las compilaciones de desarrollo no significan que la versión 1.0 esté terminada.
 

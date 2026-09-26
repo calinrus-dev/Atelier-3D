@@ -19,6 +19,13 @@ interface EditorState {
   selectMany: (ids: string[]) => void;
   markSaved: (doc: Project) => void;
 }
+
+function retainedSelection(document: Project, selectedIds: string[]) {
+  const valid = new Set(document.nodes.map((node) => node.id));
+  const selection = selectedIds.filter((id) => valid.has(id));
+  return { selection, selected: selection.at(-1) ?? null };
+}
+
 export const useEditor = create<EditorState>((set, get) => ({
   document: null,
   saved: null,
@@ -43,36 +50,33 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!current) return;
     const next = editDocument(current, edit);
     if (next === current) return;
-    const valid = new Set(next.nodes.map((n) => n.id));
-    const selection = get().selection.filter((id) => valid.has(id));
     set({
       document: next,
       past: boundedHistory([...get().past, current]),
       future: [],
-      selection,
-      selected: selection.at(-1) ?? null,
+      ...retainedSelection(next, get().selection),
     });
   },
   undo: () => {
     const s = get();
     if (!s.past.length || !s.document) return;
+    const document = s.past.at(-1)!;
     set({
-      document: s.past.at(-1)!,
+      document,
       past: s.past.slice(0, -1),
       future: [s.document, ...s.future],
-      selected: null,
-      selection: [],
+      ...retainedSelection(document, s.selection),
     });
   },
   redo: () => {
     const s = get();
     if (!s.future.length || !s.document) return;
+    const document = s.future[0];
     set({
-      document: s.future[0],
+      document,
       past: boundedHistory([...s.past, s.document]),
       future: s.future.slice(1),
-      selected: null,
-      selection: [],
+      ...retainedSelection(document, s.selection),
     });
   },
   select: (id, additive = false) => {

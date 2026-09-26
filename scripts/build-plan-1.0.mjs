@@ -140,8 +140,8 @@ const content = [
   section(
     "closure-audit",
     "Revisión de cierre actualizada",
-    p("La 1.0 aún no está instalada ni empaquetada. Esta vista conserva la propuesta y la auditoría de base; sus cifras históricas no son el estado actual de implementación.") +
-      link("Qué falta para instalar y distribuir la 1.0", "../CIERRE_1_0_ES.md") +
+    p("Esta vista conserva el plan original de 0.9.5. La implementación y la entrega posteriores se consultan en la verificación actual; estas cifras históricas no describen la versión instalada.") +
+      link("Verificación de la entrega 1.0", "../VERIFICACION_ENTREGA_1_0_ES.md") +
       " · " + link("Estado de las 48 tareas", "../RELEASE_1_0_PROGRESS.json"),
   ),
   section(

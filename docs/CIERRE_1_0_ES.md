@@ -1,5 +1,7 @@
 # Cierre de Atelier 3D 1.0: auditoría de lo que falta
 
+> **Auditoría histórica.** Las carencias siguientes describen `a8b845a`. La implementación, pruebas y entrega posteriores están en [Verificación de entrega](VERIFICACION_ENTREGA_1_0_ES.md) y [estado actualizado](RELEASE_1_0_PROGRESS.json). No usar este diagnóstico inicial como estado actual del ejecutable.
+
 Revisión del 26/09/2026 sobre `a8b845a56697903d66fe432d2e32e7c47bfdae0e`. **La 1.0 no está cerrada, instalada ni empaquetada.** El refactor es un avance concreto; no completa el producto. Esta revisión mantiene las 48 tareas del [plan original](PLAN_1_0_ES.md) y las peticiones posteriores. El estado actualizado por tarea está en [RELEASE_1_0_PROGRESS.json](RELEASE_1_0_PROGRESS.json), campo `closureReview`.
 
 Documento interno de desarrollo. No se incluirá en el instalador ni en el ZIP.

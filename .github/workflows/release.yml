@@ -38,7 +38,7 @@ jobs:
       - uses: Swatinem/rust-cache@49a0bdc70d2e1b713ca9e2869b211fcce03d3c1c # v2, pinned
         with:
           workspaces: apps/desktop/src-tauri -> target
-          shared-key: windows-release
+          shared-key: windows-native
       - run: npm ci
       - name: Compile and optionally sign
         env:

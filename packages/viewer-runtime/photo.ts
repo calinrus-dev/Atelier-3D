@@ -203,7 +203,12 @@ export class PhotoRenderer {
       this.tracer = new WebGLPathTracer(this.renderer);
       this.tracer.bounces = Math.min(16, Math.max(2, options.bounces));
       this.tracer.transmissiveBounces = 10;
-      this.tracer.tiles.set(3, 3);
+      // Keep each draw small enough for a laptop GPU's watchdog even when
+      // most pixels hit an interior with several lights and indirect bounces.
+      this.tracer.tiles.set(
+        Math.ceil(options.width / 192),
+        Math.ceil(options.height / 192),
+      );
       this.tracer.textureSize.set(options.textureSize, options.textureSize);
       this.tracer.minSamples = 1;
       this.tracer.renderDelay = 0;
@@ -235,6 +240,37 @@ export class PhotoRenderer {
     const worker = this.worker;
     this.worker = undefined;
     worker?.dispose();
+  }
+  private async drainGpu() {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!fence) {
+      this.check();
+      throw Error(
+        uiText(
+          "La GPU no admite esta captura progresiva. Puedes usar Exportar PNG.",
+        ),
+      );
+    }
+    gl.flush();
+    const started = performance.now();
+    try {
+      for (;;) {
+        this.check();
+        const result = gl.clientWaitSync(fence, 0, 0);
+        if (result === gl.ALREADY_SIGNALED || result === gl.CONDITION_SATISFIED)
+          return;
+        if (result === gl.WAIT_FAILED || performance.now() - started > 15000)
+          throw Error(
+            uiText(
+              "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
+            ),
+          );
+        await new Promise((resolve) => setTimeout(resolve, 8));
+      }
+    } finally {
+      gl.deleteSync(fence);
+    }
   }
   private prepareGeometry() {
     const instances: InstancedMesh[] = [],
@@ -442,6 +478,10 @@ export class PhotoRenderer {
       this.check();
       if (signal.aborted) return;
       this.tracer.renderSample();
+      // renderSample submits work; it does not wait for it. Without a fence
+      // the CPU can queue hundreds of expensive tiles and reset the driver,
+      // losing both the photo and the editor's WebGL contexts.
+      await this.drainGpu();
       if (!renderingStarted && this.samples > initial)
         renderingStarted = performance.now();
       const elapsed = renderingStarted

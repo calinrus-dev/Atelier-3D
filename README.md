@@ -1,5 +1,7 @@
 # Atelier 3D · primera versión de escritorio
 
+> **Desarrollo actual:** manifiestos en 1.0.0; ver [verificación de entrega](docs/VERIFICACION_ENTREGA_1_0_ES.md). Para trabajar con Codex: [navegación con Graphify](docs/REPO_NAVIGATION_ES.md) (`npm run context -- list`). El [nuevo plan de evolución](docs/EVOLUTION_PLAN_ES.md) cubre interfaz Windows/Flow/macOS, AR, estados, edificios y la extensión opcional de IA. El texto de versiones anteriores que sigue se conserva como histórico.
+
 Editor local para importar escenas GLB/glTF, construir estancias conectadas, editar piezas y materiales, guardar recursos, preparar variantes y exportar presentaciones, imágenes y vídeo. Windows x64, versión 0.6.0. El alcance real y las pruebas están en [STATUS](docs/STATUS.md) y [QA_REPORT](docs/QA_REPORT.md).
 
 La entrega 0.6 añade atajos configurables, navegación con botón derecho, ajustes de zoom/recorrido, locomoción XR seleccionable y licencias firmadas de 30 días por equipo. [Controles y límites](docs/CONTROLS_0_6_PLAN_ES.md) · [Generar y activar licencias](docs/LICENSES_ES.md).

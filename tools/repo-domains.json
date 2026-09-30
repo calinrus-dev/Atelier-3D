@@ -1,0 +1,178 @@
+[
+  {
+    "id": "ui",
+    "title": "Interfaz, estilos, iconos y espacio de trabajo",
+    "keywords": ["windows", "macos", "flow", "tema", "interfaz"],
+    "note": "Tema claro/oscuro y acento ya existen; los tres lenguajes visuales son trabajo futuro. Revisar tokens.css directamente: Graphify lo omite por su filtro de nombres sensibles.",
+    "files": [
+      "packages/ui/tokens.css",
+      "packages/ui/appearance.ts",
+      "packages/ui/Icons.tsx",
+      "apps/desktop/src/workspace/ui/EditorShell.tsx",
+      "apps/desktop/src/workspace/ui/EditRibbon.tsx",
+      "apps/desktop/src/workspace/ui/ContextRibbon.tsx",
+      "apps/desktop/src/workspace/useAppearance.ts"
+    ],
+    "tests": ["tests/appearance.test.ts"],
+    "query": "EditRibbon AppearanceControls EditorShell"
+  },
+  {
+    "id": "commands",
+    "title": "Comandos atómicos, historial y herramientas de IA",
+    "keywords": ["ia", "copiloto", "api", "atomic", "transacciones"],
+    "note": "Reutilizar validación, revisión y commit único. automation-api.ts solo se expone en desarrollo; no es una extensión IA instalada.",
+    "files": [
+      "packages/scene-core/automation.ts",
+      "apps/desktop/src/automation-api.ts",
+      "apps/desktop/src/store.ts",
+      "apps/desktop/src/document-edit.ts",
+      "apps/desktop/src/workspace/useObjectCommands.ts",
+      "apps/desktop/src/workspace/useArchitectureCommands.ts"
+    ],
+    "tests": ["tests/automation.test.ts", "tests/editor-history.test.ts"],
+    "query": "applyEditorTransaction transactionSchema commit"
+  },
+  {
+    "id": "behaviors",
+    "title": "Estados, puertas, interruptores y ventiladores",
+    "keywords": ["estados", "animaciones", "puerta", "rpm", "ventilador"],
+    "note": "Hay hinge/slide/spin/switch. Ampliar con estados y transiciones versionados sin ejecutar JavaScript arbitrario.",
+    "files": [
+      "packages/document/behavior.ts",
+      "packages/scene-core/behaviors.ts",
+      "packages/scene-core/behavior-playback.ts",
+      "apps/desktop/src/BehaviorPanel.tsx"
+    ],
+    "tests": ["tests/interaction.test.ts", "tests/film-events.test.ts"],
+    "query": "behaviorProgress applyBehaviors"
+  },
+  {
+    "id": "audio",
+    "title": "Sonido espacial y recursos multimedia",
+    "keywords": ["sonidos", "musica", "video", "television"],
+    "note": "Audio espacial y recursos por hash ya existen. Superficies de vídeo/web son ampliaciones propuestas.",
+    "files": [
+      "packages/document/audio.ts",
+      "packages/viewer-runtime/SpatialAudio.tsx",
+      "packages/scene-core/media-resource.ts",
+      "apps/desktop/src/AudioPanel.tsx"
+    ],
+    "tests": [
+      "tests/audio.test.ts",
+      "tests/media-resource.test.ts",
+      "tests/presentation-resources.test.ts"
+    ],
+    "query": "SpatialAudio media resource"
+  },
+  {
+    "id": "xr",
+    "title": "Realidad aumentada y virtual",
+    "keywords": ["ar", "vr", "realidad", "inmersivo"],
+    "note": "La sesión actual solicita immersive-vr. AR necesita su propio contrato de capacidad, colocación, escala y prueba física.",
+    "files": [
+      "packages/viewer-runtime/Immersive.tsx",
+      "packages/viewer-runtime/xr-capability.ts",
+      "packages/viewer-runtime/xr-panel.ts",
+      "apps/desktop/src/workspace/usePresentation.ts"
+    ],
+    "tests": ["tests/xr-capability.test.ts"],
+    "query": "Immersive requestSession diagnoseXR"
+  },
+  {
+    "id": "navigation",
+    "title": "Cámara, recorrido, colisiones y escaleras",
+    "keywords": ["camara", "cámara", "movimiento", "tour", "escaleras"],
+    "note": "Unificar perfiles de entrada conservando colisiones, selección, foco y comodidad del visitante.",
+    "files": [
+      "packages/viewer-runtime/CameraControls.tsx",
+      "packages/viewer-runtime/WalkControls.tsx",
+      "packages/viewer-runtime/walking.ts",
+      "packages/viewer-runtime/locomotion.ts",
+      "packages/viewer-runtime/tour.ts",
+      "packages/viewer-runtime/route.ts"
+    ],
+    "tests": [
+      "tests/navigation.test.ts",
+      "tests/imported-walking.test.ts",
+      "tests/route.test.ts",
+      "tests/levels.test.ts"
+    ],
+    "query": "WalkControls walking route locomotion"
+  },
+  {
+    "id": "architecture",
+    "title": "Muros, huecos, plantas y edificios",
+    "keywords": [
+      "paredes",
+      "edificacion",
+      "edificación",
+      "pisos",
+      "normativa",
+      "cte"
+    ],
+    "note": "La arquitectura se deriva de estancias. El análisis de paso existente es geométrico; las reglas CTE versionadas son trabajo futuro.",
+    "files": [
+      "packages/document/architecture-model.ts",
+      "packages/document/levels.ts",
+      "packages/document/shared-boundaries.ts",
+      "packages/scene-core/architecture.ts",
+      "packages/scene-core/accessibility-scan.ts",
+      "apps/desktop/src/StairPanel.tsx"
+    ],
+    "tests": [
+      "tests/architecture.test.ts",
+      "tests/walls.test.ts",
+      "tests/levels.test.ts",
+      "tests/clearance-geometry.test.ts"
+    ],
+    "query": "buildArchitecture projectLevels deriveSharedWalls"
+  },
+  {
+    "id": "render",
+    "title": "Visor, carga, iluminación y exteriores",
+    "keywords": ["luz", "luces", "carga", "escenas", "exterior", "rendimiento"],
+    "note": "Medir primero; distinguir ocultación visual de colisión/audio/comportamiento. Los exteriores HDR no son terreno transitable.",
+    "files": [
+      "packages/viewer-runtime/Viewport.tsx",
+      "packages/viewer-runtime/performance.ts",
+      "packages/viewer-runtime/RenderProfiler.tsx",
+      "packages/scene-core/scene-lights.ts",
+      "packages/document/environment.ts",
+      "packages/scene-core/environment-texture.ts",
+      "apps/desktop/src/workspace/scene-cache.ts"
+    ],
+    "tests": ["tests/material-lighting.test.ts", "tests/scene.test.ts"],
+    "query": "Viewport AssetCache sceneLights"
+  },
+  {
+    "id": "import",
+    "title": "Importación, identidad y catálogo",
+    "keywords": ["glb", "gltf", "ifc", "reimportar", "muebles"],
+    "note": "Conservar UUID, hash, unidades y procedencia. Consultar etiquetas/catálogo antes de inferir nombres con visión.",
+    "files": [
+      "apps/desktop/src/workspace/useModelImport.ts",
+      "packages/scene-core/index.ts",
+      "packages/scene-core/reimport.ts",
+      "packages/scene-core/ifc.ts",
+      "apps/desktop/src/catalog.ts"
+    ],
+    "tests": ["tests/reimport.test.ts", "tests/scene.test.ts"],
+    "query": "loadGLB AssetCache reimport"
+  },
+  {
+    "id": "export",
+    "title": "Publicación, persistencia y entrega",
+    "keywords": ["guardar", "publicar", "portable", "exportar", "instalador"],
+    "note": "Las capacidades nuevas deben guardar/reabrir y funcionar en el visor publicado. Excluir herramientas de desarrollo y claves del producto.",
+    "files": [
+      "packages/export-core/index.ts",
+      "apps/desktop/src/workspace/useWebExport.ts",
+      "apps/desktop/src/workspace/usePresentation.ts",
+      "apps/desktop/src/backend.ts",
+      "apps/desktop/src/save-queue.ts",
+      "scripts/check-production.mjs"
+    ],
+    "tests": ["tests/document.test.ts", "tests/presentation-resources.test.ts"],
+    "query": "publication additionalAssets usePresentation"
+  }
+]

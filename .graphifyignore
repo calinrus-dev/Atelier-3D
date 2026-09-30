@@ -1,0 +1,27 @@
+# Development source only. Assets, historical reports and delivery files are not code context.
+node_modules/
+dist/
+target/
+.git/
+.local-test/
+graphify-out/
+tools/graphify/.venv/
+public/
+assets/
+examples/
+release/
+Selector Starly/
+playwright-report/
+test-results/
+docs/
+*.lock
+package-lock.json
+*.log
+.env
+.env.*
+*.pfx
+*.p12
+*.atelier-license
+*.atelier-issuer-backup
+*.atelier-authority
+issuer-key.dpapi

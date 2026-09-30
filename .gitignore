@@ -23,5 +23,8 @@ apps/desktop/src-tauri/resources/video/*.exe
 apps/desktop/src-tauri/resources/viewer.json
 /err.txt
 /out.txt
+graphify-out/
+tools/graphify/.venv/
+__pycache__/
 *.atelier-issuer-backup
 *.atelier-authority

@@ -4,6 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "graph": "node scripts/repo-graph.mjs",
+    "graph:setup": "node scripts/repo-graph.mjs setup",
+    "graph:build": "node scripts/repo-graph.mjs build",
+    "graph:status": "node scripts/repo-graph.mjs status",
+    "context": "node scripts/repo-context.mjs",
+    "context:check": "node scripts/repo-context.mjs --check",
+    "test:tooling": "node --test tests/repo-graph.test.mjs",
     "dev": "vite --config vite.desktop.config.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint packages apps scripts tests --ignore-pattern apps/desktop/src-tauri",

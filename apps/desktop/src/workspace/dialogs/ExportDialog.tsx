@@ -22,6 +22,10 @@ type Input = Pick<WorkspaceLayout, "dialog" | "setDialog"> &
   Pick<
     ExportSettings,
     | "publishScenarios"
+    | "publishCommercial"
+    | "setPublishCommercial"
+    | "studioName"
+    | "setStudioName"
     | "setPublishScenarios"
     | "publishAR"
     | "setPublishAR"
@@ -61,6 +65,10 @@ export function ExportDialog(props: Input) {
     doc,
     state,
     publishScenarios,
+    publishCommercial,
+    setPublishCommercial,
+    studioName,
+    setStudioName,
     setPublishScenarios,
     publishAR,
     setPublishAR,
@@ -166,12 +174,32 @@ export function ExportDialog(props: Input) {
       <label className="check">
         <input
           type="checkbox"
-          checked={publishScenarios}
-          disabled={!!busy || !doc?.snapshots.length}
+          checked={publishScenarios || publishCommercial}
+          disabled={!!busy || publishCommercial || !doc?.snapshots.length}
           onChange={(e) => setPublishScenarios(e.target.checked)}
         />
         {uiText("Incluir los escenarios guardados en la publicación web")}
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={publishCommercial}
+          disabled={!!busy || !doc?.snapshots.length}
+          onChange={(e) => setPublishCommercial(e.target.checked)}
+        />
+        {uiText("Publicar propuestas con precios")}
+      </label>
+      {publishCommercial && (
+        <label>
+          {uiText("Nombre del estudio")}
+          <input
+            value={studioName}
+            maxLength={100}
+            disabled={!!busy}
+            onChange={(e) => setStudioName(e.target.value)}
+          />
+        </label>
+      )}
       <label className="check">
         <input
           type="checkbox"

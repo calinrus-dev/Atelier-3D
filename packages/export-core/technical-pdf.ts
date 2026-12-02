@@ -2,18 +2,26 @@ import { t as uiText } from "../i18n";
 import "regenerator-runtime/runtime";
 import {
   PDFDocument,
+  degrees,
   rgb,
   pushGraphicsState,
   popGraphicsState,
   rectangle,
   clip,
   endPath,
+  moveTo,
+  lineTo,
+  closePath,
+  fill,
+  setFillingRgbColor,
 } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
-import { Matrix4, Vector3 } from "three";
+import { Box3, Vector3 } from "three";
 import type { Project } from "../document";
 import { roomTiles } from "../document/spatial";
-import { roomQuantities } from "./quantities";
+import { partitionQuantities, roomQuantities } from "./quantities";
+import { measurementScene } from "./measurement-scene";
+import { dimensionLine, resolveMeasurements } from "../document/dimensions";
 
 export interface TechnicalPlanOptions {
   scale: 20 | 50 | 100;
@@ -24,9 +32,22 @@ export async function technicalPDF(
   options: TechnicalPlanOptions,
   fontBytes: ArrayBuffer,
 ) {
-  const quantities = roomQuantities(doc);
+  const scene = measurementScene(doc);
+  const quantities = roomQuantities(doc, scene);
+  const partitions = partitionQuantities(doc, scene);
   const rooms = doc.nodes.filter((n) => quantities.some((q) => q.id === n.id));
-  if (!rooms.length)
+  const dimensions = resolveMeasurements(doc).filter(
+    (m) =>
+      m.visible &&
+      m.status === "ok" &&
+      [m.anchorA, m.anchorB].every((ref) => !ref || scene.shown(ref.nodeId)) &&
+      (m.projection === "plan" || Math.abs(m.a[1] - m.b[1]) < 0.001),
+  );
+  if (
+    !rooms.length &&
+    !partitions.length &&
+    !dimensions.some((m) => m.projection === "plan")
+  )
     throw Error(
       uiText(
         "No hay estancias con medidas para generar el plano. Crea o calca una estancia primero.",
@@ -52,19 +73,23 @@ export async function technicalPDF(
   const k = (1000 * mm) / options.scale,
     areaWidth = width - 2 * margin,
     areaHeight = top - bottom;
-  const world = (id: string): Matrix4 => {
-    const n = doc.nodes.find((n) => n.id === id)!;
-    const m = new Matrix4().fromArray(n.matrix);
-    return n.parentId ? m.premultiply(world(n.parentId)) : m;
-  };
+  const { world } = scene;
+  const floorLevel = (y: number) => Math.round(y * 1000) / 1000;
   const levels = [
-    ...new Set(quantities.map((r) => Math.round(r.elevation * 1000) / 1000)),
-  ];
+    ...new Set(
+      [
+        ...quantities,
+        ...partitions,
+        ...dimensions.filter((m) => m.projection === "plan"),
+      ].map((r) => floorLevel(r.elevation)),
+    ),
+  ].sort((a, b) => a - b);
   for (const level of levels) {
     const group = rooms.filter(
-      (n) =>
-        Math.abs(new Vector3().setFromMatrixPosition(world(n.id)).y - level) <
-        0.001,
+      (n) => floorLevel(world(n.id).elements[13]) === level,
+    );
+    const walls = partitions.filter(
+      (wall) => floorLevel(wall.elevation) === level,
     );
     const points = group.flatMap((n) =>
       roomTiles(n.roomConfig!).edges.flatMap((e) => [
@@ -76,10 +101,17 @@ export async function technicalPDF(
         ).applyMatrix4(world(n.id)),
       ]),
     );
-    const minX = Math.min(...points.map((p) => p.x)) - 0.5,
-      minZ = Math.min(...points.map((p) => p.z)) - 0.5,
-      maxX = Math.max(...points.map((p) => p.x)) + 0.5,
-      maxZ = Math.max(...points.map((p) => p.z)) + 0.5;
+    for (const wall of walls) points.push(...wall.corners);
+    const annotations = dimensions.filter(
+      (m) => floorLevel(m.elevation) === level,
+    );
+    for (const m of annotations) {
+      const { a, b, start, end } = dimensionLine(m, level);
+      points.push(a, b, start, end);
+    }
+    const bounds = new Box3().setFromPoints(points).expandByScalar(0.5);
+    const { x: minX, z: minZ } = bounds.min,
+      { x: maxX, z: maxZ } = bounds.max;
     const tileWidth = areaWidth / k,
       tileHeight = areaHeight / k,
       overlap = 0.2;
@@ -236,24 +268,68 @@ export async function technicalPDF(
             8,
           );
         }
-        for (const d of doc.measurements ?? []) {
+        for (const wall of walls) {
+          const [first, ...rest] = wall.corners.map(projected);
+          page.pushOperators(
+            pushGraphicsState(),
+            setFillingRgbColor(ink.red, ink.green, ink.blue),
+            moveTo(first.x, first.y),
+            ...rest.map((p) => lineTo(p.x, p.y)),
+            closePath(),
+            fill(),
+            popGraphicsState(),
+          );
+        }
+        for (const d of annotations) {
+          const { a, b, start, end } = dimensionLine(d, level);
+          const pa = projected(start),
+            pb = projected(end);
+          if (d.projection === "plan" && d.offset) {
+            for (const [witness, tip] of [
+              [a, pa],
+              [b, pb],
+            ] as const) {
+              page.drawLine({
+                start: projected(witness),
+                end: tip,
+                thickness: 0.35,
+                color: blue,
+              });
+              page.drawLine({
+                start: { x: tip.x - 1.6, y: tip.y - 1.6 },
+                end: { x: tip.x + 1.6, y: tip.y + 1.6 },
+                thickness: 0.7,
+                color: blue,
+              });
+            }
+          }
+          page.drawLine({ start: pa, end: pb, thickness: 0.6, color: blue });
+          const caption =
+            d.projection === "plan" && d.name
+              ? `${d.name} · ${d.label}`
+              : d.label;
+          const middle = { x: (pa.x + pb.x) / 2, y: (pa.y + pb.y) / 2 };
           if (
-            !d.visible ||
-            Math.abs(d.a[1] - d.b[1]) > 0.001 ||
-            Math.abs(d.a[1] - level) > 1
+            middle.x < margin ||
+            middle.x > width - margin ||
+            middle.y < bottom ||
+            middle.y > top
           )
             continue;
-          const a = new Vector3(...d.a),
-            b = new Vector3(...d.b),
-            pa = projected(a),
-            pb = projected(b);
-          page.drawLine({ start: pa, end: pb, thickness: 0.6, color: blue });
-          text(
-            uiText("{0} m", [a.distanceTo(b).toFixed(3)]),
-            (pa.x + pb.x) / 2 + 3,
-            (pa.y + pb.y) / 2 + 3,
-            8,
-          );
+          let angle = Math.atan2(pb.y - pa.y, pb.x - pa.x);
+          if (angle > Math.PI / 2) angle -= Math.PI;
+          if (angle < -Math.PI / 2) angle += Math.PI;
+          const ux = Math.cos(angle),
+            uy = Math.sin(angle),
+            half = font.widthOfTextAtSize(caption, 8) / 2;
+          page.drawText(caption, {
+            x: middle.x - half * ux - 4 * uy,
+            y: middle.y - half * uy + 4 * ux,
+            size: 8,
+            font,
+            color: blue,
+            rotate: degrees((angle * 180) / Math.PI),
+          });
         }
         page.pushOperators(popGraphicsState());
         page.drawRectangle({
@@ -332,6 +408,13 @@ export async function technicalPDF(
         q.floorNet.toFixed(2),
         q.wallsGross.toFixed(2),
         q.wallsNet.toFixed(2),
+      ]),
+    );
+  for (const wall of partitions)
+    line(
+      uiText("Tabique · {0} · {1} m² por cara", [
+        wall.room ? wall.room + " / " + wall.name : wall.name,
+        wall.area.toFixed(2),
       ]),
     );
   line(

@@ -11,7 +11,10 @@ import type { NavigationState } from "../useNavigationState";
 import type { Presentation } from "../usePresentation";
 import type { ExportSettings } from "../useExportSettings";
 
-type Input = Pick<Feedback, "run" | "busy"> &
+type Input = { agentOpen: boolean; toggleAgent: () => void } & Pick<
+  Feedback,
+  "run" | "busy"
+> &
   Pick<
     EditorSession,
     "dirty" | "setCameraDirty" | "setPage" | "doc" | "state"
@@ -117,6 +120,10 @@ export function TopBar(props: Input) {
           }}
         >
           {uiText("Biblioteca")}
+        </button>
+        <button onClick={()=>setDialog("notebook")}>{uiText("Cuaderno")}</button>
+        <button aria-pressed={props.agentOpen} onClick={props.toggleAgent}>
+          {uiText("Agente")}
         </button>
         <button
           onClick={() => setDialog("shortcuts")}

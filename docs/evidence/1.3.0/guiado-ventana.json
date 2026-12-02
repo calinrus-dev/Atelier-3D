@@ -1,0 +1,942 @@
+{
+  "format": 1,
+  "version": "1.3.0",
+  "created": "2026-12-02T10:22:00.905Z",
+  "provenance": {
+    "files": {
+      "packages/viewer-runtime/guiding-shader.ts": "4412132a72b4116da5afbbe62004001f59d7a790ed8ccabab9513fe50d865cf0",
+      "packages/viewer-runtime/mesh-emitter-guide.ts": "aeda90747fc3b0ee43e95c56c869b103a8571e264c48a4385014baff4193c23a",
+      "packages/viewer-runtime/photo.ts": "f4acb06f4d6902dfeb320e72186131c76a52778f6c0839206050755549e882ac",
+      "packages/viewer-runtime/radiance-guide.ts": "7eff80e2ee675985cae976442f4519f110cc49a1de44670d2cbe648af6d3bcb0",
+      "packages/document/environment.ts": "245185339df559527463764c6c5a2c22b2c10f167e3edab039427769c77a38e5",
+      "packages/scene-core/environment-texture.ts": "2ed1aafaacb31164c68380610abbd016b0030661ffd60e88a9cf0223f18035cb"
+    },
+    "pathTracer": "0.0.24",
+    "meshBvh": "0.9.15"
+  },
+  "harness": "ba344039651eb95674b25e621b0085788aeb84baa164bc7522dad0f1de282765",
+  "settings": {
+    "graphics": "hardware",
+    "channel": "msedge",
+    "scene": "window",
+    "size": 80,
+    "fixedSpp": 8,
+    "referenceSpp": 2048,
+    "budgetMs": 10000,
+    "seeds": [
+      98317,
+      107033,
+      1000003
+    ],
+    "referenceSeeds": [
+      87315149,
+      53120173
+    ],
+    "bounces": 5
+  },
+  "environment": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "arch": "x64",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
+    "logicalCores": 20,
+    "ramBytes": 16828727296,
+    "node": "v24.22.3",
+    "browser": "158.0.4370.45",
+    "headless": true,
+    "flags": [],
+    "three": "0.186.1",
+    "vite": "8.3.1",
+    "playwright": "1.63.0",
+    "graphics": {
+      "renderer": "ANGLE (Intel, Intel(R) Iris(R) Xe Graphics (0x000046A6) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "vendor": "Google Inc. (Intel)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)",
+      "kind": "hardware"
+    }
+  },
+  "fixture": {
+    "name": "Estancia con ventana y cielo HDR asimétrico",
+    "blocks": [
+      [
+        "suelo",
+        [
+          4.8,
+          0.12,
+          5.4
+        ],
+        [
+          0,
+          -0.06,
+          0
+        ],
+        "#b8b4a1"
+      ],
+      [
+        "techo",
+        [
+          4.8,
+          0.12,
+          5.4
+        ],
+        [
+          0,
+          3.06,
+          0
+        ],
+        "#f2eee3"
+      ],
+      [
+        "pared posterior",
+        [
+          4.8,
+          3,
+          0.12
+        ],
+        [
+          0,
+          1.5,
+          -2.76
+        ],
+        "#d4d0c3"
+      ],
+      [
+        "pared frontal",
+        [
+          4.8,
+          3,
+          0.12
+        ],
+        [
+          0,
+          1.5,
+          2.76
+        ],
+        "#e0dbd0"
+      ],
+      [
+        "muro verde",
+        [
+          0.12,
+          3,
+          5.4
+        ],
+        [
+          2.46,
+          1.5,
+          0
+        ],
+        "#748f7f"
+      ],
+      [
+        "banco",
+        [
+          1.45,
+          0.52,
+          0.65
+        ],
+        [
+          0.63,
+          0.26,
+          -0.53
+        ],
+        "#b4a280"
+      ],
+      [
+        "pilastra",
+        [
+          0.62,
+          1.08,
+          0.64
+        ],
+        [
+          1.28,
+          0.54,
+          -1.8
+        ],
+        "#d0c6b0"
+      ],
+      [
+        "antepecho",
+        [
+          0.12,
+          0.9,
+          5.4
+        ],
+        [
+          -2.46,
+          0.45,
+          0
+        ],
+        "#b45d3f"
+      ],
+      [
+        "dintel",
+        [
+          0.12,
+          0.65,
+          5.4
+        ],
+        [
+          -2.46,
+          2.675,
+          0
+        ],
+        "#b45d3f"
+      ],
+      [
+        "jamba posterior",
+        [
+          0.12,
+          1.45,
+          1.58
+        ],
+        [
+          -2.46,
+          1.625,
+          -1.91
+        ],
+        "#b45d3f"
+      ],
+      [
+        "jamba frontal",
+        [
+          0.12,
+          1.45,
+          1.58
+        ],
+        [
+          -2.46,
+          1.625,
+          1.91
+        ],
+        "#b45d3f"
+      ]
+    ],
+    "camera": {
+      "position": [
+        1.28,
+        1.47,
+        2.27
+      ],
+      "target": [
+        -0.24,
+        1.12,
+        -1.05
+      ],
+      "fov": 64
+    },
+    "environment": {
+      "preset": "studio",
+      "sunIntensity": 0,
+      "sunAzimuth": 39,
+      "sunElevation": 54,
+      "sunKelvin": 5500,
+      "ambient": 0,
+      "reflections": 0.3,
+      "sky": true,
+      "ground": false,
+      "hdrIntensity": 0.25
+    },
+    "hdrSha256": "1975352076a4037192ed90e7fec1b3af85d4edba3494e862adbbdd65509d0adb"
+  },
+  "metrics": {
+    "off.fixed.prepareMs": {
+      "count": 3,
+      "median": 228.80000000074506,
+      "p95": 236.69999999925494,
+      "mad": 7.899999998509884,
+      "min": 217.09999999776483,
+      "max": 236.69999999925494,
+      "samples": [
+        217.09999999776483,
+        228.80000000074506,
+        236.69999999925494
+      ]
+    },
+    "off.fixed.sampleMs": {
+      "count": 3,
+      "median": 22.700000000186265,
+      "p95": 23.625,
+      "mad": 0.23749999981373549,
+      "min": 22.46250000037253,
+      "max": 23.625,
+      "samples": [
+        22.46250000037253,
+        22.700000000186265,
+        23.625
+      ]
+    },
+    "off.fixed.wallMs": {
+      "count": 3,
+      "median": 410.4000000022352,
+      "p95": 425.69999999925494,
+      "mad": 13.600000001490116,
+      "min": 396.80000000074506,
+      "max": 425.69999999925494,
+      "samples": [
+        396.80000000074506,
+        410.4000000022352,
+        425.69999999925494
+      ]
+    },
+    "off.fixed.spp": {
+      "count": 3,
+      "median": 8,
+      "p95": 8,
+      "mad": 0,
+      "min": 8,
+      "max": 8,
+      "samples": [
+        8,
+        8,
+        8
+      ]
+    },
+    "off.fixed.rmse": {
+      "count": 3,
+      "median": 0.0648497399508842,
+      "p95": 0.06527376141025755,
+      "mad": 0.00042402145937335545,
+      "min": 0.06373866950968508,
+      "max": 0.06527376141025755,
+      "samples": [
+        0.0648497399508842,
+        0.06373866950968508,
+        0.06527376141025755
+      ]
+    },
+    "off.fixed.p99PixelError": {
+      "count": 3,
+      "median": 0.2351759037911876,
+      "p95": 0.23656903851326466,
+      "mad": 0.000905148121170346,
+      "min": 0.23427075567001726,
+      "max": 0.23656903851326466,
+      "samples": [
+        0.23427075567001726,
+        0.23656903851326466,
+        0.2351759037911876
+      ]
+    },
+    "off.fixed.maxPixelError": {
+      "count": 3,
+      "median": 0.5103472724642814,
+      "p95": 0.6127403775643636,
+      "mad": 0.010426296150446934,
+      "min": 0.4999209763138344,
+      "max": 0.6127403775643636,
+      "samples": [
+        0.6127403775643636,
+        0.4999209763138344,
+        0.5103472724642814
+      ]
+    },
+    "radiance-cache.fixed.prepareMs": {
+      "count": 3,
+      "median": 296,
+      "p95": 310.4000000022352,
+      "mad": 14.400000002235174,
+      "min": 278.80000000074506,
+      "max": 310.4000000022352,
+      "samples": [
+        278.80000000074506,
+        296,
+        310.4000000022352
+      ]
+    },
+    "radiance-cache.fixed.sampleMs": {
+      "count": 3,
+      "median": 23.375,
+      "p95": 27.725000000093132,
+      "mad": 0.012500000186264515,
+      "min": 23.362499999813735,
+      "max": 27.725000000093132,
+      "samples": [
+        23.362499999813735,
+        27.725000000093132,
+        23.375
+      ]
+    },
+    "radiance-cache.fixed.wallMs": {
+      "count": 3,
+      "median": 497.4000000022352,
+      "p95": 517.8000000007451,
+      "mad": 20.399999998509884,
+      "min": 465.69999999925494,
+      "max": 517.8000000007451,
+      "samples": [
+        465.69999999925494,
+        517.8000000007451,
+        497.4000000022352
+      ]
+    },
+    "radiance-cache.fixed.spp": {
+      "count": 3,
+      "median": 8,
+      "p95": 8,
+      "mad": 0,
+      "min": 8,
+      "max": 8,
+      "samples": [
+        8,
+        8,
+        8
+      ]
+    },
+    "radiance-cache.fixed.rmse": {
+      "count": 3,
+      "median": 0.08750513822946716,
+      "p95": 0.09143049039651485,
+      "mad": 0.003925352167047688,
+      "min": 0.0820285373749074,
+      "max": 0.09143049039651485,
+      "samples": [
+        0.09143049039651485,
+        0.0820285373749074,
+        0.08750513822946716
+      ]
+    },
+    "radiance-cache.fixed.p99PixelError": {
+      "count": 3,
+      "median": 0.35110653362192323,
+      "p95": 0.361381150688226,
+      "mad": 0.010274617066302782,
+      "min": 0.32227690936431796,
+      "max": 0.361381150688226,
+      "samples": [
+        0.35110653362192323,
+        0.32227690936431796,
+        0.361381150688226
+      ]
+    },
+    "radiance-cache.fixed.maxPixelError": {
+      "count": 3,
+      "median": 1.576408918350644,
+      "p95": 2.027410340692634,
+      "mad": 0.3354307647583783,
+      "min": 1.2409781535922657,
+      "max": 2.027410340692634,
+      "samples": [
+        2.027410340692634,
+        1.2409781535922657,
+        1.576408918350644
+      ]
+    },
+    "off.timed.prepareMs": {
+      "count": 3,
+      "median": 232.89999999850988,
+      "p95": 259.5999999977648,
+      "mad": 26.699999999254942,
+      "min": 195.39999999850988,
+      "max": 259.5999999977648,
+      "samples": [
+        195.39999999850988,
+        232.89999999850988,
+        259.5999999977648
+      ]
+    },
+    "off.timed.sampleMs": {
+      "count": 3,
+      "median": 10.472258064519334,
+      "p95": 11.02564679415157,
+      "mad": 0.24018259281887744,
+      "min": 10.232075471700457,
+      "max": 11.02564679415157,
+      "samples": [
+        11.02564679415157,
+        10.232075471700457,
+        10.472258064519334
+      ]
+    },
+    "off.timed.wallMs": {
+      "count": 3,
+      "median": 9997.199999999255,
+      "p95": 9998.800000000745,
+      "mad": 1.6000000014901161,
+      "min": 9994.300000000745,
+      "max": 9998.800000000745,
+      "samples": [
+        9997.199999999255,
+        9994.300000000745,
+        9998.800000000745
+      ]
+    },
+    "off.timed.spp": {
+      "count": 3,
+      "median": 930,
+      "p95": 954,
+      "mad": 24,
+      "min": 889,
+      "max": 954,
+      "samples": [
+        889,
+        954,
+        930
+      ]
+    },
+    "off.timed.rmse": {
+      "count": 3,
+      "median": 0.00658203504534482,
+      "p95": 0.006610334041566089,
+      "mad": 0.00002829899622126906,
+      "min": 0.00648014417669399,
+      "max": 0.006610334041566089,
+      "samples": [
+        0.00658203504534482,
+        0.00648014417669399,
+        0.006610334041566089
+      ]
+    },
+    "off.timed.p99PixelError": {
+      "count": 3,
+      "median": 0.02138802075258448,
+      "p95": 0.021606572690879157,
+      "mad": 0.00021855193829467545,
+      "min": 0.02065383663156369,
+      "max": 0.021606572690879157,
+      "samples": [
+        0.021606572690879157,
+        0.02065383663156369,
+        0.02138802075258448
+      ]
+    },
+    "off.timed.maxPixelError": {
+      "count": 3,
+      "median": 0.036255090582730666,
+      "p95": 0.03775130453574299,
+      "mad": 0.001496213953012325,
+      "min": 0.03471658096922695,
+      "max": 0.03775130453574299,
+      "samples": [
+        0.036255090582730666,
+        0.03775130453574299,
+        0.03471658096922695
+      ]
+    },
+    "radiance-cache.timed.prepareMs": {
+      "count": 3,
+      "median": 295.0999999977648,
+      "p95": 317.5999999977648,
+      "mad": 5.199999999254942,
+      "min": 289.8999999985099,
+      "max": 317.5999999977648,
+      "samples": [
+        289.8999999985099,
+        317.5999999977648,
+        295.0999999977648
+      ]
+    },
+    "radiance-cache.timed.sampleMs": {
+      "count": 3,
+      "median": 10.581420765027323,
+      "p95": 10.714348785871142,
+      "mad": 0.087697821305186,
+      "min": 10.493722943722137,
+      "max": 10.714348785871142,
+      "samples": [
+        10.714348785871142,
+        10.581420765027323,
+        10.493722943722137
+      ]
+    },
+    "radiance-cache.timed.wallMs": {
+      "count": 3,
+      "median": 9997.099999997765,
+      "p95": 9999.599999997765,
+      "mad": 2.5,
+      "min": 9991.29999999702,
+      "max": 9999.599999997765,
+      "samples": [
+        9997.099999997765,
+        9999.599999997765,
+        9991.29999999702
+      ]
+    },
+    "radiance-cache.timed.spp": {
+      "count": 3,
+      "median": 915,
+      "p95": 924,
+      "mad": 9,
+      "min": 906,
+      "max": 924,
+      "samples": [
+        906,
+        915,
+        924
+      ]
+    },
+    "radiance-cache.timed.rmse": {
+      "count": 3,
+      "median": 0.011337695495536784,
+      "p95": 0.011492990703549472,
+      "mad": 0.0001552952080126884,
+      "min": 0.011056290337943607,
+      "max": 0.011492990703549472,
+      "samples": [
+        0.011056290337943607,
+        0.011337695495536784,
+        0.011492990703549472
+      ]
+    },
+    "radiance-cache.timed.p99PixelError": {
+      "count": 3,
+      "median": 0.03764678397716545,
+      "p95": 0.038026312479826,
+      "mad": 0.0003795285026605491,
+      "min": 0.036049998159371266,
+      "max": 0.038026312479826,
+      "samples": [
+        0.036049998159371266,
+        0.03764678397716545,
+        0.038026312479826
+      ]
+    },
+    "radiance-cache.timed.maxPixelError": {
+      "count": 3,
+      "median": 0.0656695012552326,
+      "p95": 0.06750896508419925,
+      "mad": 0.0018394638289666448,
+      "min": 0.058925065295989225,
+      "max": 0.06750896508419925,
+      "samples": [
+        0.058925065295989225,
+        0.0656695012552326,
+        0.06750896508419925
+      ]
+    }
+  },
+  "warmup": [
+    {
+      "mode": "off",
+      "seed": 151,
+      "prepareMs": 684.6000000014901,
+      "firstSampleWallMs": 37071.70000000298,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      }
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 151,
+      "prepareMs": 316.5,
+      "firstSampleWallMs": 34517.5,
+      "guide": {
+        "active": true,
+        "prepareMs": 85.59999999776483,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      }
+    }
+  ],
+  "reference": {
+    "seeds": [
+      87315149,
+      53120173
+    ],
+    "spp": 4096,
+    "meanLuminance": 0.05068671290146934,
+    "splitRmse": 0.00565103832125192,
+    "sha256": "1e1e46675e77dd99c25e1a6da79298483247e9716356d755bd71d49c81002e3c",
+    "sourceSha256": [
+      "507f8486e1f51ae7fb46a5c4291cd7b2c87d4ca2ffe509b6018d91483eaa7a39",
+      "9b0c13d9f424ed96a429e3b483b9902798cc6f1269226fe7918b9cfd799ed421"
+    ],
+    "wallMs": 61919.5,
+    "maxTrialSpp": 954,
+    "exceedsEveryTrial": true
+  },
+  "trials": [
+    {
+      "mode": "off",
+      "seed": 98317,
+      "kind": "fixed",
+      "prepareMs": 217.09999999776483,
+      "wallMs": 396.80000000074506,
+      "sampleMs": 22.46250000037253,
+      "spp": 8,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.0648497399508842,
+      "p99PixelError": 0.23427075567001726,
+      "maxPixelError": 0.6127403775643636,
+      "meanLuminance": 0.05037697299727128
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 98317,
+      "kind": "fixed",
+      "prepareMs": 278.80000000074506,
+      "wallMs": 465.69999999925494,
+      "sampleMs": 23.362499999813735,
+      "spp": 8,
+      "guide": {
+        "active": true,
+        "prepareMs": 79.10000000149012,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.09143049039651485,
+      "p99PixelError": 0.35110653362192323,
+      "maxPixelError": 2.027410340692634,
+      "meanLuminance": 0.05623500091932187
+    },
+    {
+      "mode": "off",
+      "seed": 98317,
+      "kind": "timed",
+      "prepareMs": 195.39999999850988,
+      "wallMs": 9997.199999999255,
+      "stopWallMs": 10005.89999999851,
+      "maxStepMs": 86.89999999850988,
+      "readbackMs": 1420.2000000625849,
+      "spp": 889,
+      "sampleMs": 11.02564679415157,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.00658203504534482,
+      "p99PixelError": 0.021606572690879157,
+      "maxPixelError": 0.036255090582730666,
+      "meanLuminance": 0.05057789927188041
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 98317,
+      "kind": "timed",
+      "prepareMs": 289.8999999985099,
+      "wallMs": 9997.099999997765,
+      "stopWallMs": 10005.89999999851,
+      "maxStepMs": 93.69999999925494,
+      "readbackMs": 1200.3999999761581,
+      "spp": 906,
+      "sampleMs": 10.714348785871142,
+      "guide": {
+        "active": true,
+        "prepareMs": 79.5,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.011056290337943607,
+      "p99PixelError": 0.036049998159371266,
+      "maxPixelError": 0.058925065295989225,
+      "meanLuminance": 0.05547679188141577
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 107033,
+      "kind": "fixed",
+      "prepareMs": 296,
+      "wallMs": 517.8000000007451,
+      "sampleMs": 27.725000000093132,
+      "spp": 8,
+      "guide": {
+        "active": true,
+        "prepareMs": 80.40000000223517,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.0820285373749074,
+      "p99PixelError": 0.32227690936431796,
+      "maxPixelError": 1.2409781535922657,
+      "meanLuminance": 0.05527761976770389
+    },
+    {
+      "mode": "off",
+      "seed": 107033,
+      "kind": "fixed",
+      "prepareMs": 228.80000000074506,
+      "wallMs": 410.4000000022352,
+      "sampleMs": 22.700000000186265,
+      "spp": 8,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.06373866950968508,
+      "p99PixelError": 0.23656903851326466,
+      "maxPixelError": 0.4999209763138344,
+      "meanLuminance": 0.04985521955796107
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 107033,
+      "kind": "timed",
+      "prepareMs": 317.5999999977648,
+      "wallMs": 9999.599999997765,
+      "stopWallMs": 10008.599999997765,
+      "maxStepMs": 95.19999999925494,
+      "readbackMs": 1108.8000000566244,
+      "spp": 915,
+      "sampleMs": 10.581420765027323,
+      "guide": {
+        "active": true,
+        "prepareMs": 73.69999999925494,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.011337695495536784,
+      "p99PixelError": 0.03764678397716545,
+      "maxPixelError": 0.0656695012552326,
+      "meanLuminance": 0.05558548697167051
+    },
+    {
+      "mode": "off",
+      "seed": 107033,
+      "kind": "timed",
+      "prepareMs": 232.89999999850988,
+      "wallMs": 9994.300000000745,
+      "stopWallMs": 10002.699999999255,
+      "maxStepMs": 91.40000000223517,
+      "readbackMs": 1019.4000000022352,
+      "spp": 954,
+      "sampleMs": 10.232075471700457,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.00648014417669399,
+      "p99PixelError": 0.02065383663156369,
+      "maxPixelError": 0.03775130453574299,
+      "meanLuminance": 0.05064136476714773
+    },
+    {
+      "mode": "off",
+      "seed": 1000003,
+      "kind": "fixed",
+      "prepareMs": 236.69999999925494,
+      "wallMs": 425.69999999925494,
+      "sampleMs": 23.625,
+      "spp": 8,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.06527376141025755,
+      "p99PixelError": 0.2351759037911876,
+      "maxPixelError": 0.5103472724642814,
+      "meanLuminance": 0.05169827082818282
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 1000003,
+      "kind": "fixed",
+      "prepareMs": 310.4000000022352,
+      "wallMs": 497.4000000022352,
+      "sampleMs": 23.375,
+      "spp": 8,
+      "guide": {
+        "active": true,
+        "prepareMs": 78.19999999925494,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.08750513822946716,
+      "p99PixelError": 0.361381150688226,
+      "maxPixelError": 1.576408918350644,
+      "meanLuminance": 0.056681098310414575
+    },
+    {
+      "mode": "off",
+      "seed": 1000003,
+      "kind": "timed",
+      "prepareMs": 259.5999999977648,
+      "wallMs": 9998.800000000745,
+      "stopWallMs": 10008,
+      "maxStepMs": 94.70000000298023,
+      "readbackMs": 1155.1000000014901,
+      "spp": 930,
+      "sampleMs": 10.472258064519334,
+      "guide": {
+        "active": false,
+        "prepareMs": 0,
+        "rays": 0,
+        "probes": 0,
+        "directionalBins": 0,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.006610334041566089,
+      "p99PixelError": 0.02138802075258448,
+      "maxPixelError": 0.03471658096922695,
+      "meanLuminance": 0.050707153978968654
+    },
+    {
+      "mode": "radiance-cache",
+      "seed": 1000003,
+      "kind": "timed",
+      "prepareMs": 295.0999999977648,
+      "wallMs": 9991.29999999702,
+      "stopWallMs": 10000.39999999851,
+      "maxStepMs": 95.10000000149012,
+      "readbackMs": 1054.499999962747,
+      "spp": 924,
+      "sampleMs": 10.493722943722137,
+      "guide": {
+        "active": true,
+        "prepareMs": 76.89999999850988,
+        "rays": 18432,
+        "probes": 72,
+        "directionalBins": 64,
+        "emitterPoints": 0,
+        "emitterVisibilityRays": 0
+      },
+      "rmse": 0.011492990703549472,
+      "p99PixelError": 0.038026312479826,
+      "maxPixelError": 0.06750896508419925,
+      "meanLuminance": 0.055853242065649164
+    }
+  ]
+}

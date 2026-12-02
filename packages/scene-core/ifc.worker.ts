@@ -10,6 +10,7 @@ export interface IfcPart {
 }
 export interface IfcElement {
   id: number;
+  globalId?: string;
   name: string;
   type: string;
   parts: IfcPart[];
@@ -84,6 +85,7 @@ self.onmessage = async (event: MessageEvent<ArrayBuffer>) => {
         if (parts.length)
           elements.push({
             id: flat.expressID,
+            globalId: line?.GlobalId?.value,
             name: String(line?.Name?.value ?? `Elemento ${flat.expressID}`),
             type: api.GetNameFromTypeCode(line?.type) ?? "IFCPRODUCT",
             parts,

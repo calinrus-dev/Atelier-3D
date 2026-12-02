@@ -8,7 +8,13 @@ import {
   MeshStandardMaterial,
   Vector3,
 } from "three";
-import { defaultRoom, newProject, type Project } from "../packages/document";
+import {
+  defaultRoom,
+  newProject,
+  validateProject,
+  type Project,
+} from "../packages/document";
+import { applyWallOpening } from "../packages/scene-core/wall-openings";
 import { roomTiles, edgeForOpening } from "../packages/document/spatial";
 import { duplicateNodes } from "../packages/document/selection";
 import {
@@ -130,6 +136,213 @@ function add(doc: Project) {
   disposeSource(source);
   return room;
 }
+it("places a second joinery unit into free space and preserves manual dimensions on reopening", () => {
+  const doc = newProject(),
+    room = add(doc);
+  const door = applyWallOpening(doc, room.id, {
+    action: "insert",
+    wall: "north",
+    kind: "door",
+  });
+  const win = applyWallOpening(doc, room.id, {
+    action: "insert",
+    wall: "north",
+    kind: "window",
+  });
+  const get = () =>
+    doc.nodes.find((n) => n.id === room.id)!.roomConfig!.openings!;
+  const first = get().find((o) => o.id === door)!,
+    second = get().find((o) => o.id === win)!;
+  expect(first.offset).toBe(2);
+  expect(
+    second.offset + second.width <= first.offset - 0.04 ||
+      second.offset >= first.offset + first.width + 0.04,
+  ).toBe(true);
+  expect(first.leaf?.enabled).toBe(true);
+  expect(second.glass).toBe(true);
+  const before = JSON.stringify(doc);
+  expect(() =>
+    applyWallOpening(doc, room.id, {
+      action: "update",
+      id: win,
+      offset: first.offset,
+    }),
+  ).toThrow(/solaparse/);
+  expect(JSON.stringify(doc)).toBe(before);
+  applyWallOpening(doc, room.id, {
+    action: "update",
+    id: win,
+    wall: "south",
+    offset: 0.6,
+    sill: 1,
+    width: 1.25,
+    height: 1,
+  });
+  const reopened = validateProject(JSON.parse(JSON.stringify(doc)));
+  expect(
+    reopened
+      .architecture!.walls.flatMap((w) => w.openings)
+      .find((o) => o.id === win),
+  ).toMatchObject({
+    offset: 0.6,
+    sill: 1,
+    width: 1.25,
+    height: 1,
+    glass: true,
+  });
+});
+it("cuts each face of a partial shared wall, keeps the two IDs and removes the single rigid leaf", () => {
+  const doc = newProject(),
+    a = add(doc),
+    b = add(doc);
+  b.matrix = adjacentMatrix(a, b.roomConfig!, "east");
+  b.matrix[14] += 1;
+  const local = (id: string) => doc.nodes.find((n) => n.id === id)!.roomConfig!;
+  const door = applyWallOpening(doc, a.id, {
+    action: "insert",
+    wall: "east",
+    kind: "door",
+    offset: 1.8,
+    width: 0.8,
+  });
+  const opposite = local(b.id).openings![0];
+  expect(opposite.offset).toBeCloseTo(0.8, 6);
+  expect(doc.nodes.filter((n) => n.doorOpening)).toHaveLength(1);
+  expect(
+    doc.architecture!.walls.find((w) => w.faces.length === 2)?.openings,
+  ).toHaveLength(1);
+  applyWallOpening(doc, b.id, {
+    action: "update",
+    id: opposite.id,
+    offset: 1.1,
+    width: 0.9,
+  });
+  expect(local(a.id).openings![0]).toMatchObject({
+    id: door,
+    width: 0.9,
+    link: opposite.link,
+  });
+  expect(local(a.id).openings![0].offset).toBeCloseTo(2.1, 6);
+  expect(local(b.id).openings![0].id).toBe(opposite.id);
+  // Both pieces of masonry must let the same capsule through.
+  const shared = sharedWalls(doc);
+  const walls = new Group();
+  for (const [id, role] of [
+    [a.id, "east"],
+    [b.id, "west"],
+  ] as const) {
+    const room = doc.nodes.find((n) => n.id === id)!;
+    const node = doc.nodes.find(
+      (n) => n.parentId === id && n.surfaceRole === role,
+    )!;
+    const generated = roomGeometry(
+      room.roomConfig!,
+      node,
+      roomSharedSpans(shared, id),
+    );
+    const mesh = new Mesh(generated.geometry, new MeshStandardMaterial());
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix
+      .fromArray(room.matrix)
+      .multiply(new Matrix4().fromArray(node.matrix));
+    walls.add(mesh);
+    generated.decorations.forEach(disposeSource);
+  }
+  walls.updateMatrixWorld(true);
+  expect(capsuleClear(walls, new Vector3(2.575, 1.65, 0.55), 0, 1.65)).toBe(
+    true,
+  );
+  expect(capsuleClear(walls, new Vector3(2.575, 1.65, 1.35), 0, 1.65)).toBe(
+    false,
+  );
+  disposeSource(walls);
+  const before = JSON.stringify(doc);
+  expect(() =>
+    applyWallOpening(doc, a.id, { action: "update", id: door, offset: 0.5 }),
+  ).toThrow(/un solo tramo/);
+  expect(JSON.stringify(doc)).toBe(before);
+  applyWallOpening(doc, b.id, { action: "remove", id: opposite.id });
+  expect(local(a.id).openings).toHaveLength(0);
+  expect(local(b.id).openings).toHaveLength(0);
+  expect(doc.nodes.filter((n) => n.doorOpening)).toHaveLength(0);
+});
+it("rejects locks on the source, the other face or an ancestor without leaving a partial edit", () => {
+  const doc = newProject(),
+    a = add(doc),
+    b = add(doc);
+  b.matrix = adjacentMatrix(a, b.roomConfig!, "east");
+  const insert = {
+    action: "insert",
+    wall: "east",
+    kind: "window",
+    offset: 0.5,
+  } as const;
+  b.locked = true;
+  const before = JSON.stringify(doc);
+  expect(() => applyWallOpening(doc, a.id, insert)).toThrow(/bloqueado/);
+  expect(JSON.stringify(doc)).toBe(before);
+  b.locked = false;
+  const id = applyWallOpening(doc, a.id, insert);
+  doc.nodes.find((n) => n.id === b.id)!.locked = true;
+  expect(() => applyWallOpening(doc, a.id, { action: "remove", id })).toThrow(
+    /bloqueado/,
+  );
+  const group = {
+    ...a,
+    id: crypto.randomUUID(),
+    roomConfig: undefined,
+    locked: true,
+  };
+  doc.nodes.push(group);
+  doc.nodes.find((n) => n.id === a.id)!.parentId = group.id;
+  expect(() =>
+    applyWallOpening(doc, a.id, { action: "update", id, width: 0.8 }),
+  ).toThrow(/bloqueado/);
+});
+it("repairs a legacy one-sided doorway on edit while retaining its referenced leaf pivot", () => {
+  const doc = newProject(),
+    first = add(doc),
+    second = add(doc);
+  second.matrix = adjacentMatrix(first, second.roomConfig!, "east");
+  // Use the higher ID as the legacy owner. Electing a new owner by ID would drop its original pivot.
+  const owner = first.id > second.id ? first : second,
+    peer = owner === first ? second : first;
+  const wall = owner === first ? "east" : "west";
+  configureRoom(doc.nodes, owner.id, {
+    ...owner.roomConfig!,
+    openings: [
+      {
+        id: "legacy",
+        wall,
+        kind: "door",
+        offset: 1,
+        width: 1,
+        height: 2,
+        sill: 0,
+        frame: true,
+        glass: false,
+        leaf: { enabled: true, angle: 0, hinge: "start", color: "#c8b99e" },
+      },
+    ],
+  });
+  const pivot = doc.nodes.find((n) => n.doorOpening === "legacy")!.id;
+  expect(peer.roomConfig!.openings ?? []).toHaveLength(0);
+  applyWallOpening(doc, owner.id, {
+    action: "update",
+    id: "legacy",
+    width: 0.9,
+  });
+  const mirror = doc.nodes.find((n) => n.id === peer.id)!.roomConfig!
+    .openings![0];
+  expect(mirror).toMatchObject({ width: 0.9, owner: false });
+  expect(doc.nodes.find((n) => n.doorOpening === "legacy")!.id).toBe(pivot);
+  applyWallOpening(doc, peer.id, {
+    action: "update",
+    id: mirror.id,
+    offset: 1.2,
+  });
+  expect(doc.nodes.find((n) => n.doorOpening === "legacy")!.id).toBe(pivot);
+});
 it("wall identity and a window survive a change in room dimensions", () => {
   const d = newProject(),
     r = add(d),

@@ -1,5 +1,7 @@
 import { t as uiText } from "../i18n";
 import { cloneData } from "./clone";
+import { defaultBudget } from "./commercial";
+import { validateFilmEvent } from "./film";
 import { validateProject, type Project } from "./index";
 
 export type Scenario = Project["snapshots"][number];
@@ -10,6 +12,7 @@ export function captureScenario(doc: Project, label: string): Scenario {
     id: crypto.randomUUID(),
     label: name,
     created: new Date().toISOString(),
+    budget: doc.budget ?? defaultBudget,
     nodes: doc.nodes,
     bake: doc.bake,
     levels: doc.levels,
@@ -27,6 +30,7 @@ export function scenarioDocument(doc: Project, scenario: Scenario): Project {
   const ids = new Set(scenario.nodes.map((n) => n.id));
   return validateProject({
     ...doc,
+    budget: scenario.budget ?? doc.budget,
     nodes: scenario.nodes,
     bake: scenario.bake,
     levels: scenario.levels ?? doc.levels,
@@ -55,9 +59,21 @@ export function scenarioDocument(doc: Project, scenario: Scenario): Project {
 }
 export function restoreScenario(doc: Project, scenario: Scenario): Project {
   const restored = scenarioDocument(doc, scenario);
+  for (const shot of doc.film?.shots ?? []) {
+    if (
+      shot.targetId &&
+      !restored.nodes.some((node) => node.id === shot.targetId)
+    )
+      throw Error(
+        uiText("Un plano referencia un elemento ausente") + " · " + shot.name,
+      );
+    for (const event of shot.events ?? [])
+      validateFilmEvent(event, shot, restored);
+  }
   // A restore keeps the history and all source resources, including those used by other states.
   return validateProject({
     ...restored,
+    film: doc.film,
     resources: { ...doc.resources, ...restored.resources },
     snapshots: doc.snapshots,
     modified: new Date().toISOString(),

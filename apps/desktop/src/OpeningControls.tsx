@@ -4,28 +4,28 @@ import type { RoomConfig } from "../../../packages/document";
 import {
   roomTiles,
   edgeForOpening,
-  validateRoomShape,
   type Opening,
 } from "../../../packages/document/spatial";
+import type { WallOpeningEdit } from "../../../packages/scene-core/wall-openings";
 import { NumberField } from "./Fields";
 const names = { north: "Norte", south: "Sur", east: "Este", west: "Oeste" };
 export function OpeningControls({
   config,
-  onChange,
+  onEdit,
 }: {
   config: RoomConfig;
-  onChange: (c: RoomConfig) => void;
+  onEdit: (edit: WallOpeningEdit) => void;
 }) {
   const edges = roomTiles(config).edges;
   const [wall, setWall] = useState(""),
     [kind, setKind] = useState<Opening["kind"]>("door"),
+    [automatic, setAutomatic] = useState(true),
+    [distance, setDistance] = useState(0.5),
     [error, setError] = useState("");
   const edge = edges.find((e) => e.id === wall) ?? edges[0];
-  const change = (openings: Opening[]) => {
-    const next = { ...config, openings };
+  const change = (operation: WallOpeningEdit) => {
     try {
-      validateRoomShape(next);
-      onChange(next);
+      onEdit(operation);
       setError("");
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -39,12 +39,10 @@ export function OpeningControls({
       /* Inline error also remains available to NumberField. */
     }
   };
-  const edit = (id: string, patch: Partial<Opening>) =>
-    change(
-      (config.openings ?? []).map((o) =>
-        o.id === id ? { ...o, ...patch } : o,
-      ),
-    );
+  const edit = (
+    id: string,
+    patch: Partial<Omit<Opening, "id" | "link" | "owner">>,
+  ) => change({ action: "update", id, ...patch });
   return (
     <details className="architecture-panel">
       <summary>
@@ -58,7 +56,7 @@ export function OpeningControls({
         <select value={edge.id} onChange={(e) => setWall(e.target.value)}>
           {edges.map((e, i) => (
             <option key={e.id} value={e.id}>
-              {names[e.side]} {uiText("· tramo")} {i + 1} ·{" "}
+              {uiText(names[e.side])} {uiText("· tramo")} {i + 1} ·{" "}
               {e.length.toFixed(2)} m
             </option>
           ))}
@@ -75,30 +73,32 @@ export function OpeningControls({
           <option value="passage">{uiText("Paso sin marco")}</option>
         </select>
       </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={automatic}
+          onChange={(e) => setAutomatic(e.target.checked)}
+        />
+        {uiText("Buscar espacio libre")}
+      </label>
+      {!automatic && (
+        <NumberField
+          label={uiText("Distancia al inicio")}
+          unit="m"
+          value={distance}
+          onChange={setDistance}
+        />
+      )}
       <button
         onClick={() =>
-          act(() => {
-            const width = Math.min(
-              kind === "window" ? 1.4 : 1,
-              edge.length - 0.16,
-            );
-            change([
-              ...(config.openings ?? []),
-              {
-                id: crypto.randomUUID(),
-                wall: edge.id,
-                kind,
-                width,
-                offset: (edge.length - width) / 2,
-                height:
-                  kind === "window" ? 1.2 : Math.min(2.1, config.height - 0.1),
-                sill:
-                  kind === "window" ? Math.min(0.9, config.height - 1.3) : 0,
-                frame: kind !== "passage",
-                glass: kind === "window",
-              },
-            ]);
-          })
+          act(() =>
+            change({
+              action: "insert",
+              wall: edge.id,
+              kind,
+              offset: automatic ? undefined : distance,
+            }),
+          )
         }
       >
         {uiText("+ Añadir hueco")}
@@ -111,7 +111,8 @@ export function OpeningControls({
               : o.kind === "door"
                 ? uiText("Puerta")
                 : uiText("Paso")}{" "}
-            {i + 1} · {names[edgeForOpening(edges, o)!.side]}
+            {i + 1} · {uiText(names[edgeForOpening(edges, o)!.side])} ·{" "}
+            {o.width.toFixed(2)} × {o.height.toFixed(2)} m
           </summary>
           <div className="double">
             {(["offset", "width", "height", "sill"] as const).map((k, j) => (
@@ -131,6 +132,16 @@ export function OpeningControls({
                 onChange={(v) => edit(o.id, { [k]: v })}
               />
             ))}
+            <NumberField
+              label={uiText("Distancia al final")}
+              unit="m"
+              value={edgeForOpening(edges, o)!.length - o.offset - o.width}
+              onChange={(v) =>
+                edit(o.id, {
+                  offset: edgeForOpening(edges, o)!.length - o.width - v,
+                })
+              }
+            />
           </div>
           <label className="check">
             <input
@@ -233,11 +244,7 @@ export function OpeningControls({
             </label>
           )}
           <button
-            onClick={() =>
-              act(() =>
-                change((config.openings ?? []).filter((v) => v.id !== o.id)),
-              )
-            }
+            onClick={() => act(() => change({ action: "remove", id: o.id }))}
           >
             {uiText("Eliminar hueco")}
           </button>

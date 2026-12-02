@@ -1,3 +1,4 @@
+import metadata from "../package.json" with { type: "json" };
 import { chromium, expect } from "@playwright/test";
 import { readFile, writeFile, unlink, mkdir } from "node:fs/promises";
 import { createPublicKey, verify, randomBytes } from "node:crypto";
@@ -5,7 +6,7 @@ import path from "node:path";
 const url = (await readFile(".local-test/manager1-url.txt", "utf8")).trim();
 const browser = await chromium.launch({ channel: "msedge", headless: true }),
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } }),
-  report = { version: "1.0.0", errors: [] };
+  report = { version: metadata.version, errors: [] };
 page.on("pageerror", (e) => report.errors.push(e.message));
 try {
   await mkdir("test-results/native", { recursive: true });

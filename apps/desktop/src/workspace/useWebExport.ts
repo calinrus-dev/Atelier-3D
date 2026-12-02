@@ -1,6 +1,7 @@
 import { t as uiText } from "../../../../packages/i18n";
 import { native, invoke, base64 } from "../backend";
 import { publication, framerWrapper } from "../../../../packages/export-core";
+import { rememberOffer } from "../../../../packages/export-core/client-offer";
 import { createPublicationCache } from "../../../../packages/export-core/publication-cache";
 import { playSound } from "../../../../packages/ui/sound";
 import { cache } from "./scene-cache";
@@ -11,16 +12,18 @@ import type { ProjectCommands } from "./useProjectCommands";
 import type { OutputCommands } from "./useOutputCommands";
 import type { WorkspaceLayout } from "./useWorkspaceLayout";
 
-type Input = Pick<EditorSession, "doc" | "cameraRef"> &
+type Input = Pick<EditorSession, "doc" | "cameraRef" | "state"> &
   Pick<
     ExportSettings,
     | "publishScenarios"
+    | "publishCommercial"
+    | "studioName"
     | "publishAR"
     | "setOutput"
     | "setPreview"
     | "setExternalPreview"
   > &
-  Pick<ProjectCommands, "renderImage"> &
+  Pick<ProjectCommands, "renderImage" | "save"> &
   Pick<OutputCommands, "recordOutput"> &
   Pick<WorkspaceLayout, "setDialog">;
 
@@ -29,6 +32,10 @@ export function useWebExport(props: Input) {
     doc,
     cameraRef,
     publishScenarios,
+    publishCommercial,
+    studioName,
+    state,
+    save,
     publishAR,
     setOutput,
     setPreview,
@@ -48,6 +55,7 @@ export function useWebExport(props: Input) {
     const frozen = { ...doc, camera: cameraRef.current ?? doc.camera };
     const pub = await publication(frozen, cache, {
       scenarios: publishScenarios,
+      commercialStudio: publishCommercial ? studioName : undefined,
     });
     const exportCache = await createPublicationCache(pub);
     let arFiles: Record<string, ArrayBuffer> = {};
@@ -100,6 +108,11 @@ export function useWebExport(props: Input) {
         Object.entries(arFiles).map(([name, data]) => [name, base64(data)]),
       ),
     });
+    const offer = pub.manifest.offer;
+    if (offer) {
+      state.commit((d) => rememberOffer(d, offer));
+      await save();
+    }
     setOutput(result);
     await recordOutput(result, "web");
     setPreview(await invoke<string>("preview_web", { id: result.id }));

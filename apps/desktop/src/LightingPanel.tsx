@@ -1,5 +1,6 @@
 import { t as uiText } from "../../../packages/i18n";
 import { EnvironmentTexturePanel } from "./EnvironmentTexturePanel";
+import { SolarStudyPanel } from "./SolarStudyPanel";
 import { useState } from "react";
 import {
   defaultLighting,
@@ -78,9 +79,11 @@ export function LightingPanel({
         </small>
       </summary>
       <EnvironmentTexturePanel doc={doc} commit={commit} />
+      <SolarStudyPanel study={doc.lighting?.solarStudy} commit={commit} />
       <label>
         {uiText("Ambiente")}
         <select
+          disabled={!!doc.lighting?.solarStudy}
           value={env.preset}
           onChange={(e) =>
             environment(environments[e.target.value as Environment["preset"]])
@@ -100,6 +103,7 @@ export function LightingPanel({
           max="24"
           step=".25"
           aria-label={uiText("Hora visual")}
+          disabled={!!doc.lighting?.solarStudy}
           value={env.hour ?? 12}
           onChange={(e) =>
             environment(environmentAtHour(Number(e.target.value)))
@@ -127,6 +131,12 @@ export function LightingPanel({
         ).map((k, i) => (
           <NumberField
             key={k}
+            disabled={
+              !!doc.lighting?.solarStudy &&
+              (k === "sunAzimuth" ||
+                k === "sunElevation" ||
+                k === "sunIntensity")
+            }
             label={
               [
                 uiText("Intensidad del sol"),

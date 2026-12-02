@@ -1,5 +1,5 @@
 import { useEditor } from "../store";
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { type Recent } from "../backend";
 import { type BuiltScene } from "../../../../packages/viewer-runtime/Viewport";
 import { type CameraState } from "../../../../packages/document";
@@ -23,6 +23,26 @@ export function useEditorSession() {
   const cameraRef = useRef<CameraState | undefined>(undefined);
   const saveQueue = useRef(new SaveQueue());
   const [cameraDirty, setCameraDirty] = useState(false);
+  useEffect(
+    () =>
+      useEditor.subscribe((next, prev) => {
+        const nextDoc = next.document,
+          previous = prev.document;
+        if (
+          !nextDoc ||
+          !previous ||
+          nextDoc.id !== previous.id ||
+          nextDoc.camera === previous.camera
+        )
+          return;
+        if (JSON.stringify(nextDoc.camera) === JSON.stringify(previous.camera))
+          return;
+        cameraRef.current = nextDoc.camera;
+        setCamera(nextDoc.camera);
+        setCameraDirty(false);
+      }),
+    [],
+  );
   const navigationRef = useRef<CameraNavigation | null>(null);
   const navigationReady = useCallback((api: CameraNavigation | null) => {
     navigationRef.current = api;

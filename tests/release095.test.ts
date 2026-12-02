@@ -74,6 +74,22 @@ it("presupuesto respeta escala, impuestos, alternativas y ancestros ocultos", ()
   expect(result.unpriced).toBe(1);
   expect(result.lines.some((l) => l.name === "child")).toBe(false);
 });
+it("reparte el céntimo de la tarifa agregada entre estancias y mantiene el subtotal del PDF", () => {
+  const doc = newProject();
+  doc.resources["a".repeat(64)] = { name: "estancia.glb", bytes: 42 };
+  doc.nodes = ["a", "b"].map((id) => ({
+    ...node(id),
+    roomConfig: { ...defaultRoom, width: 5.005, depth: 1 },
+  }));
+  doc.budget = { ...defaultBudget, floorRate: 1, tax: 21 };
+  const quote = budgetLines(validateProject(doc));
+  expect(quote.rooms.map((r) => r.subtotal).sort()).toEqual([5, 5.01]);
+  expect(quote.rooms.reduce((sum, r) => sum + r.subtotal, 0)).toBeCloseTo(
+    quote.subtotal,
+    9,
+  );
+  expect(quote.total).toBe(12.11);
+});
 it("cortes usan la misma semiplano de Three en todos los ejes", () => {
   for (const axis of ["x", "y", "z"] as const)
     for (const flip of [false, true]) {

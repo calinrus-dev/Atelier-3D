@@ -88,7 +88,7 @@ export function BudgetPanel({
                   <small>{line.sku}</small>
                 </td>
                 <td>
-                  {line.quantity.toFixed(line.unit === "ud" ? 0 : 2)}{" "}
+                  {line.kind === "supply" ? Number(line.quantity.toFixed(3)) : line.quantity.toFixed(line.unit === "ud" ? 0 : 2)}{" "}
                   {line.unit}
                 </td>
                 <td>

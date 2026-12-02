@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({ publication: vi.fn() }));
 vi.mock("../packages/export-core", () => ({ publication: mocks.publication }));
 vi.mock("../apps/desktop/src/backend", () => ({ readAsset: vi.fn() }));
 import { usePresentation } from "../apps/desktop/src/workspace/usePresentation";
+import { useEditor } from "../apps/desktop/src/store";
 
 it("resuelve escena, HDR, audio y lightmaps por identidad y rechaza recursos ausentes", async () => {
   const buffers = [0, 1, 2, 3].map(
@@ -53,6 +54,10 @@ it("presenta los escenarios y recursos completos sin cambiar el proyecto", async
   };
   await usePresentation({
     doc,
+    state: useEditor.getState(),
+    save: vi.fn(),
+    publishCommercial: false,
+    studioName: "",
     cameraRef: { current: camera },
     setPresentation,
     setPresentationCache,

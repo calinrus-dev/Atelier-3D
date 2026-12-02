@@ -307,7 +307,7 @@ export function SourcePanel({
                   onChange={(e) => setPaths(e.target.checked)}
                 />
                 {uiText(
-                  "La jerarquía cambió y faltan identificadores estables. Aceptar la correspondencia por posición en el árbol.",
+                  "Faltan identificadores estables. He revisado la correspondencia por posición en el árbol.",
                 )}
               </label>
             )}

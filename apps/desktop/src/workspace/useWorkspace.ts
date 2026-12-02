@@ -104,7 +104,11 @@ export function useWorkspace() {
     ...placementDraft,
     ...navigationState,
   });
-  const presentation = usePresentation({ ...editorSession, ...exportSettings });
+  const presentation = usePresentation({
+    ...editorSession,
+    ...exportSettings,
+    save: projectCommands.save,
+  });
   const outputCommands = useOutputCommands({
     ...editorSession,
     ...selection,

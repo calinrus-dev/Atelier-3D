@@ -1,10 +1,20 @@
+import { publishedMeasurements } from "../document/dimensions";
 import { t as uiText } from "../i18n";
 import { bakeInput, bakeRevision } from "../document/bake";
 import { APP_VERSION } from "../document/version";
 import { currentLocale, type Locale } from "../i18n";
 import type { Project } from "../document";
 import { publishedNodes, validateProject } from "../document";
-import { captureScenario, scenarioDocument } from "../document/scenarios";
+import { visualMaterialEdits } from "../document/material-commands";
+import { Mesh, type BufferGeometry } from "three";
+import { captureScenario } from "../document/scenarios";
+import { contentHash, type ClientOffer } from "../document/client-choice";
+import {
+  makeClientOffer,
+  quoteDocument,
+  quoteTerms,
+  scenarioForPublication,
+} from "./client-offer";
 import type { ARModel } from "./ar";
 import {
   AssetCache,
@@ -23,11 +33,12 @@ export interface Publication {
   locale?: Locale;
   scene: Project;
   ar?: ARModel[];
+  offer?: ClientOffer;
 }
 export async function publication(
   doc: Project,
   cache: AssetCache,
-  settings: { scenarios?: boolean } = {},
+  settings: { scenarios?: boolean; commercialStudio?: string } = {},
 ): Promise<{
   manifest: Publication;
   bytes: ArrayBuffer;
@@ -49,17 +60,41 @@ export async function publication(
           );
   const filtered = {
     ...doc,
-    nodes: included,
+    measurements: publishedMeasurements(doc, publishedIds),
+    nodes: included.map((n) => ({
+      ...n,
+      commercial: undefined,
+      materials: visualMaterialEdits(n.materials),
+    })),
     lights: doc.lights?.filter((l) => !l.roomId || publishedIds.has(l.roomId)),
     options: doc.options.filter(
       (o) => o.published && included.some((n) => n.id === o.nodeId),
     ),
   };
   const built = await buildScene(filtered, cache, false);
+  const publicGeometry = new Map<BufferGeometry, BufferGeometry>();
   try {
     // Logical light specifications are recreated by the runtime; avoid baking a second copy.
     const logicalLights: import("three").Object3D[] = [];
     built.group.traverse((o) => {
+      if (o instanceof Mesh) {
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+          delete m.userData.commercial;
+          delete m.userData.supply;
+        }
+        const source = o.geometry as BufferGeometry;
+        if ("commercial" in source.userData || "supply" in source.userData) {
+          let copy = publicGeometry.get(source);
+          if (!copy) {
+            copy = source.clone();
+            copy.userData = { ...source.userData };
+            delete copy.userData.commercial;
+            delete copy.userData.supply;
+            publicGeometry.set(source, copy);
+          }
+          o.geometry = copy;
+        }
+      }
       if (o.userData.atelierLight) logicalLights.push(o);
     });
     logicalLights.forEach((o) => o.removeFromParent());
@@ -118,9 +153,11 @@ export async function publication(
       selections: {},
       snapshots: [],
       camera: doc.camera,
-      lighting: doc.lighting,
+      lighting: doc.lighting
+        ? { ...doc.lighting, solarStudy: undefined }
+        : undefined,
       lights: filtered.lights,
-      measurements: doc.measurements,
+      measurements: filtered.measurements,
       modified: "",
     };
     for (const o of scene.options)
@@ -158,18 +195,27 @@ export async function publication(
       };
       scene.bake = { ...doc.bake, revision: await bakeRevision(scene) };
     }
-    if (settings.scenarios)
+    const commercial = settings.commercialStudio !== undefined;
+    const terms = [];
+    if (settings.scenarios || commercial)
       for (const scenario of doc.snapshots) {
-        const exported = await publication(
-          scenarioDocument(doc, scenario),
-          cache,
-        );
+        const source = scenarioForPublication(doc, scenario);
+        const exported = await publication(source, cache);
+        if (commercial)
+          terms.push(
+            await quoteTerms(
+              quoteDocument(source),
+              scenario.id,
+              scenario.label,
+            ),
+          );
         const snapshot = captureScenario(
           exported.manifest.scene,
           scenario.label,
         );
         snapshot.id = scenario.id;
         snapshot.created = scenario.created;
+        delete snapshot.budget;
         scene.snapshots.push(snapshot);
         Object.assign(scene.resources, exported.manifest.scene.resources);
         additionalAssets[await sha256(exported.bytes)] = exported.bytes;
@@ -180,6 +226,18 @@ export async function publication(
     const validatedScene = validateProject(scene);
     if (validatedScene.bake)
       validatedScene.bake.revision = await bakeRevision(validatedScene);
+    const offer = commercial
+      ? await makeClientOffer(
+          doc.id,
+          settings.commercialStudio!,
+          await Promise.all(
+            terms.map(async (term, i) => ({
+              ...term,
+              sceneHash: await contentHash(validatedScene.snapshots[i]),
+            })),
+          ),
+        )
+      : undefined;
     return {
       manifest: {
         format: "atelier-publication",
@@ -187,6 +245,7 @@ export async function publication(
         runtimeVersion: APP_VERSION,
         locale: currentLocale(),
         title: doc.name,
+        ...(offer && { offer }),
         scene: validatedScene,
       },
       bytes,
@@ -194,6 +253,7 @@ export async function publication(
     };
   } finally {
     built.dispose();
+    publicGeometry.forEach((g) => g.dispose());
   }
 }
 export const framerWrapper = `import * as React from "react";

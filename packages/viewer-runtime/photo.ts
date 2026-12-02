@@ -29,11 +29,18 @@ import { WebGLPathTracer, GradientEquirectTexture } from "three-gpu-pathtracer";
 import { GenerateMeshBVHWorker } from "three-mesh-bvh/worker";
 import { type CameraState, type Project, type SceneNode } from "../document";
 import { environments } from "../document/environment";
+import { studyGround, sunDirection } from "../scene-core/sunlight";
 import { kelvinColor } from "../scene-core/scene-lights";
 import { applyBehaviors } from "../scene-core/behaviors";
 import { architectureCutaway } from "../scene-core/architecture";
 import { contrastBackdrop, sceneExposure } from "./lighting";
 import { clippedGeometry, cutPlane, sectionCaps } from "../scene-core/section";
+import {
+  buildRadianceGuide,
+  type GuideScene,
+  type GuideStats,
+} from "./radiance-guide";
+import { configurePhotoSampling } from "./guiding-shader";
 
 export type PhotoProgress = {
   stage: "prepare" | "render";
@@ -46,8 +53,18 @@ export type PhotoOptions = {
   height: number;
   bounces: number;
   textureSize: number;
+  guiding?: Project["photoSampling"];
+  seed?: number;
 };
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+function validateSize(width: number, height: number) {
+  if (
+    ![width, height].every((n) => Number.isInteger(n) && n >= 64 && n <= 4096)
+  )
+    throw Error(
+      uiText("La captura admite dimensiones entre 64 y 4096 píxeles."),
+    );
+}
 
 /** Owns only the derived render, never the editor's GPU objects or source assets. */
 export class PhotoRenderer {
@@ -62,7 +79,28 @@ export class PhotoRenderer {
   private disposed = false;
   private lost = false;
   private prepared = false;
+  private preparing = false;
+  private rendering = false;
+  private preparationRuns = 0;
+  readonly guidingStats: GuideStats = {
+    active: false,
+    prepareMs: 0,
+    rays: 0,
+    probes: 0,
+    directionalBins: 0,
+    emitterPoints: 0,
+    emitterVisibilityRays: 0,
+  };
+  get preparationCount() {
+    return this.preparationRuns;
+  }
   private completedGpuTile = false;
+  // Cold driver compilation can continue inside the very first draw. Keep the
+  // larger experimental budget shared between compilation and that first fence.
+  private get firstTileBudgetMs() {
+    return this.options.guiding === "radiance-cache" ? 180000 : 90000;
+  }
+  private shaderFailed = false;
   readonly started = performance.now();
   constructor(
     readonly root: Object3D,
@@ -70,15 +108,15 @@ export class PhotoRenderer {
     readonly options: PhotoOptions,
     lighting: Project["lighting"],
   ) {
+    validateSize(options.width, options.height);
     if (
-      ![options.width, options.height].every(
-        (n) => Number.isInteger(n) && n >= 64 && n <= 4096,
-      ) ||
-      options.width * options.height > 16777216
+      options.seed !== undefined &&
+      (!Number.isInteger(options.seed) ||
+        options.seed < 0 ||
+        options.seed > 0x7fffffff)
     )
-      throw Error(
-        uiText("La captura admite dimensiones entre 64 y 4096 píxeles."),
-      );
+      throw RangeError("seed");
+    this.options = { ...options };
     this.renderer = new WebGLRenderer({
       antialias: false,
       alpha: false,
@@ -99,6 +137,12 @@ export class PhotoRenderer {
         );
       }
       this.renderer.setPixelRatio(1);
+      if (options.guiding === "radiance-cache") {
+        this.renderer.debug.checkShaderErrors = true;
+        this.renderer.debug.onShaderError = () => {
+          this.shaderFailed = true;
+        };
+      }
       this.renderer.setSize(options.width, options.height, false);
       this.renderer.outputColorSpace = SRGBColorSpace;
       this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -167,14 +211,13 @@ export class PhotoRenderer {
         kelvinColor(settings.sunKelvin),
         settings.sunIntensity * gain,
       );
-      const az = (settings.sunAzimuth * Math.PI) / 180,
-        el = (settings.sunElevation * Math.PI) / 180;
-      sun.position.set(
-        Math.sin(az) * Math.cos(el) * 15,
-        Math.sin(el) * 15,
-        Math.cos(az) * Math.cos(el) * 15,
-      );
+      sun.position.copy(sunDirection(settings)).multiplyScalar(15);
       this.scene.add(sun);
+      const ground = studyGround(root, settings);
+      if (ground) {
+        this.scene.add(ground.mesh);
+        this.releases.push(ground.dispose);
+      }
       this.scene.add(root);
       applyBehaviors(root, 0);
       architectureCutaway(
@@ -229,6 +272,12 @@ export class PhotoRenderer {
   };
   private check() {
     if (this.disposed) throw Error(uiText("La captura está cerrada."));
+    if (this.shaderFailed)
+      throw Error(
+        uiText(
+          "La GPU no pudo compilar el guiado de caminos. Selecciona el muestreo estándar.",
+        ),
+      );
     if (this.lost || this.renderer.getContext().isContextLost())
       throw Error(
         uiText(
@@ -242,7 +291,7 @@ export class PhotoRenderer {
     this.worker = undefined;
     worker?.dispose();
   }
-  private async drainGpu(signal: AbortSignal) {
+  private async drainGpu(signal: AbortSignal, firstTileDeadline: number) {
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (!fence) {
@@ -273,8 +322,10 @@ export class PhotoRenderer {
         // Drivers can defer shader compilation until the first actual draw.
         // Keep that first tile under the preparation budget; subsequent tiles
         // retain the shorter deadline and the same queue backpressure.
-        const timeout = this.completedGpuTile ? 15000 : 90000;
-        if (result === gl.WAIT_FAILED || performance.now() - started > timeout)
+        const deadline = this.completedGpuTile
+          ? started + 15000
+          : firstTileDeadline;
+        if (result === gl.WAIT_FAILED || performance.now() > deadline)
           throw Error(
             uiText(
               "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
@@ -435,12 +486,28 @@ export class PhotoRenderer {
   }
   async prepare(signal: AbortSignal, progress: (p: PhotoProgress) => void) {
     this.check();
-    await tick();
     signal.throwIfAborted();
+    if (this.prepared) return;
+    if (this.preparing) throw Error(uiText("Espera a que termine el cálculo."));
+    this.preparing = true;
+    try {
+      await this.prepareScene(signal, progress);
+    } finally {
+      this.preparing = false;
+    }
+  }
+  private async prepareScene(
+    signal: AbortSignal,
+    progress: (p: PhotoProgress) => void,
+  ) {
+    await tick();
+    this.check();
+    signal.throwIfAborted();
+    this.preparationRuns++;
     let cancel: () => void = () => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([
+      const merged = await Promise.race([
         this.tracer.setSceneAsync(this.scene, this.camera, {
           onProgress: (fraction) => {
             if (!signal.aborted)
@@ -464,15 +531,66 @@ export class PhotoRenderer {
           }, 120000);
         }),
       ]);
+      this.releaseWorker();
+      const guide =
+        this.options.guiding === "radiance-cache"
+          ? await buildRadianceGuide(
+              merged as unknown as GuideScene,
+              this.scene,
+              this.root,
+              signal,
+            )
+          : undefined;
+      if (guide) {
+        this.releases.push(() => guide.texture.dispose());
+        Object.assign(this.guidingStats, guide.stats);
+      }
+      if (guide?.stats.active || this.options.seed !== undefined)
+        configurePhotoSampling(
+          this.tracer,
+          guide?.stats.active ? guide : undefined,
+          this.options.seed,
+        );
     } finally {
       signal.removeEventListener("abort", cancel);
       clearTimeout(timer);
     }
     this.check();
     this.prepared = true;
+    this.releaseWorker();
   }
   get samples() {
     return this.tracer.samples;
+  }
+  /** Keep the scene BVH and texture atlas. Accumulation belongs to the old pixel grid. */
+  setResolution(width: number, height: number) {
+    this.check();
+    validateSize(width, height);
+    if (!this.prepared || this.rendering)
+      throw Error(uiText("Espera a que termine el cálculo."));
+    if (
+      width > this.renderer.capabilities.maxTextureSize ||
+      height > this.renderer.capabilities.maxTextureSize
+    )
+      throw Error(
+        uiText(
+          "La GPU no admite esta captura progresiva. Puedes usar Exportar PNG.",
+        ),
+      );
+    if (width === this.options.width && height === this.options.height) return;
+    const aspect = width / height;
+    if (this.camera instanceof PerspectiveCamera) this.camera.aspect = aspect;
+    else {
+      const halfHeight = (this.camera.top - this.camera.bottom) / 2;
+      this.camera.left = -halfHeight * aspect;
+      this.camera.right = halfHeight * aspect;
+    }
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(width, height, false);
+    this.tracer.tiles.set(Math.ceil(width / 192), Math.ceil(height / 192));
+    this.tracer.updateCamera();
+    this.options.width = width;
+    this.options.height = height;
   }
   async refine(
     seconds: number,
@@ -481,6 +599,40 @@ export class PhotoRenderer {
   ) {
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600)
       throw Error(uiText("Duración de captura inválida."));
+    await this.runRefinement({ seconds }, signal, progress);
+  }
+  async refineSamples(
+    count: number,
+    signal: AbortSignal,
+    progress: (p: PhotoProgress) => void = () => {},
+  ) {
+    if (!Number.isInteger(count) || count < 1 || count > 32768)
+      throw RangeError("count");
+    // Completing a partially drawn image counts as the first full sample.
+    await this.runRefinement(
+      { samples: Math.floor(this.samples) + count },
+      signal,
+      progress,
+    );
+  }
+  private async runRefinement(
+    limit: { seconds: number } | { samples: number },
+    signal: AbortSignal,
+    progress: (p: PhotoProgress) => void,
+  ) {
+    if (this.rendering) throw Error(uiText("Espera a que termine el cálculo."));
+    this.rendering = true;
+    try {
+      await this.accumulate(limit, signal, progress);
+    } finally {
+      this.rendering = false;
+    }
+  }
+  private async accumulate(
+    limit: { seconds: number } | { samples: number },
+    signal: AbortSignal,
+    progress: (p: PhotoProgress) => void,
+  ) {
     this.check();
     if (!this.prepared)
       throw Error(uiText("Prepara la escena antes de acumular muestras."));
@@ -499,24 +651,35 @@ export class PhotoRenderer {
       // Shader compilation can take longer than a tile on a software GPU.
       // renderSample also runs while compiling, without submitting a sample;
       // leave that work under the preparation deadline, not the tile deadline.
-      if (this.samples > previousSamples) await this.drainGpu(signal);
+      if (this.samples > previousSamples)
+        await this.drainGpu(signal, start + this.firstTileBudgetMs);
       if (!renderingStarted && this.samples > initial)
         renderingStarted = performance.now();
       const elapsed = renderingStarted
         ? (performance.now() - renderingStarted) / 1000
         : 0;
-      if (performance.now() - notified > 100 || elapsed >= seconds) {
+      const fraction =
+        "samples" in limit
+          ? (this.samples - initial) / (limit.samples - initial)
+          : elapsed / limit.seconds;
+      if (performance.now() - notified > 100 || fraction >= 1) {
         notified = performance.now();
         progress({
           stage: renderingStarted ? "render" : "prepare",
           samples: this.samples,
           seconds: (performance.now() - start) / 1000,
-          fraction: renderingStarted ? Math.min(1, elapsed / seconds) : 0,
+          fraction: renderingStarted ? Math.min(1, fraction) : 0,
         });
       }
-      if (this.samples >= Math.max(1, initial + 1) && elapsed >= seconds)
+      if (
+        fraction >= 1 &&
+        ("samples" in limit || this.samples >= Math.max(1, initial + 1))
+      )
         return;
-      if (!renderingStarted && performance.now() - start > 90000)
+      if (
+        !renderingStarted &&
+        performance.now() - start > this.firstTileBudgetMs
+      )
         throw Error(
           uiText(
             "La GPU no pudo preparar la captura a tiempo. Reduce la calidad o usa PNG.",
@@ -524,6 +687,19 @@ export class PhotoRenderer {
         );
       await tick();
     } while (true);
+  }
+  /** Scene-linear RGBA, row zero at the bottom, before exposure, display or denoising. */
+  readLinearRadiance() {
+    this.check();
+    if (this.samples < 1 || this.rendering)
+      throw Error(
+        uiText("Espera al menos una muestra completa antes de guardar."),
+      );
+    const target = this.tracer.target;
+    const { width, height } = target;
+    const data = new Float32Array(width * height * 4);
+    this.renderer.readRenderTargetPixels(target, 0, 0, width, height, data);
+    return { width, height, data };
   }
   async png() {
     this.check();

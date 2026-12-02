@@ -11,6 +11,7 @@ import { setMaterialFinish } from "../../../packages/document/material-commands"
 import { packMedia } from "../../../packages/scene-core/media-resource";
 import type { TextureChannel } from "../../../packages/scene-core/material-textures";
 import { storeAsset } from "./backend";
+import { FinishSupplyPanel } from "./FinishSupplyPanel";
 const channels: { id: TextureChannel; name: string }[] = [
   { id: "color", name: uiText("Color · sRGB") },
   { id: "normal", name: uiText("Normal · lineal") },
@@ -25,6 +26,7 @@ export function TextureMapsPanel({
   slot,
   material,
   hasUV,
+  metricIFC,
   commit,
 }: {
   doc: Project;
@@ -32,12 +34,14 @@ export function TextureMapsPanel({
   slot: number;
   material: MeshStandardMaterial;
   hasUV: boolean;
+  metricIFC: boolean;
   commit: (f: (d: Project) => void) => void;
 }) {
   const [scope, setScope] = useState<"surface" | "instances">("surface"),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState("");
   const edit = node.materials[String(slot)] ?? {};
+  const acceptsMaps = hasUV || metricIFC;
   const apply = (value: MaterialEdit, replace = false) =>
     commit((d) => {
       setMaterialFinish(d, node.id, slot, value, scope, replace);
@@ -46,7 +50,8 @@ export function TextureMapsPanel({
     setBusy(true);
     setMessage("");
     try {
-      if (!hasUV) throw Error(uiText("La superficie no tiene coordenadas UV"));
+      if (!acceptsMaps)
+        throw Error(uiText("La superficie no tiene coordenadas UV"));
       if (file.size > 25 * 1024 * 1024)
         throw Error(uiText("La textura supera 25 MB"));
       const bitmap = await createImageBitmap(file);
@@ -113,7 +118,19 @@ export function TextureMapsPanel({
           <option value="instances">{uiText("Todas sus instancias")}</option>
         </select>
       </label>
-      {!hasUV && (
+      <FinishSupplyPanel
+        supply={edit.supply}
+        currency={doc.budget?.currency ?? "EUR"}
+        change={(supply) => apply({ supply })}
+      />
+      {metricIFC && (
+        <p>
+          {uiText(
+            "Las caras IFC sin UV usan proyección métrica al aplicar un acabado.",
+          )}
+        </p>
+      )}
+      {!acceptsMaps && (
         <p role="status">
           {uiText(
             "Esta geometría no tiene UV. Añádelas en el modelo antes de importar texturas.",
@@ -128,7 +145,7 @@ export function TextureMapsPanel({
               aria-label={uiText("Textura {0}", [c.name])}
               type="file"
               accept="image/png,image/jpeg,image/webp"
-              disabled={busy || !hasUV}
+              disabled={busy || !acceptsMaps}
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 if (file) void load(file, c.id);
@@ -191,7 +208,11 @@ export function TextureMapsPanel({
                     "El acabado pertenece a otro proyecto; importa sus recursos primero",
                   ),
                 );
-              if (finish.maps && Object.keys(finish.maps).length && !hasUV)
+              if (
+                finish.maps &&
+                Object.keys(finish.maps).length &&
+                !acceptsMaps
+              )
                 throw Error(uiText("La superficie no tiene coordenadas UV"));
               apply(finish, true);
               setMessage(uiText("Acabado aplicado."));

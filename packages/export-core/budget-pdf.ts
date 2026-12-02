@@ -4,11 +4,13 @@ import { PDFDocument, rgb, type PDFFont } from "pdf-lib";
 import fontkit from "@pdf-lib/fontkit";
 import "regenerator-runtime/runtime";
 import type { Project } from "../document";
+import type { ProposalReference } from "../document/client-choice";
 import { budgetLines } from "./budget";
 export async function budgetPDF(
   doc: Project,
   image: Uint8Array,
   fontBytes: ArrayBuffer,
+  proposal?: ProposalReference,
 ) {
   const data = budgetLines(doc),
     pdf = await PDFDocument.create();
@@ -16,7 +18,12 @@ export async function budgetPDF(
   const font = await pdf.embedFont(fontBytes, {
     subset: fontBytes.byteLength < 5_000_000,
   });
-  pdf.setTitle(uiText("Presupuesto - {0}", [doc.name]));
+  pdf.setTitle(uiText("Presupuesto - {0}", [proposal ? doc.name + " · " + proposal.label : doc.name]));
+  if (proposal) {
+    pdf.setAuthor(proposal.studio);
+    pdf.setSubject(proposal.revision);
+    pdf.setKeywords([doc.id, proposal.revision]);
+  }
   pdf.setCreator("Atelier 3D");
   const width = 595.28,
     height = 841.89,
@@ -69,6 +76,19 @@ export async function budgetPDF(
   for (const line of wrap(doc.name, width - margin * 2, 22)) {
     draw(line, margin, y, 22);
     y -= 29;
+  }
+  if (proposal) {
+    const identity = [
+      [uiText("Propuesta"), proposal.label],
+      [uiText("Estudio"), proposal.studio],
+      [uiText("Revisión"), proposal.revision.slice(0, 12)],
+    ];
+    for (const [label, value] of identity)
+      for (const line of wrap(label + " · " + value, width - 2 * margin, 10)) {
+        draw(line, margin, y);
+        y -= 15;
+      }
+    y -= 5;
   }
   draw(
     [
@@ -126,6 +146,7 @@ export async function budgetPDF(
   for (const row of data.lines) {
     const description = [
         row.name,
+        row.roomName,
         row.sku && `Ref. ${row.sku}`,
         row.manufacturer,
       ]
@@ -141,7 +162,7 @@ export async function budgetPDF(
       draw(line, margin + 5, y - i * 13, 9);
     draw(
       uiText("{0} {1}", [
-        row.quantity.toFixed(row.unit === "ud" ? 0 : 2),
+        row.kind === "supply" ? String(Number(row.quantity.toFixed(3))) : row.quantity.toFixed(row.unit === "ud" ? 0 : 2),
         row.unit,
       ]),
       322,
@@ -203,7 +224,7 @@ export async function budgetPDF(
   y -= 30;
   const notes = [
     data.unpriced
-      ? `${data.unpriced} piezas no tienen precio y no se suman al total.`
+      ? uiText("Partidas sin precio excluidas del total: {0}", [data.unpriced])
       : "",
     data.settings.wallRate > 0
       ? "Superficie de pared orientativa y bruta; revisar huecos y encuentros antes de contratar."

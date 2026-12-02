@@ -1,6 +1,9 @@
 import { PanelResize } from "../../EditorChrome";
 import type { WorkspaceLayout } from "../useWorkspaceLayout";
-import type { ComponentProps } from "react";
+import { lazy, Suspense, useState, type ComponentProps } from "react";
+import type { EditorSession } from "../useEditorSession";
+import type { ProjectCommands } from "../useProjectCommands";
+const AgentPanel = lazy(() => import("../../agent/AgentPanel"));
 import { TopBar } from "./TopBar";
 import { RibbonHeading } from "./RibbonHeading";
 import { EditRibbon } from "./EditRibbon";
@@ -23,7 +26,9 @@ type Input = Pick<
   | "rightWidth"
   | "setRightWidth"
 > &
-  ComponentProps<typeof TopBar> &
+  Omit<ComponentProps<typeof TopBar>, "agentOpen" | "toggleAgent"> &
+  Pick<EditorSession, "cameraRef"> &
+  Pick<ProjectCommands, "renderImage"> &
   ComponentProps<typeof RibbonHeading> &
   ComponentProps<typeof EditRibbon> &
   ComponentProps<typeof ContextRibbon> &
@@ -45,9 +50,19 @@ export function EditorShell(props: Input) {
     rightWidth,
     setRightWidth,
   } = props;
+  const [agentOpen, setAgentOpen] = useState(false);
+  const [agentUsed, setAgentUsed] = useState(false);
   return (
     <div className={`editor ${focus ? "focus" : ""}`}>
-      <TopBar {...props} />
+      <TopBar
+        {...props}
+        agentOpen={agentOpen}
+        toggleAgent={() => {
+          props.setFocus(false);
+          setAgentUsed(true);
+          setAgentOpen(!agentOpen);
+        }}
+      />
       <RibbonHeading {...props} />
       {toolTab === "edit" ? (
         <EditRibbon {...props} />
@@ -61,14 +76,31 @@ export function EditorShell(props: Input) {
           <PanelResize value={leftWidth} onChange={setLeftWidth} side="left" />
         )}
         <SceneCanvas {...props} />
-        {inspectorOpen && (
+        {!agentOpen && inspectorOpen && (
           <PanelResize
             value={rightWidth}
             onChange={setRightWidth}
             side="right"
           />
         )}
-        <Inspector {...props} />
+        {!agentOpen && <Inspector {...props} />}
+        {agentUsed && props.doc && (
+          <div
+            hidden={!agentOpen}
+            style={agentOpen ? { display: "contents" } : undefined}
+          >
+            <Suspense fallback={null}>
+              <AgentPanel
+                key={props.doc.id}
+                projectId={props.doc.id}
+                visible={agentOpen}
+                renderImage={props.renderImage}
+                cameraRef={props.cameraRef}
+                hide={() => setAgentOpen(false)}
+              />
+            </Suspense>
+          </div>
+        )}
       </div>
       <LibraryDrawer {...props} />
       <EditorStatus {...props} />

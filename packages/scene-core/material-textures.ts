@@ -67,10 +67,12 @@ export async function applyTextureMaps(
       const original = material[key];
       if (!original) continue;
       const texture = original.clone();
-      texture.wrapS = texture.wrapT = RepeatWrapping;
-      texture.repeat.setScalar(1 / (edit.tileSize ?? 1));
-      texture.center.set(0.5, 0.5);
-      texture.rotation = ((edit.rotation ?? 0) * Math.PI) / 180;
+      if (edit.tileSize !== undefined) {
+        texture.wrapS = texture.wrapT = RepeatWrapping;
+        texture.repeat.setScalar(1 / edit.tileSize);
+      }
+      if (edit.rotation !== undefined)
+        texture.rotation = (edit.rotation * Math.PI) / 180;
       owned.push(texture);
       material[key] = texture;
     }

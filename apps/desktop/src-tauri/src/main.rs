@@ -1,13 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod agent_host;
+mod agent_protocol;
 mod blender;
 mod importer;
 mod license_platform;
 mod license_protocol;
 mod licensing;
 mod outputs;
+mod photo_gpu_host;
 mod recovery;
 mod storage;
 mod video;
+mod vulkan_photo;
 use serde_json::{json, Value};
 use std::{
     collections::HashMap,
@@ -462,6 +466,7 @@ fn save_output(s: State<AppState>, kind: String, data: String) -> Result<Value> 
         "png" => "png",
         "glb" => "glb",
         "pdf" => "pdf",
+        "docx" => "docx",
         "csv" => "csv",
         _ => return Err("Formato no permitido".into()),
     };
@@ -469,6 +474,10 @@ fn save_output(s: State<AppState>, kind: String, data: String) -> Result<Value> 
     let valid = match ext {
         "png" => bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
         "pdf" => bytes.starts_with(b"%PDF-"),
+        "docx" => zip::ZipArchive::new(std::io::Cursor::new(&bytes)).is_ok_and(|archive| {
+            archive.index_for_name("[Content_Types].xml").is_some()
+                && archive.index_for_name("word/document.xml").is_some()
+        }),
         "csv" => std::str::from_utf8(&bytes).is_ok() && !bytes.contains(&0),
         "glb" => {
             bytes.len() >= 12
@@ -978,6 +987,7 @@ fn main() {
             }
         })
         .setup(|app| {
+            app.manage(agent_host::AgentState::default());
             if let Some(window) = app.get_webview_window("main") {
                 // UI scale is an explicit app preference; discard accidental browser magnification.
                 window.set_zoom(1.0)?;
@@ -1000,6 +1010,16 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            photo_gpu_host::vulkan_photo_status,
+            photo_gpu_host::vulkan_photo_filter,
+            agent_host::agent_status,
+            agent_host::agent_install,
+            agent_host::agent_uninstall,
+            agent_host::agent_connections,
+            agent_host::agent_save_connection,
+            agent_host::agent_delete_connection,
+            agent_host::agent_cancel,
+            agent_host::agent_request,
             license_status,
             recovery_list,
             recovery_restore,

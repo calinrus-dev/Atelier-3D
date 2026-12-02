@@ -1,5 +1,6 @@
 import {
   Color,
+  MathUtils,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   type Material,
@@ -20,6 +21,10 @@ export function editableMaterial(
       edit.thickness,
       edit.clearcoat,
       edit.clearcoatRoughness,
+      edit.anisotropy,
+      edit.anisotropyRotationDegrees,
+      edit.sheenColor,
+      edit.sheenRoughness,
       edit.attenuationColor,
       edit.attenuationDistance,
     ].some((v) => v !== undefined)
@@ -47,8 +52,19 @@ export function applyPhysicalMaterial(
       "thickness",
       "clearcoat",
       "clearcoatRoughness",
+      "anisotropy",
+      "sheenRoughness",
     ] as const)
       if (edit[key] !== undefined) material[key] = edit[key];
+    if (edit.anisotropyRotationDegrees !== undefined)
+      material.anisotropyRotation = MathUtils.degToRad(
+        edit.anisotropyRotationDegrees,
+      );
+    if (edit.sheenColor !== undefined) {
+      material.sheenColor.set(edit.sheenColor);
+      // glTF stores the sheen contribution in the colour factor.
+      material.sheen = material.sheenColor.getHex() === 0 ? 0 : 1;
+    }
     if (edit.attenuationColor !== undefined)
       material.attenuationColor.copy(new Color(edit.attenuationColor));
     if (edit.attenuationDistance !== undefined)

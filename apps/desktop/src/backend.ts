@@ -147,7 +147,7 @@ export async function saveLibrary(asset: LibraryAsset) {
   localStorage.setItem("atelier-library", JSON.stringify(all));
 }
 export async function saveOutput(
-  kind: "png" | "glb" | "pdf" | "csv",
+  kind: "png" | "glb" | "pdf" | "docx" | "csv",
   bytes: ArrayBuffer | Uint8Array,
 ): Promise<{ id: string; path: string }> {
   if (native) return invoke("save_output", { kind, data: base64(bytes) });

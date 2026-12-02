@@ -12,26 +12,29 @@ export function ScenarioCompare({
   initialCamera,
   onExport,
   exporting = false,
+  renderComparisonDetails,
 }: {
   document: Project;
   cache: AssetCache;
   initialCamera?: CameraState;
   exporting?: boolean;
+  renderComparisonDetails?: (left: Project, right: Project, leftLabel: string, rightLabel: string, leftId:string|null, rightId:string|null) => import("react").ReactNode;
   onExport?: (format: "png" | "pdf", capture: ComparisonCapture) => void;
 }) {
   const [left, setLeft] = useState(doc.snapshots[0]?.id ?? "current");
-  const [right, setRight] = useState("current");
+  const [right, setRight] = useState(doc.snapshots[1]?.id ?? "current");
   const [split, setSplit] = useState(50),
     [camera, setCamera] = useState(initialCamera ?? doc.camera);
   const [cutaway, setCutaway] = useState(doc.lighting?.cutaway ?? true);
   const [mode, setMode] = useState<"curtain" | "switch">("curtain"),
     [side, setSide] = useState(0);
-  const resolve = (id: string) => {
-    const s = doc.snapshots.find((s) => s.id === id);
-    return s ? scenarioDocument(doc, s) : doc;
-  };
-  const a = useMemo(() => resolve(left), [doc, left]);
-  const b = useMemo(() => resolve(right), [doc, right]);
+  const leftScenario = doc.snapshots.find((s) => s.id === left);
+  const rightScenario = doc.snapshots.find((s) => s.id === right);
+  const a = useMemo(() => leftScenario ? scenarioDocument(doc, leftScenario) : doc, [doc, leftScenario]);
+  const b = useMemo(() => rightScenario ? scenarioDocument(doc, rightScenario) : doc, [doc, rightScenario]);
+  const leftLabel = leftScenario?.label ?? uiText("Estado actual");
+  const rightLabel = rightScenario?.label ?? uiText("Estado actual");
+  const capture = { left: a, right: b, leftLabel, rightLabel, camera, cutaway, split };
   const selector = (
     value: string,
     change: (id: string) => void,
@@ -52,8 +55,8 @@ export function ScenarioCompare({
   return (
     <div className="scenario-compare">
       <div className="row">
-        {selector(left, setLeft, "Izquierda")}
-        {selector(right, setRight, "Derecha")}
+        {selector(leftScenario?.id ?? "current", setLeft, uiText("Izquierda"))}
+        {selector(rightScenario?.id ?? "current", setRight, uiText("Derecha"))}
         <label>
           {uiText("Comparación")}<select
             value={mode}
@@ -69,44 +72,17 @@ export function ScenarioCompare({
           </button>
         )}
       </div>
+      {renderComparisonDetails?.(a,b,leftLabel,rightLabel,leftScenario?.id ?? null,rightScenario?.id ?? null)}
       {onExport && (
         <div className="row">
           <button
             disabled={exporting}
-            onClick={() =>
-              onExport("png", {
-                left: a,
-                right: b,
-                leftLabel:
-                  doc.snapshots.find((s) => s.id === left)?.label ??
-                  "Estado actual",
-                rightLabel:
-                  doc.snapshots.find((s) => s.id === right)?.label ??
-                  "Estado actual",
-                camera,
-                split,
-                cutaway,
-              })
-            }
+            onClick={() => onExport("png", capture)}
           >
             {uiText("Guardar comparación PNG")}</button>
           <button
             disabled={exporting}
-            onClick={() =>
-              onExport("pdf", {
-                left: a,
-                right: b,
-                leftLabel:
-                  doc.snapshots.find((s) => s.id === left)?.label ??
-                  "Estado actual",
-                rightLabel:
-                  doc.snapshots.find((s) => s.id === right)?.label ??
-                  "Estado actual",
-                camera,
-                split,
-                cutaway,
-              })
-            }
+            onClick={() => onExport("pdf", capture)}
           >
             {uiText("Exportar PDF")}</button>
           {exporting && <span role="status">{uiText("Preparando comparación…")}</span>}

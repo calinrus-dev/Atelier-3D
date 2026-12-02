@@ -207,7 +207,10 @@ export function stabilizeWalls(
 }
 export const roomArea = (room: RoomShape) =>
   roomTiles(room).tiles.reduce((sum, c) => sum + c.width * c.depth, 0);
-export function edgeForOpening(edges: WallEdge[], opening: Opening) {
+export function edgeForOpening(
+  edges: WallEdge[],
+  opening: Pick<Opening, "wall">,
+) {
   return (
     edges.find((e) => e.id === opening.wall) ??
     (edges.filter((e) => e.side === opening.wall).length === 1

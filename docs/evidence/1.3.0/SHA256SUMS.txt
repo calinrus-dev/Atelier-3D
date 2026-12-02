@@ -1,0 +1,3 @@
+c7b99b2cc931fec070373fa62f03e1a231757ce89c260b7fbf52ec9dbc482aae  Atelier-3D-1.3.0-Windows-x64.exe
+deb60e9ad03eaeb6a64eee30b786865741db4a6903525244d52e4dd6f8c63ae1  atelier-agent.exe
+9c8c62536b44182aecf8cae6052b7c427a3fdaf30748caf5aae8876fe25238be  atelier-agent.cdx.json

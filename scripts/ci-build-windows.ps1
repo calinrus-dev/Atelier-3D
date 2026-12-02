@@ -9,6 +9,10 @@ try {
     $atelierCertificate=Import-PfxCertificate -FilePath $atelierCertificatePath -CertStoreLocation Cert:\CurrentUser\My -Password $atelierPassword
     $atelierCertificateThumbprint=$atelierCertificate.Thumbprint
     $env:ATELIER_SIGN_CERT_SHA1=$atelierCertificateThumbprint
+  }
+  & node scripts/build-agent-extension.mjs
+  if ($LASTEXITCODE -ne 0) { throw 'La compilación del complemento de agente ha fallado.' }
+  if ($env:ATELIER_SIGNING_ENABLED -eq 'true') {
     & "$PSScriptRoot/build-signed.ps1"
   } else {
     & npx tauri build --config apps/desktop/src-tauri/tauri.conf.json --bundles nsis -- --locked

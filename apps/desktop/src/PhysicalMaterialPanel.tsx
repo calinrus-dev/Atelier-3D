@@ -1,14 +1,20 @@
 import { t as uiText } from "../../../packages/i18n";
-import { MeshPhysicalMaterial, type MeshStandardMaterial } from "three";
+import {
+  MathUtils,
+  MeshPhysicalMaterial,
+  type MeshStandardMaterial,
+} from "three";
 import type { MaterialEdit } from "../../../packages/document";
 import { NumberField } from "./Fields";
 import { ColorField } from "../../../packages/ui/ColorField";
 
 export function PhysicalMaterialPanel({
   material,
+  canBrush,
   change,
 }: {
   material: MeshStandardMaterial;
+  canBrush: boolean;
   change: (value: Partial<MaterialEdit>) => void;
 }) {
   const physical =
@@ -25,6 +31,9 @@ export function PhysicalMaterialPanel({
               metalness: 0,
               ior: 1.5,
               thickness: 0.006,
+              clearcoat: 0,
+              anisotropy: 0,
+              sheenColor: "#000000",
               attenuationColor: "#ffffff",
               attenuationDistance: 10,
             })
@@ -40,25 +49,87 @@ export function PhysicalMaterialPanel({
               metalness: 0,
               clearcoat: 1,
               clearcoatRoughness: 0.08,
+              anisotropy: 0,
+              sheenColor: "#000000",
             })
           }
         >
           {uiText("Lacado")}
         </button>
         <button
+          disabled={!canBrush}
           onClick={() =>
             change({
               transmission: 0,
               clearcoat: 0,
               metalness: 1,
               roughness: 0.24,
+              anisotropy: 0.8,
+              anisotropyRotationDegrees: 0,
+              sheenColor: "#000000",
             })
           }
         >
           {uiText("Metal cepillado")}
         </button>
+        <button
+          onClick={() =>
+            change({
+              transmission: 0,
+              clearcoat: 0,
+              metalness: 0,
+              roughness: 0.85,
+              anisotropy: 0,
+              sheenColor: "#d8d1c6",
+              sheenRoughness: 0.65,
+            })
+          }
+        >
+          {uiText("Tejido")}
+        </button>
       </div>
       <div className="double">
+        <NumberField
+          label={uiText("Anisotropía")}
+          min={0}
+          max={1}
+          disabled={!canBrush}
+          value={physical?.anisotropy ?? 0}
+          onChange={(anisotropy) => change({ anisotropy })}
+        />
+        {!!physical?.anisotropy && (
+          <NumberField
+            label={uiText("Dirección del cepillado")}
+            min={0}
+            max={360}
+            unit="°"
+            value={MathUtils.euclideanModulo(
+              MathUtils.radToDeg(physical.anisotropyRotation),
+              360,
+            )}
+            onChange={(anisotropyRotationDegrees) =>
+              change({ anisotropyRotationDegrees })
+            }
+          />
+        )}
+        <ColorField
+          label={uiText("Color del brillo textil")}
+          value={
+            physical?.sheen
+              ? `#${physical.sheenColor.getHexString()}`
+              : "#000000"
+          }
+          onChange={(sheenColor) => change({ sheenColor })}
+        />
+        {!!physical?.sheen && (
+          <NumberField
+            label={uiText("Rugosidad del tejido")}
+            min={0}
+            max={1}
+            value={physical.sheenRoughness}
+            onChange={(sheenRoughness) => change({ sheenRoughness })}
+          />
+        )}
         <NumberField
           label={uiText("Transmisión")}
           value={physical?.transmission ?? 0}
@@ -102,6 +173,13 @@ export function PhysicalMaterialPanel({
           onChange={(normalStrength) => change({ normalStrength })}
         />
       </div>
+      {!!physical?.anisotropy && (
+        <small>
+          {uiText(
+            "La foto HD representa el cepillado con un reflejo uniforme.",
+          )}
+        </small>
+      )}
       {!!physical?.transmission && (
         <>
           <ColorField

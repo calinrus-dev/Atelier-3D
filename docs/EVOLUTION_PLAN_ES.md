@@ -1,5 +1,9 @@
 # Evolución de Atelier 3D: editor espacial, interacción e IA opcional
 
+La [candidata 1.3 para estudios](ESTUDIO_1_3_ES.md) incluye el alcance implementado de CAD, cuaderno, exteriores y fotografía, los ensayos reproducibles y los criterios para elegir el próximo hito.
+
+La prioridad de producto y la aceptación comercial de la candidata 1.1.0 se detallan en el [plan de implementación para estudios](PLAN_PRODUCTO_PROFESIONAL_ES.md).
+
 Plan del 28/09/2026 sobre `aa18910`, versión de proyecto 1.0.0. Es una propuesta de implementación vinculada al código existente. **Solo la preparación del repositorio con Graphify y el mapa de dominios se implementa en esta entrega. Las fases de producto siguientes están pendientes.** La evidencia histórica 1.0 está en [VERIFICACION_ENTREGA_1_0_ES.md](VERIFICACION_ENTREGA_1_0_ES.md); el README conserva información de 0.6 que no describe toda la versión actual.
 
 ## 1. Resultado que buscamos
@@ -129,6 +133,9 @@ Cierre: comparar métricas antes/después en hardware identificado, cargar/cance
 
 ### F6 · Cámara, recorrido, escaleras y edificio completo — prioridad 2, L
 
+En 1.2, la carpintería de estancias paramétricas usa una operación compartida por inspector y agente. Admite cotas, búsqueda de intervalos libres y cambios enlazados en medianeras compatibles. El [recorrido del estudio](USER_GUIDE_ES.md#comparar-presupuestos-y-editar-carpinterías-en-12) distingue este modelo de los muros independientes y las mallas importadas.
+
+
 Depende de F1 y se apoya en F5. Tareas N01–N05: perfiles; locomoción; niveles; rutas; ensayos de visita.
 
 - Perfiles ratón/touchpad/mando/XR con sensibilidad, aceleración suave, invertir eje y giro por pasos/continuo donde corresponda. Órbita sobre selección, encuadre sin atravesar objetos, transición a primera persona y retorno al encuadre de trabajo.
@@ -167,6 +174,8 @@ Mostrar incidencia sobre plano y 3D con explicación y enlace. La herramienta ay
 Cierre: reglas probadas en casos válidos, inválidos, frontera y datos insuficientes; informe exportado identifica edición y alcance. Un resultado geométrico favorable nunca se convierte en un aprobado legal general. Aprovechar los planos/CSV existentes y extender capas/leyendas por planta.
 
 ### F9 · Sistema de extensiones y copiloto opcional — prioridad 3, L
+
+Desde 1.2, el agente puede leer el presupuesto y comparar alternativas con un permiso por envío vinculado al proveedor y al modelo. El resultado utiliza el cálculo del editor. La candidata 1.1.0 ya incluye el complemento opcional para Windows, el panel con historial por proyecto, un transporte compatible con Chat Completions y un cliente MCP Streamable HTTP. El agente usa operaciones de escena validadas y revisables. Consulta [la guía de uso](USER_GUIDE_ES.md#agente-de-proyecto). La arquitectura extensible y los adaptadores adicionales de esta fase siguen en el plan.
 
 Depende de F1; herramientas de B/M/G/X se incorporan cuando estén listas. Tareas A01–A06: host; adaptadores; panel; contexto; transacciones; límites y aceptación.
 

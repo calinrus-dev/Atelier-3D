@@ -1,37 +1,12 @@
-import { Matrix4, Vector3 } from "three";
+import { Vector3 } from "three";
+import { areaScale, measurementScene } from "./measurement-scene";
 import type { Project } from "../document";
+import type { ProposalReference } from "../document/client-choice";
 import { roomArea, roomTiles } from "../document/spatial";
 import { budgetLines } from "./budget";
 
-export function roomQuantities(doc: Project) {
-  const nodes = new Map(doc.nodes.map((n) => [n.id, n]));
-  const visible = new Map(doc.nodes.map((n) => [n.id, n.visible]));
-  for (const option of doc.options) {
-    const value = option.values.find(
-      (v) => v.id === (doc.selections[option.id] ?? option.initial),
-    );
-    if (!value) continue;
-    if (option.kind === "visibility")
-      visible.set(option.nodeId, value.visible ?? true);
-    if (option.kind === "model") {
-      for (const id of value.hideNodes ?? []) visible.set(id, false);
-      for (const id of value.showNodes ?? []) visible.set(id, true);
-    }
-  }
-  const world = (id: string): Matrix4 => {
-    const n = nodes.get(id)!;
-    const m = new Matrix4().fromArray(n.matrix);
-    return n.parentId ? m.premultiply(world(n.parentId)) : m;
-  };
-  const shown = (id: string): boolean => {
-    const n = nodes.get(id)!;
-    return visible.get(id) !== false && (!n.parentId || shown(n.parentId));
-  };
-  const areaScale = (m: Matrix4, a: number, b: number) =>
-    new Vector3()
-      .setFromMatrixColumn(m, a)
-      .cross(new Vector3().setFromMatrixColumn(m, b))
-      .length();
+export function roomQuantities(doc: Project, scene = measurementScene(doc)) {
+  const { world, shown } = scene;
   return doc.nodes
     .filter((n) => n.roomConfig && shown(n.id))
     .map((n) => {
@@ -88,7 +63,34 @@ export function csvCell(value: string | number | null) {
     text = "'" + text;
   return '"' + text.replace(/"/g, '""') + '"';
 }
-export function quantitiesCSV(doc: Project) {
+export function partitionQuantities(
+  doc: Project,
+  scene = measurementScene(doc),
+) {
+  return doc.nodes
+    .filter((node) => node.surfaceRole === "wall" && scene.shown(node.id))
+    .map((node) => {
+      const matrix = scene.world(node.id);
+      // Drawn partitions use a unit box; its world transform carries all dimensions.
+      const corners = [
+        [-0.5, -0.5],
+        [0.5, -0.5],
+        [0.5, 0.5],
+        [-0.5, 0.5],
+      ].map(([x, z]) => new Vector3(x, -0.5, z).applyMatrix4(matrix));
+      const owner = scene.roomOf(node.id);
+      return {
+        name: node.name,
+        room: owner?.name ?? "",
+        elevation: owner?.roomConfig
+          ? scene.world(owner.id).elements[13]
+          : new Vector3(0, -0.5, 0).applyMatrix4(matrix).y,
+        area: Math.max(areaScale(matrix, 0, 1), areaScale(matrix, 2, 1)),
+        corners,
+      };
+    });
+}
+export function quantitiesCSV(doc: Project, proposal?: ProposalReference) {
   const rows: (string | number | null)[][] = [
     [
       "Tipo",
@@ -120,10 +122,22 @@ export function quantitiesCSV(doc: Project) {
         "",
         "",
       ]);
+  for (const wall of partitionQuantities(doc))
+    rows.push([
+      "Tabique · una cara",
+      wall.room,
+      wall.name,
+      Number(wall.area.toFixed(4)),
+      "m²",
+      null,
+      null,
+      "",
+      "",
+    ]);
   for (const l of budgetLines(doc).lines)
     rows.push([
-      "Pieza o partida",
-      "",
+      l.kind === "supply" ? "Suministro de acabado" : "Pieza o partida",
+      l.roomName ?? "",
       l.name,
       l.quantity,
       l.unit,
@@ -132,6 +146,12 @@ export function quantitiesCSV(doc: Project) {
       l.sku,
       l.manufacturer,
     ]);
+  if (proposal) {
+    rows[0].push("Proyecto", "Propuesta", "Estudio", "Revisión");
+    if (rows.length === 1) rows.push(["Revisión de propuesta", "", "", null, "", null, null, "", ""]);
+    for (const row of rows.slice(1))
+      row.push(doc.name, proposal.label, proposal.studio, proposal.revision);
+  }
   return new TextEncoder().encode(
     "\uFEFF" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n",
   );

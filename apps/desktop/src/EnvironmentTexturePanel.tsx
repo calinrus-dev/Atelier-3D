@@ -46,7 +46,7 @@ export function EnvironmentTexturePanel({
           hdrAsset: hash,
           hdrIntensity: 1,
           hdrRotation: 0,
-          sunIntensity: 0,
+          sunIntensity: d.lighting.solarStudy ? d.lighting.environment?.sunIntensity ?? 0 : 0,
         };
       });
     } catch (e) {

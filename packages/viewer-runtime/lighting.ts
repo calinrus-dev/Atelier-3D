@@ -19,6 +19,7 @@ import type { Project } from "../document";
 import { environments } from "../document/environment";
 import { kelvinColor } from "../scene-core/scene-lights";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { studyGround, sunDirection } from "../scene-core/sunlight";
 
 export const sceneExposure = (lighting?: Project["lighting"]) =>
   (lighting?.exposure ?? 0.9) * (lighting?.environment ? 0.05 : 1);
@@ -100,13 +101,7 @@ export function studioLighting(
     kelvinColor(settings.sunKelvin),
     settings.sunIntensity * gain,
   );
-  const az = (settings.sunAzimuth * Math.PI) / 180,
-    el = (settings.sunElevation * Math.PI) / 180;
-  sun.position.set(
-    Math.sin(az) * Math.cos(el) * 15,
-    Math.sin(el) * 15,
-    Math.cos(az) * Math.cos(el) * 15,
-  );
+  sun.position.copy(sunDirection(settings));
   const box = root ? new Box3().setFromObject(root) : new Box3();
   const center = box.isEmpty() ? new Vector3() : box.getCenter(new Vector3());
   const radius = box.isEmpty()
@@ -118,7 +113,7 @@ export function studioLighting(
     .add(center);
   sun.target.position.copy(center);
   rig.add(sun.target);
-  sun.castShadow = true;
+  sun.castShadow = settings.sunIntensity > 0;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, {
     left: -radius,
@@ -126,8 +121,15 @@ export function studioLighting(
     top: radius,
     bottom: -radius,
     near: 0.1,
-    far: radius * 4 + 10,
+    far:
+      radius * 4 +
+      10 +
+      (settings.studyGround && !box.isEmpty()
+        ? (box.max.y - box.min.y) /
+          Math.sin((Math.max(5, settings.sunElevation) * Math.PI) / 180)
+        : 0),
   });
+  sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.02;
   sun.shadow.radius = 3;
@@ -138,6 +140,8 @@ export function studioLighting(
   );
   fill.position.set(-3, 4, -2);
   rig.add(fill);
+  const ground = root && studyGround(root, settings, box);
+  if (ground) rig.add(ground.mesh);
   scene.add(rig);
   const room = new RoomEnvironment();
   const generator = new PMREMGenerator(renderer);
@@ -158,6 +162,7 @@ export function studioLighting(
   scene.environmentIntensity =
     (custom ? (settings.hdrIntensity ?? 1) : settings.reflections) * gain;
   return () => {
+    ground?.dispose();
     scene.remove(rig);
     sun.shadow.dispose();
     scene.environment = previousEnvironment;

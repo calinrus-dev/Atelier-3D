@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { newProject, validateProject, identity } from "../packages/document";
+import { defaultBudget } from "../packages/document/commercial";
+import { budgetLines } from "../packages/export-core/budget";
 import {
   captureScenario,
   restoreScenario,
@@ -26,6 +28,25 @@ const fixture = () => {
   return d;
 };
 describe("full scene scenarios", () => {
+  it("reopens frozen prices and currency; earlier proposals use the project settings", () => {
+    const doc = fixture();
+    doc.budget = { ...defaultBudget, currency: "GBP", tax: 20 };
+    doc.nodes[0].commercial = { sku: "SOFA", unitPrice: 100 };
+    const saved = captureScenario(doc, "Original");
+    doc.snapshots.push(saved);
+    doc.nodes[0].commercial.unitPrice = 200;
+    doc.budget = { ...defaultBudget, currency: "EUR", tax: 10 };
+    const reopened = validateProject(JSON.parse(JSON.stringify(doc)));
+    const before = budgetLines(
+      scenarioDocument(reopened, reopened.snapshots[0]),
+    );
+    expect([before.total, before.settings.currency]).toEqual([120, "GBP"]);
+    expect(budgetLines(reopened).total).toBe(220);
+    const legacy = { ...saved, budget: undefined };
+    expect(
+      budgetLines(scenarioDocument(reopened, legacy)).settings.currency,
+    ).toBe("EUR");
+  });
   it("freezes lights, variants, camera and geometry and restores without removing history", () => {
     const d = fixture();
     d.lighting = { background: "#334455", exposure: 1 };

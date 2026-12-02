@@ -20,7 +20,7 @@ import {
 } from "../../../packages/scene-core";
 import { fitCamera } from "../../../packages/viewer-runtime/render";
 import { storeAsset, readAsset } from "./backend";
-import { catalog, catalogNodes } from "./catalog";
+import { catalog, catalogNodes, type SceneAssetStorage } from "./catalog";
 import type { Surface } from "../../../packages/scene-core/surfaces";
 type Placement = [string, number, number, number, number?];
 export interface RoomTemplate {
@@ -202,7 +202,7 @@ roomTemplates.push(
     items: [],
   },
 );
-export async function roomNodes(config: RoomConfig) {
+export async function roomNodes(config: RoomConfig, writeAsset = storeAsset) {
   const source = architecturalSource();
   let bytes: ArrayBuffer;
   try {
@@ -210,7 +210,7 @@ export async function roomNodes(config: RoomConfig) {
   } finally {
     disposeSource(source);
   }
-  const hash = await storeAsset(bytes),
+  const hash = await writeAsset(bytes),
     loaded = await loadGLB(bytes);
   const nodes = importNodes(loaded.root, hash);
   disposeSource(loaded.root);
@@ -226,15 +226,16 @@ export async function roomNodes(config: RoomConfig) {
 export async function makeTemplate(
   template: RoomTemplate,
   onProgress?: (done: number, total: number) => void,
+  storage: SceneAssetStorage = { storeAsset, readAsset },
 ): Promise<Project> {
-  if (template.apartment) return makeApartment(onProgress);
+  if (template.apartment) return makeApartment(onProgress, storage);
   const d = newProject(template.name),
     config = {
       ...defaultRoom,
       width: template.size[0],
       depth: template.size[1],
     };
-  const room = await roomNodes(config);
+  const room = await roomNodes(config, storage.storeAsset);
   d.nodes = room.nodes;
   d.resources = room.resources;
   d.nodes.find((n) => n.id === room.rootId)!.name = template.name;
@@ -262,7 +263,7 @@ export async function makeTemplate(
   for (const [id, x, y, z, angle = 0] of template.items) {
     const item = items.find((i) => i.id === id);
     if (!item) throw Error(uiText("Modelo de plantilla ausente: ") + id);
-    const part = await catalogNodes(item),
+    const part = await catalogNodes(item, storage),
       root = part.nodes[0];
     root.parentId = room.rootId;
     root.support = item.mount;
@@ -280,7 +281,7 @@ export async function makeTemplate(
     Object.assign(d.resources, part.resources);
     onProgress?.(++done, template.items.length);
   }
-  const cache = new AssetCache(readAsset),
+  const cache = new AssetCache(storage.readAsset),
     built = await buildScene(d, cache);
   // Fit the exterior envelope; the viewport handles its non-destructive cutaway.
   d.camera = fitCamera(built.group, 1.6);
@@ -291,6 +292,7 @@ export async function makeTemplate(
 
 async function makeApartment(
   onProgress?: (done: number, total: number) => void,
+  storage: SceneAssetStorage = { storeAsset, readAsset },
 ): Promise<Project> {
   const { connectRooms } =
     await import("../../../packages/scene-core/apartment");
@@ -341,8 +343,10 @@ async function makeApartment(
   let done = 0;
   const total = layout.reduce((n, [t]) => n + t.items.length, 0);
   for (const [template, x, z] of layout) {
-    const part = await makeTemplate(template, (n) =>
-      onProgress?.(done + n, total),
+    const part = await makeTemplate(
+      template,
+      (n) => onProgress?.(done + n, total),
+      storage,
     );
     done += template.items.length;
     const root = part.nodes.find((n) => n.roomConfig)!;
@@ -405,7 +409,7 @@ async function makeApartment(
   });
   d.levels = [{ id: "level-0", name: uiText("Planta baja"), elevation: 0 }];
   for (const id of roots) d.nodes.find((n) => n.id === id)!.levelId = "level-0";
-  const cache = new AssetCache(readAsset),
+  const cache = new AssetCache(storage.readAsset),
     built = await buildScene(d, cache);
   try {
     d.camera = fitCamera(built.group, 1.6);

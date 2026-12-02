@@ -21,6 +21,7 @@ export const lightSchema = z.object({
   shadow: z.boolean(),
 });
 export const environmentSchema = z.object({
+  studyGround: z.boolean().optional(),
   hdrAsset: z
     .string()
     .regex(/^[a-f0-9]{64}$/)

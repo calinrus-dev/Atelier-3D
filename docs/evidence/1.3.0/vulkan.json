@@ -1,0 +1,37 @@
+{
+  "adapter": {
+    "backend": "Vulkan",
+    "driver": "NVIDIA",
+    "name": "NVIDIA GeForce RTX 3070 Ti Laptop GPU",
+    "timestampQueries": true
+  },
+  "alphaAndEdgeChecks": true,
+  "decodeEncodeWithoutFilter": {
+    "medianMs": 253.2672,
+    "p95Ms": 287.7713
+  },
+  "decodeFilterEncode": {
+    "medianMs": 184.75875000000002,
+    "p95Ms": 227.7654
+  },
+  "deviceInitMs": 3937.6231000000002,
+  "fixture": "two tone seeded RGBA8",
+  "gpuDispatch": {
+    "medianMs": 0.22422399999999998,
+    "p95Ms": 0.22496
+  },
+  "inputRmse8bit": 11.196427363021765,
+  "outputRmse8bit": 5.280582871023471,
+  "resolution": [
+    1280,
+    720
+  ],
+  "runs": 10,
+  "strength": 0.65,
+  "uploadComputeReadback": {
+    "medianMs": 4.181649999999999,
+    "p95Ms": 7.076899999999999
+  },
+  "version": 1,
+  "warmups": 3
+}

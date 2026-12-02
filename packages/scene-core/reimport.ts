@@ -58,6 +58,24 @@ function subtree(nodes: SceneNode[], path: string) {
   const ids = descendants(nodes, root.id);
   return nodes.filter((n) => ids.has(n.id));
 }
+function revisionIndex(nodes: SceneNode[]) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const byPath = new Map(nodes.map((n) => [n.path, n]));
+  const partCounts = new Map<string, number>();
+  const ifcContainers = new Set<string>();
+  for (const n of nodes) {
+    if (n.parentId && byId.get(n.parentId)?.sourceInfo?.format === "ifc")
+      partCounts.set(n.parentId, (partCounts.get(n.parentId) ?? 0) + 1);
+    if (n.sourceInfo?.format === "ifc") {
+      let parent = n.parentId;
+      while (parent && !ifcContainers.has(parent)) {
+        ifcContainers.add(parent);
+        parent = byId.get(parent)?.parentId ?? null;
+      }
+    }
+  }
+  return { byId, byPath, partCounts, ifcContainers };
+}
 export async function prepareReimport(
   doc: Project,
   rootId: string,
@@ -91,11 +109,15 @@ export async function prepareReimport(
   unique(oldNodes);
   unique(newNodes);
   const matches: Record<string, string> = {},
-    newByKey = new Map(newNodes.map((n) => [key(n), n]));
+    newByKey = new Map(newNodes.map((n) => [key(n), n])),
+    oldKeys = new Set(oldNodes.map(key)),
+    oldTree = revisionIndex(oldNodes),
+    newTree = revisionIndex(newNodes),
+    matchedNodes = new Map<string, SceneNode>();
   const topologyStable =
     oldNodes.length === newNodes.length &&
     oldNodes.every((n) => {
-      const next = newNodes.find((p) => p.path === n.path);
+      const next = newTree.byPath.get(n.path);
       return next && n.name === next.name && n.sourceKind === next.sourceKind;
     });
   const repeatedNames = new Set(
@@ -110,13 +132,63 @@ export async function prepareReimport(
   );
   let ambiguous = false;
   for (const old of oldNodes) {
-    const n = newByKey.get(key(old));
-    if (n) {
-      matches[key(old)] = key(n);
-      if (!old.sourceKey && (!topologyStable || repeatedNames.has(old.name)))
+    let next = newByKey.get(key(old));
+    const parent = old.parentId && oldTree.byId.get(old.parentId);
+    if (old.sourceInfo?.format === "ifc") {
+      // Old portable projects only recorded the STEP line. It can change or
+      // be reused; a name or path alone needs the user's explicit review.
+      next ??= newTree.byPath.get(old.path);
+      if (next?.sourceInfo?.format !== "ifc") continue;
+      if (!old.sourceKey || !next.sourceKey) {
+        if (next.sourceKey && oldKeys.has(key(next))) continue;
+        ambiguous = true;
+      } else if (old.sourceKey !== next.sourceKey) continue;
+    } else if (parent && parent.sourceInfo?.format === "ifc") {
+      // Converted geometry belongs to its IFC element. A part at the old
+      // absolute path can now belong to a completely different element.
+      const owner = matchedNodes.get(parent.id);
+      if (!owner) continue;
+      if (!old.sourceKey) {
+        const index = old.path.slice(old.path.lastIndexOf("/") + 1);
+        next = newTree.byPath.get(
+          owner.path ? `${owner.path}/${index}` : index,
+        );
+      }
+      if (!next || next.parentId !== owner.id) continue;
+      if (
+        !old.sourceKey &&
+        (oldTree.partCounts.get(parent.id) !== 1 ||
+          newTree.partCounts.get(owner.id) !== 1)
+      )
+        ambiguous = true;
+    } else if (
+      next?.sourceInfo?.format === "ifc" ||
+      (next?.parentId &&
+        newTree.byId.get(next.parentId)?.sourceInfo?.format === "ifc")
+    ) {
+      continue;
+    } else if (
+      next &&
+      !old.sourceKey &&
+      (!topologyStable || repeatedNames.has(old.name))
+    ) {
+      // The generated scene/file wrappers are containers, not IFC elements.
+      if (
+        !oldTree.ifcContainers.has(old.id) ||
+        !newTree.ifcContainers.has(next.id)
+      )
         ambiguous = true;
     }
+    if (!next) continue;
+    matchedNodes.set(old.id, next);
+    matches[key(old)] = key(next);
   }
+  if (!matchedNodes.has(oldNodes[0].id))
+    throw Error(
+      uiText(
+        "La nueva fuente no conserva la raíz vinculada. Importa como un recurso nuevo o conserva su identificador en el exportador.",
+      ),
+    );
   const instances = all ? sourceInstances(doc, root) : [root],
     conflicts: ReimportConflict[] = [];
   for (const instance of instances) {

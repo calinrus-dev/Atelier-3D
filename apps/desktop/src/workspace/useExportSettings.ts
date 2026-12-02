@@ -10,6 +10,11 @@ type Input = Pick<EditorSession, "doc">;
 export function useExportSettings(props: Input) {
   const { doc } = props;
   const [publishScenarios, setPublishScenarios] = useState(false);
+  const [commercialProject, setCommercialProject] = useState<string>();
+  const [studioName, setStudioName] = useState("");
+  const publishCommercial = !!doc && commercialProject === doc.id;
+  const setPublishCommercial = (enabled: boolean) =>
+    setCommercialProject(enabled ? doc?.id : undefined);
   const [publishAR, setPublishAR] = useState(false);
   const [presentation, setPresentation] = useState<Publication | null>(null);
   const [presentationCache, setPresentationCache] = useState<AssetCache | null>(
@@ -32,6 +37,10 @@ export function useExportSettings(props: Input) {
   const [encoder, setEncoder] = useState("");
   return {
     publishScenarios,
+    publishCommercial,
+    setPublishCommercial,
+    studioName,
+    setStudioName,
     setPublishScenarios,
     publishAR,
     setPublishAR,

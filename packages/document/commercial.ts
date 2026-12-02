@@ -15,6 +15,15 @@ export const commercialSchema = z.object({
     .optional(),
   include: z.boolean().optional(),
 });
+export const finishSupplySchema = z.object({
+  include: z.boolean().optional(),
+  sku: z.string().max(120),
+  manufacturer: z.string().max(160),
+  unit: z.enum(["ud", "m²"]),
+  quantity: z.number().min(0.001).max(100000).multipleOf(0.001),
+  unitPrice: z.number().min(0).max(1000000).multipleOf(0.01).nullable(),
+});
+export type FinishSupply = z.infer<typeof finishSupplySchema>;
 export const budgetSchema = z.object({
   currency: z.enum(["EUR", "USD", "GBP"]),
   tax: z.number().min(0).max(100),

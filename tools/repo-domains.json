@@ -113,9 +113,11 @@
     "note": "La arquitectura se deriva de estancias. El análisis de paso existente es geométrico; las reglas CTE versionadas son trabajo futuro.",
     "files": [
       "packages/document/architecture-model.ts",
+      "packages/document/dimensions.ts",
       "packages/document/levels.ts",
       "packages/document/shared-boundaries.ts",
       "packages/scene-core/architecture.ts",
+      "packages/scene-core/wall-openings.ts",
       "packages/scene-core/accessibility-scan.ts",
       "apps/desktop/src/StairPanel.tsx"
     ],
@@ -123,7 +125,8 @@
       "tests/architecture.test.ts",
       "tests/walls.test.ts",
       "tests/levels.test.ts",
-      "tests/clearance-geometry.test.ts"
+      "tests/clearance-geometry.test.ts",
+      "tests/cotas-asociativas.test.ts"
     ],
     "query": "buildArchitecture projectLevels deriveSharedWalls"
   },
@@ -136,12 +139,20 @@
       "packages/viewer-runtime/Viewport.tsx",
       "packages/viewer-runtime/performance.ts",
       "packages/viewer-runtime/RenderProfiler.tsx",
+      "packages/viewer-runtime/photo.ts",
+      "packages/viewer-runtime/guiding-shader.ts",
+      "packages/viewer-runtime/radiance-guide.ts",
+      "packages/viewer-runtime/mesh-emitter-guide.ts",
       "packages/scene-core/scene-lights.ts",
+      "apps/desktop/src-tauri/src/vulkan_photo.rs",
+      "apps/desktop/src-tauri/src/photo_filter.wgsl",
+      "apps/desktop/src-tauri/examples/photo_vulkan_bench.rs",
       "packages/document/environment.ts",
+      "packages/document/solar-study.ts",
       "packages/scene-core/environment-texture.ts",
       "apps/desktop/src/workspace/scene-cache.ts"
     ],
-    "tests": ["tests/material-lighting.test.ts", "tests/scene.test.ts"],
+    "tests": ["tests/material-lighting.test.ts", "tests/solar-study.test.ts", "tests/radiance-guide.test.ts", "tests/guiding-furnace.e2e.ts", "tests/scene.test.ts"],
     "query": "Viewport AssetCache sceneLights"
   },
   {
@@ -166,13 +177,33 @@
     "note": "Las capacidades nuevas deben guardar/reabrir y funcionar en el visor publicado. Excluir herramientas de desarrollo y claves del producto.",
     "files": [
       "packages/export-core/index.ts",
+      "packages/export-core/notebook-docx.ts",
       "apps/desktop/src/workspace/useWebExport.ts",
       "apps/desktop/src/workspace/usePresentation.ts",
       "apps/desktop/src/backend.ts",
       "apps/desktop/src/save-queue.ts",
+      "packages/export-core/notebook-pdf.ts",
       "scripts/check-production.mjs"
     ],
-    "tests": ["tests/document.test.ts", "tests/presentation-resources.test.ts"],
+    "tests": ["tests/document.test.ts", "tests/notebook.test.ts", "tests/presentation-resources.test.ts"],
     "query": "publication additionalAssets usePresentation"
+  },
+  {
+    "id": "agent",
+    "title": "Agente de proyecto, herramientas y conexiones",
+    "keywords": ["agente", "chat", "mcp", "copiloto"],
+    "note": "La UI prepara lotes sobre una revisión estable. El host nativo instala el complemento opcional y custodia credenciales. Para el navegador usa npm run test:web y para el transporte node scripts/check-agent-plugin.mjs con la ruta al binario.",
+    "files": [
+      "apps/desktop/src/agent/AgentPanel.tsx",
+      "apps/desktop/src/agent/run-turn.ts",
+      "apps/desktop/src/agent/budget-tools.ts",
+      "apps/desktop/src/agent/notebook-tools.ts",
+      "packages/export-core/proposal-analysis.ts",
+      "apps/desktop/src/agent/scene-tools.ts",
+      "apps/desktop/src-tauri/src/agent_host.rs",
+      "apps/desktop/src-tauri/src/agent_extension.rs"
+    ],
+    "tests": ["tests/automation.test.ts", "tests/agent-turn.test.ts", "tests/proposal-analysis.test.ts"],
+    "query": "prepareSceneEdits runTurn agent_request"
   }
 ]

@@ -1,4 +1,5 @@
 import { t as uiText } from "../../../../packages/i18n";
+import { prepareSerenaDemo } from "../serena-demo";
 import { useState, useRef, useEffect } from "react";
 import { type SceneNode, newProject } from "../../../../packages/document";
 import {
@@ -72,9 +73,10 @@ export function useModelImport(props: Input) {
     nodes: SceneNode[];
     bytes: number;
     warnings: string[];
+    serena: boolean;
   } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const stage = async (name: string, buffer: ArrayBuffer) => {
+  const stage = async (name: string, buffer: ArrayBuffer, serena = false) => {
     const isIFC = /\.ifc$/i.test(name);
     if (isIFC) {
       const { convertIFC } =
@@ -93,6 +95,7 @@ export function useModelImport(props: Input) {
       setImportUnits("m");
       setImportUp("Y");
       setStaged({
+        serena,
         name,
         hash,
         nodes,
@@ -221,11 +224,16 @@ export function useModelImport(props: Input) {
       },
     };
     if (importMode !== "library") {
+      const demoScene = staged.serena && d.nodes.length === 0 && importUnits === "m" && importUp === "Y" && importMode !== "furniture";
+      if (demoScene) prepareSerenaDemo(next);
       if (doc) state.commit((d) => Object.assign(d, next));
       else openDoc(next);
-      const scene = await buildScene(next, cache);
-      const cam = fitCamera(scene.group);
-      scene.dispose();
+      let cam = next.camera;
+      if (!demoScene) {
+        const scene = await buildScene(next, cache);
+        try { cam = fitCamera(scene.group); }
+        finally { scene.dispose(); }
+      }
       setCamera(cam);
       cameraRef.current = cam;
       state.commit((d) => {
@@ -262,7 +270,8 @@ export function useModelImport(props: Input) {
     await makeNew();
     const r = await fetch("./demo/salon.glb");
     if (!r.ok) throw Error(uiText("Falta el GLB demo"));
-    await stage("Salón Serena.glb", await r.arrayBuffer());
+    setImportMode("scene");
+    await stage("Salón Serena.glb", await r.arrayBuffer(), true);
   };
   return {
     importMode,

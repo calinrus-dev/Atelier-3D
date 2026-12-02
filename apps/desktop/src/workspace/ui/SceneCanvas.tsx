@@ -1,3 +1,4 @@
+import { applyMeasurementEdit } from "../../../../../packages/document/dimensions";
 import { t as uiText } from "../../../../../packages/i18n";
 import { Viewport } from "../../../../../packages/viewer-runtime/Viewport";
 import { defaultLighting, defaultRoom } from "../../../../../packages/document";
@@ -144,15 +145,13 @@ export function SceneCanvas(props: Input) {
         measureMode={measuring && (doc.measurements?.length ?? 0) < 100}
         onMeasure={(a, b) =>
           state.commit((d) => {
-            d.measurements ??= [];
-            if (d.measurements.length >= 100) return;
-            d.measurements.push({
-              id: crypto.randomUUID(),
-              name: uiText("Medida {0}", [d.measurements.length + 1]),
+            applyMeasurementEdit(d, {
+              action: "insert",
               unit: measurementUnit,
+              projection: viewMode === "plan" ? "plan" : "spatial",
+              offset: viewMode === "plan" ? 0.2 : undefined,
               a,
               b,
-              visible: true,
             });
           })
         }
@@ -203,6 +202,12 @@ export function SceneCanvas(props: Input) {
         wallDrawing={
           drawWall
             ? {
+                floorHeight: activeRoom
+                  ? (built?.map
+                      .get(activeRoom.id)
+                      ?.getWorldPosition(new Vector3()).y ??
+                    activeRoom.matrix[13])
+                  : 0,
                 height: room.height,
                 thickness: room.thickness,
                 onComplete: finishWall,

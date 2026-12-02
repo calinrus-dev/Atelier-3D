@@ -6,7 +6,7 @@ export interface OutputEntry {
   id: string;
   projectId: string;
   name: string;
-  kind: "mp4" | "png" | "glb" | "web" | "frames" | "pdf" | "csv";
+  kind: "mp4" | "png" | "glb" | "web" | "frames" | "pdf" | "docx" | "csv";
   path: string;
   created: string | number;
   room: string;
@@ -122,7 +122,7 @@ export function OutputGallery({
           {uiText("Formato")}
           <select value={filter} onChange={(e) => setFilter(e.target.value)}>
             <option value="all">{uiText("Todos")}</option>
-            {["mp4", "png", "glb", "web", "frames", "pdf", "csv"].map((k) => (
+            {["mp4", "png", "glb", "web", "frames", "pdf", "docx", "csv"].map((k) => (
               <option key={k} value={k}>
                 {k.toUpperCase()}
               </option>

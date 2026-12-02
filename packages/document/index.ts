@@ -1,12 +1,20 @@
+import { refreshMeasurementPoints } from "./dimensions";
+import { notebookSchema } from "./notebook";
 import { t as uiText } from "../i18n";
 import { audioSchema } from "./audio";
+import { clientChoiceSchema, clientOfferSchema } from "./client-choice";
 import { architectureSchema, syncArchitecture } from "./architecture-model";
 import { bakeSchema } from "./bake";
 import { z } from "zod";
 import { sectionSchema, measurementSchema } from "./precision";
 import { behaviorSchema } from "./behavior";
 import { mirrorSchema } from "./mirror";
-import { commercialSchema, budgetSchema, sourceInfoSchema } from "./commercial";
+import {
+  commercialSchema,
+  budgetSchema,
+  sourceInfoSchema,
+  finishSupplySchema,
+} from "./commercial";
 import { filmSchema } from "./film";
 import { cameraSchema } from "./camera";
 import {
@@ -16,6 +24,7 @@ import {
   validateRoomShape,
 } from "./spatial";
 import { lightSchema, environmentSchema } from "./environment";
+import { solarStudySchema } from "./solar-study";
 
 const id = z
   .string()
@@ -98,6 +107,7 @@ export const creditSchema = z.object({
 });
 export type AssetCredit = z.infer<typeof creditSchema>;
 export const materialSchema = z.object({
+  supply: finishSupplySchema.optional(),
   maps: z
     .object({
       color: hashSchema.optional(),
@@ -113,6 +123,13 @@ export const materialSchema = z.object({
   thickness: z.number().min(0).max(10).optional(),
   clearcoat: z.number().min(0).max(1).optional(),
   clearcoatRoughness: z.number().min(0).max(1).optional(),
+  anisotropy: z.number().min(0).max(1).optional(),
+  anisotropyRotationDegrees: z.number().min(0).max(360).optional(),
+  sheenColor: z
+    .string()
+    .regex(/^#[a-fA-F0-9]{6}$/)
+    .optional(),
+  sheenRoughness: z.number().min(0).max(1).optional(),
   attenuationColor: z
     .string()
     .regex(/^#[a-fA-F0-9]{6}$/)
@@ -126,6 +143,7 @@ export const materialSchema = z.object({
   normalStrength: z.number().min(0).max(3).optional(),
   surface: surfaceSchema.optional(),
   tileSize: z.number().min(0.05).max(10).optional(),
+  groutMillimetres: z.number().min(0).max(20).optional(),
   rotation: z.number().min(0).max(360).optional(),
   color: z
     .string()
@@ -235,6 +253,7 @@ export const optionSchema = z.object({
   published: z.boolean(),
 });
 export const lightingSchema = z.object({
+  solarStudy: solarStudySchema.optional(),
   section: sectionSchema.optional(),
   background: z.union([
     z.literal("auto"),
@@ -255,6 +274,7 @@ const zoneSchema = z.object({
   roomIds: z.array(id).min(1).max(100),
 });
 const snapshotSchema = z.object({
+  budget: budgetSchema.optional(),
   bake: bakeSchema.optional(),
   zones: z.array(zoneSchema).max(100).optional(),
   levels: z.array(levelSchema).max(32).optional(),
@@ -286,7 +306,12 @@ export const catalogCollectionSchema = z.object({
   items: z.array(z.string().max(200)).max(5000),
 });
 export type CatalogCollection = z.infer<typeof catalogCollectionSchema>;
+export const photoSamplingSchema = z.enum(["off", "radiance-cache"]);
 export const projectSchema = z.object({
+  photoSampling: photoSamplingSchema.optional(),
+  notebook: notebookSchema.optional(),
+  issuedProposals: z.array(clientOfferSchema).max(2000).optional(),
+  clientDecision: clientChoiceSchema.optional(),
   architecture: architectureSchema.optional(),
   bake: bakeSchema.optional(),
   zones: z.array(zoneSchema).max(100).optional(),
@@ -368,6 +393,10 @@ export const projectSchema = z.object({
     .optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
+
+export function setPhotoSampling(doc: Project, method: z.infer<typeof photoSamplingSchema>) {
+  doc.photoSampling = photoSamplingSchema.parse(method);
+}
 export type SceneNode = z.infer<typeof nodeSchema>;
 export type Option = z.infer<typeof optionSchema>;
 export type MaterialEdit = z.infer<typeof materialSchema>;
@@ -526,6 +555,7 @@ export function validateProject(input: unknown): Project {
       throw Error(uiText("Selección inválida"));
   }
   syncArchitecture(doc, true);
+  refreshMeasurementPoints(doc);
   return doc;
 }
 export function descendants(nodes: SceneNode[], root: string): Set<string> {

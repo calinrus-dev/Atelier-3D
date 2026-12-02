@@ -1,6 +1,7 @@
 import { t as uiText } from "../i18n";
 import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import { environmentBakeLights } from "../scene-core/environment-sampling";
+import { sunDirection } from "../scene-core/sunlight";
 import {
   CanvasTexture,
   Color,
@@ -201,13 +202,7 @@ export async function bakeLighting(
       kelvinColor(env.sunKelvin),
       env.sunIntensity * gain,
     );
-    const az = (env.sunAzimuth * Math.PI) / 180,
-      el = (env.sunElevation * Math.PI) / 180;
-    sun.position.set(
-      Math.sin(az) * Math.cos(el) * 15,
-      Math.sin(el) * 15,
-      Math.cos(az) * Math.cos(el) * 15,
-    );
+    sun.position.copy(sunDirection(env)).multiplyScalar(15);
     sun.lookAt(0, 0, 0);
     scene.add(sun);
     const hdr = getEnvironmentTexture(built.group);

@@ -206,7 +206,7 @@ pub fn record(root: &Path, mut item: Value) -> Result<Value> {
     let _guard = crate::storage::mutation_lock()?;
     confined(root, item["path"].as_str().ok_or("Falta archivo")?)?;
     if !item["projectId"].as_str().is_some_and(valid_id)
-        || !["mp4", "png", "glb", "web", "frames", "pdf", "csv"]
+        || !["mp4", "png", "glb", "web", "frames", "pdf", "docx", "csv"]
             .contains(&item["kind"].as_str().unwrap_or(""))
     {
         return Err("Registro de exportación inválido".into());
@@ -389,6 +389,7 @@ pub fn preview(root: &Path, id: &str) -> Result<(String, Arc<AtomicBool>)> {
         Some("mp4") => "video/mp4",
         Some("png") => "image/png",
         Some("pdf") => "application/pdf",
+        Some("docx") => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         Some("csv") => "text/plain; charset=utf-8",
         Some("glb") => "model/gltf-binary",
         _ => return Err("Usa Abrir carpeta para esta salida".into()),

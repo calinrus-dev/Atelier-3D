@@ -22,6 +22,7 @@ import { FilmDialog } from "./FilmDialog";
 import { ComparisonDialog } from "./ComparisonDialog";
 import { VideoJobsDialog } from "./VideoJobsDialog";
 import { ScenariosDialog } from "./ScenariosDialog";
+import { NotebookPanel } from "../../NotebookPanel";
 import { PhotoDialog } from "./PhotoDialog";
 import { ExportDialog } from "./ExportDialog";
 
@@ -95,6 +96,8 @@ export function WorkspaceDialogs(props: Input) {
       return <VideoJobsDialog {...props} />;
     case "scenarios":
       return <ScenariosDialog {...props} />;
+    case "notebook":
+      return props.doc && <NotebookPanel doc={props.doc} close={()=>props.setDialog(null)} />;
     case "photo":
       return <PhotoDialog {...props} />;
     case "export":

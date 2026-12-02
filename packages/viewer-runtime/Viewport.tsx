@@ -1,4 +1,8 @@
 import { t as uiText } from "../i18n";
+import {
+  resolveMeasurements,
+  type MeasurementEndpoint,
+} from "../document/dimensions";
 import { physicalVisible } from "../scene-core/spatial-index";
 import { RenderProfiler } from "./RenderProfiler";
 import { TourHotspots } from "./TourHotspots";
@@ -96,10 +100,7 @@ export interface ViewportProps {
   onOrderView?: (id: string, direction: number) => void;
   onTourView?: (view: SavedView) => void;
   measureMode?: boolean;
-  onMeasure?: (
-    a: [number, number, number],
-    b: [number, number, number],
-  ) => void;
+  onMeasure?: (a: MeasurementEndpoint, b: MeasurementEndpoint) => void;
   document: Project;
   cache: AssetCache;
   selected?: string | null;
@@ -136,6 +137,7 @@ export interface ViewportProps {
   onEyeHeight?: (height: number) => void;
   placement?: PlacementRequest | null;
   wallDrawing?: {
+    floorHeight?: number;
     height: number;
     thickness: number;
     onComplete: (a: Vector3, b: Vector3) => void;
@@ -146,8 +148,15 @@ export interface ViewportProps {
   onOpenXRBrowser?: () => void;
 }
 function Contents(props: ViewportProps) {
-  const [measureStart, setMeasureStart] = useState<Vector3 | null>(null);
+  const [measureStart, setMeasureStart] = useState<{
+    point: Vector3;
+    endpoint: MeasurementEndpoint;
+  } | null>(null);
   const behaviorPlayback = useRef(new BehaviorPlayback());
+  const dimensionGraphics = useRef<ReturnType<
+    typeof measurementGraphics
+  > | null>(null);
+  const draggingDimensions = useRef(false);
   const padSelected = useRef<string | null>(null),
     padOption = useRef(0);
   const behaviorTime = useRef(0),
@@ -203,6 +212,10 @@ function Contents(props: ViewportProps) {
   useFrame((_, dt) => {
     if (!built) return;
     behaviorTime.current += Math.min(dt, 0.1);
+    const dragging = props.gesture?.owner === "transform";
+    if (dragging || draggingDimensions.current)
+      dimensionGraphics.current?.preview(built.map);
+    draggingDimensions.current = dragging;
     if (
       doc.nodes.some((n) => n.behavior) &&
       props.gesture?.owner !== "transform"
@@ -276,17 +289,21 @@ function Contents(props: ViewportProps) {
     invalidate();
   }, [doc.lighting, gl, invalidate]);
   useEffect(() => {
-    const annotations = measurementGraphics(doc.measurements ?? []);
+    const annotations = measurementGraphics(
+      resolveMeasurements(doc).filter((m) => m.status === "ok"),
+    );
+    dimensionGraphics.current = annotations;
     scene.add(annotations.group);
     invalidate();
     return () => {
       scene.remove(annotations.group);
+      dimensionGraphics.current = null;
       annotations.dispose();
     };
-  }, [doc.measurements, scene, invalidate]);
+  }, [doc.measurements, doc.nodes, doc.levels, scene, invalidate]);
   useEffect(() => {
     setMeasureStart(null);
-  }, [props.measureMode]);
+  }, [props.measureMode, props.viewMode, doc.id]);
   const behaviorKey = JSON.stringify(doc.nodes.map((n) => [n.id, n.behavior]));
   const mirrorKey = JSON.stringify(
     doc.nodes.map((n) => [n.id, n.mirror, n.matrix]),
@@ -575,13 +592,29 @@ function Contents(props: ViewportProps) {
               ? surfaceSnap(hit.object, hit.point)
               : null;
             const point = snapped?.point ?? hit.point;
+            let owner: Object3D | null = hit.object;
+            while (owner && !built.map.has(owner.userData.atelierId))
+              owner = owner.parent;
+            const endpoint: MeasurementEndpoint = owner
+              ? {
+                  nodeId: owner.userData.atelierId,
+                  point: owner.worldToLocal(point.clone()).toArray(),
+                }
+              : { point: point.toArray() };
             if (!measureStart) {
-              setMeasureStart(point.clone());
+              setMeasureStart({ point: point.clone(), endpoint });
               props.onHint?.(
                 uiText("Primer punto marcado. Selecciona el segundo punto."),
               );
-            } else if (measureStart.distanceTo(point) > 0.001) {
-              props.onMeasure?.(measureStart.toArray(), point.toArray());
+            } else if (measureStart.point.distanceTo(point) > 0.001) {
+              try {
+                props.onMeasure?.(measureStart.endpoint, endpoint);
+              } catch (error) {
+                props.onHint?.(
+                  error instanceof Error ? error.message : String(error),
+                );
+                return;
+              }
               setMeasureStart(null);
               props.onHint?.(
                 uiText(
@@ -717,7 +750,11 @@ function Contents(props: ViewportProps) {
         />
       )}
       {props.wallDrawing && (
-        <WallDrawing {...props.wallDrawing} gesture={props.gesture} />
+        <WallDrawing
+          key={props.wallDrawing.floorHeight}
+          {...props.wallDrawing}
+          gesture={props.gesture}
+        />
       )}
       {props.onXRReady && props.onXRActive && (
         <Immersive

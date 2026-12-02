@@ -1,3 +1,4 @@
+import metadata from "../package.json" with { type: "json" };
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
@@ -14,7 +15,7 @@ const invoke = (command, args = {}) =>
 const file = ".local-test/native-acceptance.json";
 const report =
   phase === "prepare"
-    ? { version: "1.0.0", started: new Date().toISOString(), errors: [] }
+    ? { version: metadata.version, started: new Date().toISOString(), errors: [] }
     : JSON.parse(await readFile(file, "utf8"));
 page.on("pageerror", (e) => report.errors.push(e.message));
 const command = async (text) => {
@@ -32,7 +33,7 @@ const command = async (text) => {
 };
 try {
   await mkdir("test-results/native", { recursive: true });
-  expect((await invoke("app_info")).version).toBe("1.0.0");
+  expect((await invoke("app_info")).version).toBe(metadata.version);
   expect((await invoke("license_status")).active).toBe(true);
   if (phase === "prepare") {
     report.originalProjects = (await invoke("recent_projects")).map(

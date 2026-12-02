@@ -9,6 +9,11 @@ import { PhysicalMaterialPanel } from "../../PhysicalMaterialPanel";
 import { TextureMapsPanel } from "../../TextureMapsPanel";
 import type { EditorSession } from "../useEditorSession";
 import { Mesh } from "three";
+import {
+  hasMetricIFCUV,
+  isIFCSurface,
+} from "../../../../../packages/scene-core/ifc-material-uv";
+import { setMaterialFinish } from "../../../../../packages/document/material-commands";
 import type { Selection } from "../useSelection";
 import type { NavigationState } from "../useNavigationState";
 import type { Transforms } from "../useTransforms";
@@ -42,6 +47,11 @@ export function MaterialInspector(props: Input) {
     setDialog,
   } = props;
   if (!selected) return null;
+  const hasUV = object instanceof Mesh && object.geometry.hasAttribute("uv");
+  const metricIFC =
+    object instanceof Mesh &&
+    isIFCSurface(object) &&
+    (!hasUV || hasMetricIFCUV(object));
   return (
     <section>
       <h3>{uiText("Apariencia")}</h3>
@@ -114,6 +124,9 @@ export function MaterialInspector(props: Input) {
                       onClick={() =>
                         updateNode(selected.id, (n) => {
                           n.materials[String(slot)] = {
+                            ...(n.materials[String(slot)]?.supply
+                              ? { supply: n.materials[String(slot)].supply }
+                              : {}),
                             surface: p.id,
                             color: p.color,
                             roughness: p.roughness,
@@ -133,11 +146,11 @@ export function MaterialInspector(props: Input) {
                 <div className="double">
                   <NumberField
                     label={
-                      selected.surfaceRole
+                      selected.surfaceRole || metricIFC
                         ? uiText("Tamaño de patrón")
                         : uiText("Escala de textura")
                     }
-                    unit={selected.surfaceRole ? "m" : ""}
+                    unit={selected.surfaceRole || metricIFC ? "m" : ""}
                     value={selected.materials[String(slot)]?.tileSize ?? 1}
                     onChange={(v) => {
                       if (v < 0.05 || v > 10)
@@ -163,6 +176,31 @@ export function MaterialInspector(props: Input) {
                       })
                     }
                   />
+                  {selected.materials[String(slot)]?.surface === "tiles" &&
+                    (selected.surfaceRole || metricIFC) && (
+                      <NumberField
+                        label={uiText("Junta de baldosa")}
+                        min={0}
+                        max={20}
+                        unit="mm"
+                        value={
+                          selected.materials[String(slot)]?.groutMillimetres ??
+                          (3000 / 512) *
+                            (selected.materials[String(slot)]?.tileSize ?? 0.5)
+                        }
+                        onChange={(groutMillimetres) =>
+                          state.commit((d) => {
+                            setMaterialFinish(
+                              d,
+                              selected.id,
+                              slot,
+                              { groutMillimetres },
+                              "surface",
+                            );
+                          })
+                        }
+                      />
+                    )}
                 </div>
               }
               <ColorField
@@ -217,12 +255,15 @@ export function MaterialInspector(props: Input) {
               </label>
               <PhysicalMaterialPanel
                 material={material}
+                canBrush={
+                  hasUV ||
+                  metricIFC ||
+                  (object instanceof Mesh &&
+                    object.geometry.hasAttribute("tangent"))
+                }
                 change={(patch) =>
-                  updateNode(selected.id, (n) => {
-                    n.materials[String(slot)] = {
-                      ...n.materials[String(slot)],
-                      ...patch,
-                    };
+                  state.commit((d) => {
+                    setMaterialFinish(d, selected.id, slot, patch, "surface");
                   })
                 }
               />
@@ -232,10 +273,8 @@ export function MaterialInspector(props: Input) {
                   node={selected}
                   slot={slot}
                   material={material}
-                  hasUV={
-                    object instanceof Mesh &&
-                    !!object.geometry.getAttribute("uv")
-                  }
+                  hasUV={hasUV}
+                  metricIFC={metricIFC}
                   commit={state.commit}
                 />
               )}

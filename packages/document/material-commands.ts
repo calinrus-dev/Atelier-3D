@@ -17,9 +17,28 @@ export function setMaterialFinish(
       : doc.nodes.filter(
           (n) => n.asset === selected.asset && n.path === selected.path,
         );
-  for (const n of targets)
-    n.materials[String(slot)] = replace
+  for (const n of targets) {
+    const finish = replace
       ? cloneData(edit)
       : { ...n.materials[String(slot)], ...cloneData(edit) };
+    if (finish.supply === undefined) delete finish.supply;
+    if (Object.keys(finish).length) n.materials[String(slot)] = finish;
+    else delete n.materials[String(slot)];
+  }
   return targets.length;
+}
+
+/** Skip commercial-only slots when hashing light transport or publishing. */
+export function visualMaterialEdits(materials: Record<string, MaterialEdit>) {
+  const visual: Record<string, MaterialEdit> = {};
+  for (const [slot, edit] of Object.entries(materials)) {
+    if (!edit.supply) {
+      visual[slot] = edit;
+      continue;
+    }
+    const copy = { ...edit };
+    delete copy.supply;
+    if (Object.keys(copy).length) visual[slot] = copy;
+  }
+  return visual;
 }

@@ -1,7 +1,7 @@
-import { t as uiText } from "../i18n";
 import { Light, Mesh, MeshStandardMaterial, type Material } from "three";
 import type { Project } from "../document";
 import type { Shot, FilmEvent } from "../document/film";
+import { validateFilmEvent } from "../document/film";
 import { applyMaterial, type buildScene } from "../scene-core";
 import { applyBehaviors } from "../scene-core/behaviors";
 type Built = Awaited<ReturnType<typeof buildScene>>;
@@ -15,31 +15,7 @@ export function compileEvents(shots: readonly Shot[], doc: Project) {
   const result: Timed[] = [];
   for (const shot of shots.filter((s) => s.enabled)) {
     for (const event of shot.events ?? []) {
-      if (event.at > shot.duration)
-        throw Error(
-          uiText("El evento de «{0}» está fuera de su duración.", [shot.name]),
-        );
-      if (
-        event.kind === "variant" &&
-        !doc.options.some(
-          (o) =>
-            o.id === event.optionId &&
-            o.values.some((v) => v.id === event.valueId),
-        )
-      )
-        throw Error(uiText("La variante de «{0}» ya no existe.", [shot.name]));
-      if (
-        event.kind === "light" &&
-        !doc.lights?.some((l) => l.id === event.lightId)
-      )
-        throw Error(uiText("La luminaria de «{0}» ya no existe.", [shot.name]));
-      if (
-        event.kind === "behavior" &&
-        !doc.nodes.some((n) => n.id === event.nodeId && n.behavior?.enabled)
-      )
-        throw Error(
-          uiText("La interacción de «{0}» ya no existe.", [shot.name]),
-        );
+      validateFilmEvent(event, shot, doc);
       result.push({ time: start + event.at, event });
     }
     start += shot.duration;

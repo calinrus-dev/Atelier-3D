@@ -1,8 +1,10 @@
+import { dimensionLine } from "../document/dimensions";
 import {
   BufferGeometry,
   CanvasTexture,
   Group,
-  Line,
+  type Object3D,
+  LineSegments,
   LineBasicMaterial,
   Plane,
   Sprite,
@@ -23,18 +25,27 @@ export function sectionPlanes(section?: Section) {
 export function sectionContains(point: Vector3, section?: Section) {
   return sectionPlanes(section).every((p) => p.distanceToPoint(point) >= -1e-6);
 }
-export function measurementGraphics(measurements: Measurement[]) {
+export function measurementGraphics(
+  measurements: (Measurement & { elevation?: number })[],
+) {
   const group = new Group(),
-    releases: (() => void)[] = [];
+    releases: (() => void)[] = [],
+    previews: ((map: Map<string, Object3D>) => void)[] = [];
   for (const m of measurements.filter((m) => m.visible)) {
-    const a = new Vector3(...m.a),
-      b = new Vector3(...m.b),
-      geometry = new BufferGeometry().setFromPoints([a, b]),
+    const { a, b, start, end } = dimensionLine(m, m.elevation),
+      geometry = new BufferGeometry().setFromPoints([
+        start,
+        end,
+        a,
+        start,
+        b,
+        end,
+      ]),
       material = new LineBasicMaterial({
         color: m.tone === "warning" ? "#eb6860" : "#e9b854",
         depthTest: false,
       });
-    const line = new Line(geometry, material);
+    const line = new LineSegments(geometry, material);
     line.renderOrder = 1000;
     group.add(line);
     releases.push(() => {
@@ -45,16 +56,20 @@ export function measurementGraphics(measurements: Measurement[]) {
     canvas.width = 512;
     canvas.height = 88;
     const c = canvas.getContext("2d")!;
-    c.fillStyle = "#202821";
-    c.fillRect(0, 0, 512, 88);
-    c.strokeStyle = m.tone === "warning" ? "#eb6860" : "#e9b854";
-    c.lineWidth = 3;
-    c.strokeRect(2, 2, 508, 84);
-    c.fillStyle = "#f3f5ef";
-    c.font = "500 36px Segoe UI, sans-serif";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(measurementLabel(m), 256, 44);
+    const paint = (value: string) => {
+      c.fillStyle = "#202821";
+      c.fillRect(0, 0, 512, 88);
+      c.strokeStyle = m.tone === "warning" ? "#eb6860" : "#e9b854";
+      c.lineWidth = 3;
+      c.strokeRect(2, 2, 508, 84);
+      c.fillStyle = "#f3f5ef";
+      c.font = "500 36px Segoe UI, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillText(value, 256, 44);
+    };
+    let value = measurementLabel(m);
+    paint(value);
     const texture = new CanvasTexture(canvas),
       labelMaterial = new SpriteMaterial({
         map: texture,
@@ -62,15 +77,57 @@ export function measurementGraphics(measurements: Measurement[]) {
         transparent: true,
       }),
       label = new Sprite(labelMaterial);
-    label.position.copy(a).lerp(b, 0.5);
+    label.position.copy(start).lerp(end, 0.5);
     label.position.y += 0.1;
     label.scale.set(0.9, 0.155, 1);
     label.renderOrder = 1001;
     group.add(label);
+    if (m.anchorA || m.anchorB) {
+      const lastA = new Vector3(...m.a),
+        lastB = new Vector3(...m.b);
+      previews.push((map) => {
+        const point = (
+          ref: Measurement["anchorA"],
+          stored: Measurement["a"],
+        ) => {
+          const owner = ref && map.get(ref.nodeId);
+          return owner && ref
+            ? owner.localToWorld(new Vector3(...ref.point))
+            : new Vector3(...stored);
+        };
+        const a = point(m.anchorA, m.a),
+          b = point(m.anchorB, m.b);
+        if (a.equals(lastA) && b.equals(lastB)) return;
+        lastA.copy(a);
+        lastB.copy(b);
+        const next = { ...m, a: a.toArray(), b: b.toArray() };
+        const points = dimensionLine(next, m.elevation);
+        geometry.setFromPoints([
+          points.start,
+          points.end,
+          points.a,
+          points.start,
+          points.b,
+          points.end,
+        ]);
+        geometry.computeBoundingSphere();
+        label.position.copy(points.start).lerp(points.end, 0.5).y += 0.1;
+        const text = measurementLabel(next);
+        if (text !== value) {
+          value = text;
+          paint(value);
+          texture.needsUpdate = true;
+        }
+      });
+    }
     releases.push(() => {
       texture.dispose();
       labelMaterial.dispose();
     });
   }
-  return { group, dispose: () => releases.forEach((fn) => fn()) };
+  return {
+    group,
+    preview: (map: Map<string, Object3D>) => previews.forEach((fn) => fn(map)),
+    dispose: () => releases.forEach((fn) => fn()),
+  };
 }

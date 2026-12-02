@@ -10,6 +10,10 @@ import {
   disposeSource,
 } from "../../../packages/scene-core";
 import { readAsset, storeAsset } from "./backend";
+export type SceneAssetStorage = {
+  readAsset: typeof readAsset;
+  storeAsset: typeof storeAsset;
+};
 export interface CatalogItem {
   id: string;
   name: string;
@@ -36,7 +40,10 @@ export function catalog() {
       throw e;
     }));
 }
-export async function catalogNodes(item: CatalogItem): Promise<{
+export async function catalogNodes(
+  item: CatalogItem,
+  storage: SceneAssetStorage = { storeAsset, readAsset },
+): Promise<{
   nodes: SceneNode[];
   resources: Project["resources"];
   rootId: string;
@@ -44,10 +51,10 @@ export async function catalogNodes(item: CatalogItem): Promise<{
   const r = await fetch("./catalog/" + item.file);
   if (!r.ok) throw Error(uiText("No se encuentra el modelo incluido"));
   const bytes = await r.arrayBuffer(),
-    hash = await storeAsset(bytes);
+    hash = await storage.storeAsset(bytes);
   if (item.sha256 && item.sha256 !== hash)
     throw Error(uiText("El modelo incluido no coincide con su hash"));
-  const loaded = await loadGLB(await readAsset(hash));
+  const loaded = await loadGLB(await storage.readAsset(hash));
   loaded.root.name = item.name;
   const nodes = importNodes(loaded.root, hash);
   disposeSource(loaded.root);

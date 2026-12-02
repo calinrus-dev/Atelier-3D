@@ -92,4 +92,13 @@ describe("estancias y organización", () => {
     ).toBeLessThan(1e-6);
     expect(() => wallMatrix(a, a, 2.8, 0.15)).toThrow();
   });
+  it("coloca la base de un tabique dibujado en la cota elegida", () => {
+    const matrix = wallMatrix(
+      new Vector3(1, 3.2, 0),
+      new Vector3(4, 3.2, 0),
+      2.5,
+      0.1,
+    );
+    expect(new Vector3(0, -0.5, 0).applyMatrix4(matrix).y).toBeCloseTo(3.2);
+  });
 });

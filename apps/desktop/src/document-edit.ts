@@ -1,3 +1,4 @@
+import { refreshMeasurementPoints } from "../../../packages/document/dimensions";
 import { t as uiText } from "../../../packages/i18n";
 import { enablePatches, freeze, produceWithPatches, type Patch } from "immer";
 import {
@@ -80,7 +81,10 @@ export function editDocument(current: Project, edit: (doc: Project) => void) {
   const [changed, patches] = produceWithPatches(current, (draft) => {
     // Existing domain commands may return an ID; commit's contract is mutation.
     edit(draft);
-    if (draft.nodes !== current.nodes) syncArchitecture(draft);
+    if (draft.nodes !== current.nodes) {
+      syncArchitecture(draft);
+      refreshMeasurementPoints(draft);
+    }
     if (
       draft.nodes !== current.nodes &&
       draft.views?.some(

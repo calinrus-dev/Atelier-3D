@@ -2,6 +2,7 @@ import { t as uiText } from "../i18n";
 import { audioSchema } from "./audio";
 import { z } from "zod";
 import { cameraSchema } from "./camera";
+import type { Project } from "./index";
 export const shotPresets = [
   "orbit-left",
   "orbit-right",
@@ -45,6 +46,33 @@ export const filmEventSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type FilmEvent = z.infer<typeof filmEventSchema>;
+export function validateFilmEvent(event: FilmEvent, shot: Shot, doc: Project) {
+  if (event.at > shot.duration)
+    throw Error(
+      uiText("El evento de «{0}» está fuera de su duración.", [shot.name]),
+    );
+  if (
+    event.kind === "variant" &&
+    !doc.options.some(
+      (option) =>
+        option.id === event.optionId &&
+        option.values.some((value) => value.id === event.valueId),
+    )
+  )
+    throw Error(uiText("La variante de «{0}» ya no existe.", [shot.name]));
+  if (
+    event.kind === "light" &&
+    !doc.lights?.some((light) => light.id === event.lightId)
+  )
+    throw Error(uiText("La luminaria de «{0}» ya no existe.", [shot.name]));
+  if (
+    event.kind === "behavior" &&
+    !doc.nodes.some(
+      (node) => node.id === event.nodeId && node.behavior?.enabled,
+    )
+  )
+    throw Error(uiText("La interacción de «{0}» ya no existe.", [shot.name]));
+}
 export const shotSchema = z.object({
   architecture: z.enum(["stable", "closed", "dynamic"]).optional(),
   walkBob: z.boolean().optional(),

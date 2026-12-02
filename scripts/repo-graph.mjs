@@ -33,7 +33,7 @@ export function sourceFingerprint(directory) {
         file &&
         !ignored.test(file) &&
         !file.startsWith("tools/graphify/.venv/") &&
-        (/\.(?:tsx?|[cm]?js|rs|py|ps1|sh|css|html|json|toml|md|ya?ml)$/.test(
+        (/\.(?:tsx?|[cm]?js|rs|py|ps1|sh|css|wgsl|html|json|toml|md|ya?ml)$/.test(
           file,
         ) ||
           [

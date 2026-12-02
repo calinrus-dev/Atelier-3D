@@ -46,6 +46,7 @@ export function PresentationOverlay(props: Input) {
             scene={presentation.scene}
             cache={presentationCache}
             title={presentation.title}
+            offer={presentation.offer}
             onOpenXRBrowser={
               native
                 ? () =>

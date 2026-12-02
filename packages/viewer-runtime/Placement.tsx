@@ -25,7 +25,6 @@ export interface PlacementRequest {
   onCancel: () => void;
   onValidate?: (matrix: number[]) => void;
 }
-const floor = new Plane(new Vector3(0, 1, 0), 0);
 export function Placement({
   request,
   built,
@@ -216,11 +215,13 @@ export function Placement({
 }
 export function WallDrawing({
   onComplete,
+  floorHeight = 0,
   height,
   thickness,
   gesture,
 }: {
   onComplete: (a: Vector3, b: Vector3) => void;
+  floorHeight?: number;
   height: number;
   thickness: number;
   gesture?: GestureSession;
@@ -230,6 +231,7 @@ export function WallDrawing({
     [end, setEnd] = useState<Vector3 | null>(null);
   useEffect(() => {
     const canvas = gl.domElement,
+      floor = new Plane(new Vector3(0, 1, 0), -floorHeight),
       ray = new Raycaster(),
       point = new Vector3();
     let down = { x: 0, y: 0 };
@@ -280,12 +282,12 @@ export function WallDrawing({
       canvas.removeEventListener("pointermove", move);
       canvas.removeEventListener("pointerup", click, true);
     };
-  }, [camera, gl, start, invalidate, onComplete, gesture]);
+  }, [camera, gl, start, invalidate, onComplete, gesture, floorHeight]);
   if (!start || !end) return null;
   const delta = end.clone().sub(start);
   return (
     <mesh
-      position={[(start.x + end.x) / 2, height / 2, (start.z + end.z) / 2]}
+      position={[(start.x + end.x) / 2, floorHeight + height / 2, (start.z + end.z) / 2]}
       rotation={[0, -Math.atan2(delta.z, delta.x), 0]}
     >
       <boxGeometry args={[delta.length(), height, thickness]} />

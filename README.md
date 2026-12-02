@@ -1,6 +1,14 @@
-# Atelier 3D · primera versión de escritorio
+# Atelier 3D · editor de interiores y arquitectura
 
-> **Desarrollo actual:** manifiestos en 1.0.0; ver [verificación de entrega](docs/VERIFICACION_ENTREGA_1_0_ES.md). Para trabajar con Codex: [navegación con Graphify](docs/REPO_NAVIGATION_ES.md) (`npm run context -- list`). El [nuevo plan de evolución](docs/EVOLUTION_PLAN_ES.md) cubre interfaz Windows/Flow/macOS, AR, estados, edificios y la extensión opcional de IA. El texto de versiones anteriores que sigue se conserva como histórico.
+La [candidata 1.3](docs/ESTUDIO_1_3_ES.md) reúne cotas asociativas, estudio solar y cuaderno de autor exportable a Word y PDF. Foto HD ofrece guiado experimental mediante cascadas de radiancia y un filtro Vulkan opcional en Windows. Consulta los [pasos de uso](docs/USER_GUIDE_ES.md#estudio-y-foto-hd-en-13).
+
+La [versión 1.2](docs/USER_GUIDE_ES.md#comparar-presupuestos-y-editar-carpinterías-en-12) explica las diferencias de precio por estancia y permite consultar propuestas desde el agente con permiso por envío. Las puertas y ventanas de medianera se editan desde cualquiera de sus caras.
+
+En Windows, el [agente de proyecto](docs/USER_GUIDE_ES.md#agente-de-proyecto) prepara estancias, acabados, luces y cámaras en lotes editables. El complemento se instala por separado y admite proveedores compatibles con Chat Completions y herramientas MCP.
+
+El [plan de producto para estudios de interiorismo](docs/PLAN_PRODUCTO_PROFESIONAL_ES.md) describe la evolución del editor, las entregas y sus criterios de aceptación.
+
+> **Candidata de escritorio 1.3.0.** Consulta los [resultados medidos en Windows](docs/evidence/1.3.0/README.md) y las [instrucciones para reproducir los benchmarks](docs/BENCHMARKS_ES.md). La [verificación de la entrega 1.0](docs/VERIFICACION_ENTREGA_1_0_ES.md) conserva la evidencia histórica. Para trabajar con Codex: [navegación con Graphify](docs/REPO_NAVIGATION_ES.md) (`npm run context -- list`). El [nuevo plan de evolución](docs/EVOLUTION_PLAN_ES.md) cubre interfaz Windows/Flow/macOS, AR, estados, edificios y la extensión opcional de IA. El texto de versiones anteriores que sigue se conserva como histórico.
 
 Editor local para importar escenas GLB/glTF, construir estancias conectadas, editar piezas y materiales, guardar recursos, preparar variantes y exportar presentaciones, imágenes y vídeo. Windows x64, versión 0.6.0. El alcance real y las pruebas están en [STATUS](docs/STATUS.md) y [QA_REPORT](docs/QA_REPORT.md).
 

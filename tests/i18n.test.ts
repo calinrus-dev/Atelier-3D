@@ -10,6 +10,7 @@ import {
 import { wavBytes } from "../packages/viewer-runtime/audio";
 import { newProject, defaultRoom, identity } from "../packages/document";
 import { technicalPDF } from "../packages/export-core/technical-pdf";
+import english from "../packages/i18n/en.json";
 afterEach(() => setLocale("es"));
 for (const language of Object.keys(locales) as Locale[]) {
   it(`idioma ${language}: marcadores, formatos binarios y PDF con fuente incluida`, async () => {
@@ -18,6 +19,7 @@ for (const language of Object.keys(locales) as Locale[]) {
       const dict = JSON.parse(
         await readFile(`packages/i18n/${language}.json`, "utf8"),
       );
+      expect(Object.keys(dict).sort()).toEqual(Object.keys(english).sort());
       for (const [key, value] of Object.entries(dict)) {
         const tokens = (s: string) =>
           [...new Set(s.match(/\{\d+\}/g) ?? [])].sort();

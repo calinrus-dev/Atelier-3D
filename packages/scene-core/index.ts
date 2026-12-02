@@ -1,6 +1,9 @@
+import { resolveMeasurements } from "../document/dimensions";
 import { t as uiText } from "../i18n";
 import { cloneData } from "../document/clone";
 import { applyTextureMaps } from "./material-textures";
+import { isIFCSurface, projectIFCGeometry, syncIFCUV } from "./ifc-material-uv";
+import { visualMaterialEdits } from "../document/material-commands";
 import { unpackMedia } from "./media-resource";
 import { parseEnvironment, setEnvironmentTexture } from "./environment-texture";
 import { attachLightmaps } from "./lightmaps";
@@ -257,7 +260,9 @@ export async function buildScene(
   applyOptions = true,
 ) {
   const group = new Group();
-  group.userData.measurements = doc.measurements ?? [];
+  group.userData.measurements = resolveMeasurements(doc).filter(
+    (m) => m.status === "ok",
+  );
   const shared = sharedWalls(doc);
   const map = new Map<string, Object3D>();
   const owned: import("three").Material[] = [];
@@ -393,20 +398,39 @@ export async function buildScene(
         Object.entries(n.materials).forEach(([s, e]) =>
           applyMaterial(o, Number(s), e, ownedTextures),
         );
-        for (const [slot, edit] of Object.entries(n.materials))
-          await applyTextureMaps(
-            o,
-            Number(slot),
-            edit,
-            cache.resolve,
-            ownedTextures,
-          );
       }
       map.set(n.id, o);
     }
     for (const n of doc.nodes)
       (n.parentId ? map.get(n.parentId)! : group).add(map.get(n.id)!);
     group.updateMatrixWorld(true);
+    for (const n of doc.nodes) {
+      const edits = Object.entries(n.materials);
+      if (!edits.length) continue;
+      const mesh = map.get(n.id);
+      if (!(mesh instanceof Mesh)) continue;
+      if (
+        !mesh.geometry.hasAttribute("uv") &&
+        isIFCSurface(mesh) &&
+        edits.some(
+          ([, edit]) =>
+            (edit.surface && edit.surface !== "original") ||
+            (edit.anisotropy ?? 0) > 0 ||
+            Object.keys(edit.maps ?? {}).length > 0,
+        )
+      ) {
+        mesh.geometry = projectIFCGeometry(mesh);
+        ownedGeometry.push(mesh.geometry);
+      }
+      for (const [slot, edit] of edits)
+        await applyTextureMaps(
+          mesh,
+          Number(slot),
+          edit,
+          cache.resolve,
+          ownedTextures,
+        );
+    }
     // Architectural UV coordinates are in metres, so a 60 cm tile stays 60 cm
     // after resizing the room. Imported furniture retains its authored UVs.
     for (const n of doc.nodes.filter(
@@ -485,7 +509,7 @@ export function sceneBuildKey(doc: Project) {
       parentId: n.parentId,
       asset: n.asset,
       path: n.path,
-      materials: n.materials,
+      materials: visualMaterialEdits(n.materials),
       surfaceRole: n.surfaceRole,
       roomConfig: n.roomConfig,
       referenceSettings: n.referenceSettings,
@@ -501,7 +525,9 @@ export function syncSceneState(
   doc: Project,
   built: { map: Map<string, Object3D>; group: Group },
 ) {
-  built.group.userData.measurements = doc.measurements ?? [];
+  built.group.userData.measurements = resolveMeasurements(doc).filter(
+    (m) => m.status === "ok",
+  );
   for (const n of doc.nodes) {
     const o = built.map.get(n.id);
     if (!o) continue;
@@ -544,6 +570,8 @@ export function syncSceneState(
       o.userData.atelierPhysicalVisible = o.visible;
   });
   built.group.updateMatrixWorld(true);
+  for (const object of built.map.values())
+    if (object instanceof Mesh) syncIFCUV(object);
 }
 /** Isolation is temporary view state. Restore the exact resolved visibility,
  * including hidden model alternatives, when leaving or switching isolation. */
@@ -606,12 +634,15 @@ export function cloneWithoutRuntime(root: Object3D): Object3D {
     if (!child.userData.atelierRuntime) clone.add(cloneWithoutRuntime(child));
   return clone;
 }
-export function localDimensions(object: Object3D) {
+export function localBounds(object: Object3D) {
   const clone = object.clone(true);
   clone.matrix.identity();
   clone.matrixAutoUpdate = false;
   clone.updateMatrixWorld(true);
-  return new Box3().setFromObject(clone).getSize(new Vector3());
+  return new Box3().setFromObject(clone);
+}
+export function localDimensions(object: Object3D) {
+  return localBounds(object).getSize(new Vector3());
 }
 export function hasShear(matrix: Matrix4) {
   const x = new Vector3().setFromMatrixColumn(matrix, 0).normalize(),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Project } from "./index";
+import { visualMaterialEdits } from "./material-commands";
 
 export const bakeSchema = z.object({
   version: z.literal(1),
@@ -26,7 +27,7 @@ export function bakeInput(doc: Project) {
         matrix: n.matrix,
         visible: n.visible,
         published: n.published,
-        materials: n.materials,
+        materials: visualMaterialEdits(n.materials),
         roomConfig: n.roomConfig,
         wallConfig: n.wallConfig,
         stairs: n.stairs,

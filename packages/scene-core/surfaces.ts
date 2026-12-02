@@ -117,8 +117,9 @@ export const surfacePresets: {
     use: "Tejido",
   },
 ];
-const textures = new Map<Surface, Texture>();
-const normals = new Map<Surface, Texture>();
+type SurfaceMaps = { map: Texture; normal: Texture };
+const textures = new Map<Surface, SurfaceMaps>();
+const tileTextures = new Map<number, SurfaceMaps>();
 function pixelTexture(pixels: Uint8Array, size: number): Texture {
   if (typeof document === "undefined")
     return new DataTexture(pixels, size, size, RGBAFormat);
@@ -137,8 +138,7 @@ function pixelTexture(pixels: Uint8Array, size: number): Texture {
   return texture;
 }
 /** Small, deterministic procedural textures. No external assets or network. */
-function texture(kind: Surface) {
-  if (textures.has(kind)) return textures.get(kind)!;
+function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
   const size = ["oak", "linen", "plaster", "stone"].includes(kind) ? 256 : 512,
     pixels = new Uint8Array(size * size * 4);
   let seed = 1947;
@@ -167,9 +167,11 @@ function texture(kind: Surface) {
             Math.sin(u * 0.4 + Math.sin(vv * 0.05)) * 0.045 +
             random * 0.065) *
           (vv % 32 < 1 || u % 128 < 1 ? 0.65 : 1);
-      } else if (kind === "tiles")
-        v = x < 3 || y < 3 ? 0.52 : 0.93 + random * 0.018;
-      else if (kind === "marble")
+      } else if (kind === "tiles") {
+        const face = 0.93 + random * 0.018;
+        const grout = Math.max(0, Math.min(1, groutPixels - Math.min(x, y)));
+        v = face + (0.52 - face) * grout;
+      } else if (kind === "marble")
         v =
           0.96 -
           Math.pow(
@@ -250,9 +252,33 @@ function texture(kind: Surface) {
   normal.magFilter = LinearFilter;
   normal.anisotropy = 4;
   normal.needsUpdate = true;
-  normals.set(kind, normal);
-  textures.set(kind, map);
-  return map;
+  return { map, normal };
+}
+function surfaceMaps(kind: Surface, edit?: MaterialEdit) {
+  if (kind === "tiles" && edit?.groutMillimetres !== undefined) {
+    // At default repeat 2 the tile pitch is half a metre. Custom maps are
+    // always cloned by the caller so cache eviction cannot affect a scene.
+    const pixels =
+      (512 * edit.groutMillimetres) / (1000 * (edit.tileSize ?? 0.5));
+    let maps = tileTextures.get(pixels);
+    if (!maps) {
+      maps = makeMaps(kind, pixels);
+      if (tileTextures.size >= 8) {
+        const [old, pair] = tileTextures.entries().next().value!;
+        tileTextures.delete(old);
+        pair.map.dispose();
+        pair.normal.dispose();
+      }
+      tileTextures.set(pixels, maps);
+    }
+    return maps;
+  }
+  let maps = textures.get(kind);
+  if (!maps) {
+    maps = makeMaps(kind);
+    textures.set(kind, maps);
+  }
+  return maps;
 }
 export function applySurface(
   material: MeshStandardMaterial,
@@ -262,15 +288,27 @@ export function applySurface(
 ) {
   if (!kind || kind === "original") return;
   material.userData.atelierSurface = kind;
-  material.map = texture(kind);
-  material.normalMap = normals.get(kind)!;
-  if (edit?.tileSize !== undefined || edit?.rotation !== undefined) {
+  const maps = surfaceMaps(kind, edit);
+  material.map = maps.map;
+  material.normalMap = maps.normal;
+  if (
+    edit &&
+    (edit.tileSize !== undefined ||
+      edit.rotation !== undefined ||
+      edit.groutMillimetres !== undefined)
+  ) {
     material.map = material.map.clone();
     material.normalMap = material.normalMap.clone();
     for (const map of [material.map, material.normalMap]) {
-      map.repeat.setScalar(1 / (edit?.tileSize ?? 1));
+      if (edit.tileSize !== undefined) map.repeat.setScalar(1 / edit.tileSize);
       map.center.set(0.5, 0.5);
-      map.rotation = ((edit?.rotation ?? 0) * Math.PI) / 180;
+      if (edit.rotation !== undefined)
+        map.rotation = (edit.rotation * Math.PI) / 180;
+      // KHR_texture_transform has no pivot. Store the equivalent translation
+      // so the published pattern lands on the same spot as the editor.
+      map.updateMatrix();
+      map.offset.set(map.matrix.elements[6], map.matrix.elements[7]);
+      map.center.set(0, 0);
       owned?.push(map);
     }
   }

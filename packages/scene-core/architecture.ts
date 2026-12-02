@@ -73,7 +73,11 @@ export function configureRoom(
       o.link ? [o.link] : [],
     ),
   );
-  for (const other of nodes.filter((n) => n.id !== rootId && n.roomConfig)) {
+  for (const other of nodes.filter(
+    (n) =>
+      n.id !== rootId &&
+      n.roomConfig?.openings?.some((o) => o.link && links.has(o.link)),
+  )) {
     const next = cloneData(other.roomConfig!);
     next.openings = next.openings?.flatMap((o) => {
       if (!o.link || !links.has(o.link)) return [o];
@@ -328,7 +332,11 @@ export function wallMatrix(
     throw Error(uiText("La pared debe medir entre 10 cm y 30 m"));
   const angle = -Math.atan2(end.z - start.z, end.x - start.x);
   return new Matrix4().compose(
-    new Vector3((start.x + end.x) / 2, height / 2, (start.z + end.z) / 2),
+    new Vector3(
+      (start.x + end.x) / 2,
+      start.y + height / 2,
+      (start.z + end.z) / 2,
+    ),
     new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), angle),
     new Vector3(length, height, thickness),
   );

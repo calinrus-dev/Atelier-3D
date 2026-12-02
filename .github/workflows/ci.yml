@@ -75,9 +75,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node scripts/build-native-video.mjs
+      - run: npm run agent:build
+      - run: node scripts/check-agent-plugin.mjs release/atelier-agent.exe
       - run: cargo fmt --manifest-path apps/desktop/src-tauri/Cargo.toml -- --check
-      - run: cargo clippy --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets --features license-issuer -- -D warnings
-      - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --bins --features license-issuer
+      - run: cargo clippy --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets --features license-issuer,agent-extension -- -D warnings
+      - run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml --bins --features license-issuer,agent-extension
       - name: Encode and decode H.264 with AAC
         run: node scripts/check-native-video.mjs
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7

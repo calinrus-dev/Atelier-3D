@@ -8,20 +8,53 @@ import { ScenarioCompare } from "./ScenarioCompare";
 import { ARPanel } from "./ARPanel";
 import type { ARModel } from "../export-core/ar";
 import type { CameraJump, SavedView } from "./PlanNavigator";
+import { scenarioDocument } from "../document/scenarios";
+import { chooseQuote, type ClientOffer } from "../document/client-choice";
 export function Configurator({
   scene,
   cache,
   title,
   onOpenXRBrowser,
   ar,
+  offer,
 }: {
   scene: Project;
   cache: AssetCache;
   title: string;
   onOpenXRBrowser?: () => void;
   ar?: ARModel[];
+  offer?: ClientOffer;
 }) {
   const [doc, setDoc] = useState(scene);
+  const [quotedId, setQuotedId] = useState("");
+  const [readyQuote, setReadyQuote] = useState("");
+  const quote = offer?.quotes.find((q) => q.scenarioId === quotedId);
+  const selectQuote = (id: string) => {
+    const snapshot = scene.snapshots.find((s) => s.id === id);
+    const next = snapshot ? scenarioDocument(scene, snapshot) : scene;
+    setDoc(next);
+    setQuotedId(id);
+    setReadyQuote("");
+    setSelected(null);
+    setComparing(false);
+    setActiveView(null);
+    setJump(undefined);
+    setView(next.camera.projection === "orthographic" ? "plan" : "scene");
+    setReset((v) => v + 1);
+  };
+  const downloadChoice = () => {
+    if (!offer || !quote || readyQuote !== quote.scenarioId) return;
+    const blob = new Blob(
+      [JSON.stringify(chooseQuote(offer, quote), null, 2)],
+      { type: "application/json" },
+    );
+    const url = URL.createObjectURL(blob),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = `atelier-eleccion-${offer.revision.slice(0, 12)}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const [comparing, setComparing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [jump, setJump] = useState<CameraJump>();
@@ -42,7 +75,7 @@ export function Configurator({
       camera: v.camera,
     });
   };
-  const options = doc.options.filter((o) => o.published);
+  const options = quote ? [] : doc.options.filter((o) => o.published);
   const selectedIds = selected
     ? descendants(doc.nodes, selected)
     : new Set<string>();
@@ -68,11 +101,15 @@ export function Configurator({
               camera={jump?.camera}
               onTourView={goToView}
               document={doc}
-              onVariant={(id, value) =>
-                setDoc((d) => ({
-                  ...d,
-                  selections: { ...d.selections, [id]: value },
-                }))
+              onReady={() => setReadyQuote(quotedId)}
+              onVariant={
+                quote
+                  ? undefined
+                  : (id, value) =>
+                      setDoc((d) => ({
+                        ...d,
+                        selections: { ...d.selections, [id]: value },
+                      }))
               }
               onOpenXRBrowser={onOpenXRBrowser}
               cache={cache}
@@ -125,6 +162,52 @@ export function Configurator({
       </div>
       <aside className="configurator-panel">
         <h1>{title}</h1>
+        {offer && (
+          <section className="scenario-list">
+            <strong>{offer.studio}</strong>
+            <small>
+              {uiText("Revisión")} {offer.revision.slice(0, 12)}
+            </small>
+            <label>
+              {uiText("Propuesta para elegir")}
+              <select
+                value={quotedId}
+                onChange={(e) => selectQuote(e.target.value)}
+              >
+                <option value="">{uiText("Seleccionar propuesta")}</option>
+                {offer.quotes.map((q) => (
+                  <option key={q.scenarioId} value={q.scenarioId}>
+                    {q.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {quote && (
+              <>
+                <strong>
+                  {new Intl.NumberFormat(undefined, {
+                    style: "currency",
+                    currency: quote.currency,
+                  }).format(quote.total)}
+                </strong>
+                {quote.unpriced > 0 && (
+                  <p>{uiText("Partidas sin precio: {0}", [quote.unpriced])}</p>
+                )}
+                <button
+                  disabled={readyQuote !== quotedId}
+                  onClick={downloadChoice}
+                >
+                  {uiText("Descargar mi elección")}
+                </button>
+                <small>
+                  {uiText(
+                    "Devuelve el archivo al estudio para comunicar tu elección.",
+                  )}
+                </small>
+              </>
+            )}
+          </section>
+        )}
         {!!views.length && (
           <nav
             className="tour-chapters"
@@ -155,7 +238,7 @@ export function Configurator({
           </nav>
         )}
         {!!ar?.length && <ARPanel models={ar} />}
-        {scene.snapshots.length > 0 && (
+        {scene.snapshots.length > 0 && !quote && (
           <button
             aria-pressed={comparing}
             onClick={() => setComparing((v) => !v)}
@@ -210,20 +293,13 @@ export function Configurator({
             </div>
           </fieldset>
         ))}
-        {!options.length && (
+        {!options.length && !quote && (
           <p>{uiText("Esta presentación no tiene opciones publicadas.")}</p>
         )}
         <button
           className="secondary"
           onClick={() => {
-            setDoc(scene);
-            setSelected(null);
-            setActiveView(null);
-            setJump(undefined);
-            setView(
-              scene.camera.projection === "orthographic" ? "plan" : "scene",
-            );
-            setReset((v) => v + 1);
+            selectQuote("");
           }}
         >
           {uiText("Restablecer propuesta")}

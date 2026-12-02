@@ -13,7 +13,32 @@ export type SharedWall = {
 };
 /** One physical interval links two stable room boundaries, with independent finishes on each side. */
 export function deriveSharedWalls(doc: Pick<Project, "nodes">): SharedWall[] {
-  const rooms = doc.nodes.filter((n) => n.roomConfig && !n.parentId),
+  const nodes = new Map(doc.nodes.map((n) => [n.id, n]));
+  // The GLB exporter wraps published rooms in transform-neutral containers.
+  // They still share the authored coordinate frame; other grouped rooms do not.
+  const neutralContainer = (
+    id: string | null,
+    seen = new Set<string>(),
+  ): boolean => {
+    if (!id) return true;
+    const node = nodes.get(id);
+    if (
+      !node?.geometryBaked ||
+      node.roomConfig ||
+      seen.has(id) ||
+      node.matrix.some(
+        (value, axis) => Math.abs(value - (axis % 5 === 0 ? 1 : 0)) > 1e-6,
+      )
+    )
+      return false;
+    seen.add(id);
+    return neutralContainer(node.parentId, seen);
+  };
+  const rooms = doc.nodes.filter(
+      (n) =>
+        n.roomConfig &&
+        (!n.parentId || (n.geometryBaked && neutralContainer(n.parentId))),
+    ),
     result: SharedWall[] = [];
   for (let i = 0; i < rooms.length; i++)
     for (let j = i + 1; j < rooms.length; j++) {

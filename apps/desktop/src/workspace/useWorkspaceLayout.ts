@@ -70,6 +70,7 @@ export function useWorkspaceLayout(props: Input) {
     | "palette"
     | "resource-packs"
     | "published-link"
+    | "notebook"
     | "photo"
     | "scenarios"
     | "video-jobs"

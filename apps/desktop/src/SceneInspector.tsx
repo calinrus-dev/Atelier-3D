@@ -8,6 +8,7 @@ import { ZonePanel } from "./ZonePanel";
 import type { Project, SceneNode } from "../../../packages/document";
 import { roomArea } from "../../../packages/document/spatial";
 import { configureRoom } from "../../../packages/scene-core/architecture";
+import { applyWallOpening } from "../../../packages/scene-core/wall-openings";
 import { RoomControls } from "./RoomControls";
 import { ApartmentControls } from "./ApartmentControls";
 import { OpeningControls } from "./OpeningControls";
@@ -113,9 +114,10 @@ export function SceneInspector(p: Props) {
           </section>
           <section>
             <OpeningControls
+              key={room.id}
               config={room.roomConfig}
-              onChange={(config) =>
-                commit((d) => configureRoom(d.nodes, room.id, config))
+              onEdit={(edit) =>
+                commit((d) => applyWallOpening(d, room.id, edit))
               }
             />
           </section>

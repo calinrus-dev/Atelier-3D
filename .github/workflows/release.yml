@@ -56,6 +56,9 @@ jobs:
           name: windows-distribution-${{ github.sha }}
           path: |
             release/Atelier-3D-v*.zip
+            release/atelier-agent.exe
+            release/atelier-agent.exe.sha256
+            release/atelier-agent.cdx.json
             release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
@@ -88,4 +91,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$RELEASE_TAG" --verify-tag --draft --title "Atelier 3D $RELEASE_TAG" --notes "Instalador para Windows x64. El ZIP contiene únicamente el instalador." release/Atelier-3D-v*.zip release/SHA256SUMS.txt
+          gh release create "$RELEASE_TAG" --verify-tag --draft --title "Atelier 3D $RELEASE_TAG" --notes "Instalador para Windows x64 y complemento de agente opcional descargable por separado." release/Atelier-3D-v*.zip release/SHA256SUMS.txt release/atelier-agent.exe release/atelier-agent.exe.sha256 release/atelier-agent.cdx.json

@@ -9,6 +9,8 @@ import {
   restoreScenario,
 } from "../../../packages/document/scenarios";
 import { ScenarioCompare } from "../../../packages/viewer-runtime/ScenarioCompare";
+import { ClientDecisionPanel } from "./ClientDecisionPanel";
+import { BudgetComparison } from "./BudgetComparison";
 
 export function ScenariosPanel({
   document: doc,
@@ -66,6 +68,7 @@ export function ScenariosPanel({
         cache={cache}
         initialCamera={camera}
         exporting={exporting}
+        renderComparisonDetails={(_left,_right,_leftLabel,_rightLabel,leftId,rightId) => <BudgetComparison key={JSON.stringify([doc.modified,leftId,rightId])} document={doc} leftId={leftId} rightId={rightId} />}
         onExport={(format, capture) => void exportComparison(format, capture)}
       />
       <div className="row">
@@ -111,7 +114,13 @@ export function ScenariosPanel({
             />
             <button
               onClick={() => {
-                onChange((d) => Object.assign(d, restoreScenario(d, s)));
+                try {
+                  const restored = restoreScenario(doc, s);
+                  onChange((d) => Object.assign(d, restored));
+                } catch (error) {
+                  setMessage(error instanceof Error ? error.message : String(error));
+                  return;
+                }
                 setMessage(
                   uiText("Aplicado: {0}. Puedes deshacer el cambio.", [
                     s.label,
@@ -136,6 +145,7 @@ export function ScenariosPanel({
           </div>
         ))}
       </div>
+      <ClientDecisionPanel doc={doc} commit={onChange} />
       {message && <p role="status">{message}</p>}
     </div>
   );

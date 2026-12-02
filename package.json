@@ -1,9 +1,12 @@
 {
   "name": "atelier-3d",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "bench:studio": "node scripts/bench-studio.mjs",
+    "bench:guiding": "node scripts/bench-studio.mjs --case guiding",
+    "agent:build": "node scripts/build-agent-extension.mjs",
     "graph": "node scripts/repo-graph.mjs",
     "graph:setup": "node scripts/repo-graph.mjs setup",
     "graph:build": "node scripts/repo-graph.mjs build",

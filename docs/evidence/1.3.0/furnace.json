@@ -1,0 +1,36 @@
+[
+  {
+    "guiding": "off",
+    "prepareMs": 437.80000000074506,
+    "firstImageMs": 58332.20000000298,
+    "fiveAdditionalSamplesMs": 73.79999999701977,
+    "mean": 0.9564658073795727,
+    "maximum": 1.406787395477295,
+    "samples": 6,
+    "stats": {
+      "active": false,
+      "prepareMs": 0,
+      "rays": 0,
+      "probes": 0,
+      "directionalBins": 0
+    },
+    "errors": []
+  },
+  {
+    "guiding": "radiance-cache",
+    "prepareMs": 239.80000000074506,
+    "firstImageMs": 52938,
+    "fiveAdditionalSamplesMs": 80.39999999850988,
+    "mean": 0.9598993928884738,
+    "maximum": 1.3097198009490967,
+    "samples": 6,
+    "stats": {
+      "active": true,
+      "prepareMs": 74.30000000074506,
+      "rays": 18432,
+      "probes": 72,
+      "directionalBins": 64
+    },
+    "errors": []
+  }
+]

@@ -5,7 +5,6 @@ import { PassageAnalysis } from "./PassageAnalysis";
 import { defaultLighting } from "../../../packages/document";
 import {
   defaultSection,
-  measurementLabel,
   type Section,
 } from "../../../packages/document/precision";
 import { NumberField } from "./Fields";
@@ -16,7 +15,9 @@ import {
   type GeometryClearance,
 } from "../../../packages/scene-core/clearance";
 import type { BuiltScene } from "../../../packages/viewer-runtime/Viewport";
-import { Box3 } from "three";
+import { localBounds } from "../../../packages/scene-core";
+import { applyMeasurementEdit } from "../../../packages/document/dimensions";
+import { MeasurementEditor } from "./MeasurementEditor";
 export function PrecisionPanel({
   doc,
   commit,
@@ -47,22 +48,27 @@ export function PrecisionPanel({
   const addDimensions = () => {
     const object = selected && built?.map.get(selected);
     if (!object) return;
-    const b = new Box3().setFromObject(object);
+    const b = localBounds(object);
     if (b.isEmpty()) return;
     commit((d) => {
-      d.measurements ??= [];
       for (const axis of ["x", "y", "z"] as const) {
         const a = b.min.clone(),
           end = b.min.clone();
         end[axis] = b.max[axis];
-        d.measurements.push({
-          id: crypto.randomUUID(),
+        if (
+          object
+            .localToWorld(a.clone())
+            .distanceTo(object.localToWorld(end.clone())) < 0.0001
+        )
+          continue;
+        applyMeasurementEdit(d, {
+          action: "insert",
           name: uiText("{0} · {1}", [
             doc.nodes.find((n) => n.id === selected)?.name ?? "Selección",
             axis.toUpperCase(),
           ]),
-          a: a.toArray(),
-          b: end.toArray(),
+          a: { nodeId: selected!, point: a.toArray() },
+          b: { nodeId: selected!, point: end.toArray() },
           visible: true,
           unit,
         });
@@ -127,7 +133,7 @@ export function PrecisionPanel({
       </button>
       <p className="field-help">
         {uiText(
-          "Marca dos puntos sobre la geometría. Las cotas se guardan en coordenadas del proyecto y aparecen en la imagen exportada.",
+          "Marca dos puntos sobre la geometría para asociar la cota a los objetos. En planta se mide la distancia horizontal.",
         )}
       </p>
       <section>
@@ -257,12 +263,11 @@ export function PrecisionPanel({
               disabled={(doc.measurements?.length ?? 0) >= 100}
               onClick={() =>
                 commit((d) => {
-                  d.measurements ??= [];
-                  d.measurements.push({
-                    id: crypto.randomUUID(),
+                  applyMeasurementEdit(d, {
+                    action: "insert",
                     name: uiText("Separación {0}", [i + 1]),
-                    a: g.a,
-                    b: g.b,
+                    a: { point: g.a },
+                    b: { point: g.b },
                     visible: true,
                     tone: "warning",
                     unit,
@@ -276,33 +281,7 @@ export function PrecisionPanel({
         ))}
       </section>
       <h4>{uiText("Cotas guardadas")}</h4>
-      {(doc.measurements ?? []).map((m) => (
-        <div className="measurement-row" key={m.id}>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={m.visible}
-              onChange={(e) =>
-                commit((d) => {
-                  d.measurements!.find((v) => v.id === m.id)!.visible =
-                    e.target.checked;
-                })
-              }
-            />
-            {m.name} · {measurementLabel(m)}
-          </label>
-          <button
-            aria-label={uiText("Eliminar {0}", [m.name])}
-            onClick={() =>
-              commit((d) => {
-                d.measurements = d.measurements?.filter((v) => v.id !== m.id);
-              })
-            }
-          >
-            ×
-          </button>
-        </div>
-      ))}
+      <MeasurementEditor doc={doc} commit={commit} unit={unit} />
     </div>
   );
 }

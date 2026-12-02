@@ -1,3 +1,4 @@
+import metadata from "../package.json" with { type: "json" };
 import { chromium, expect as baseExpect } from "@playwright/test";
 import { writeFile, mkdir } from "node:fs/promises";
 const expect = baseExpect.configure({ timeout: 30000 }),
@@ -8,7 +9,7 @@ const invoke = (command, args = {}) =>
     ({ command, args }) => window.__TAURI_INTERNALS__.invoke(command, args),
     { command, args },
   );
-const report = { version: "1.0.0", errors: [] };
+const report = { version: metadata.version, errors: [] };
 page.on("pageerror", (e) => report.errors.push(e.message));
 try {
   await mkdir("test-results/native", { recursive: true });

@@ -51,6 +51,11 @@ export async function convertIFC(
     for (const element of elements) {
       const group = new Group();
       group.name = element.name;
+      if (
+        typeof element.globalId === "string" &&
+        /^[0-3][0-9A-Za-z_$]{21}$/.test(element.globalId)
+      )
+        group.userData.GlobalId = element.globalId;
       group.userData.sourceInfo = {
         format: "ifc",
         expressId: element.id,

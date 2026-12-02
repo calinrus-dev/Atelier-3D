@@ -22,6 +22,9 @@ test("Detects edited, added, renamed and deleted source, including uncommitted f
     writeFileSync(join(root, "scene.ts"), "export const scene = 1;");
     execFileSync("git", ["add", "."], { cwd: root });
     const original = sourceFingerprint(root);
+    writeFileSync(join(root, "photo.wgsl"), "@compute @workgroup_size(1) fn denoise() {}");
+    assert.notEqual(sourceFingerprint(root), original);
+    rmSync(join(root, "photo.wgsl"));
     assert.equal(sourceFingerprint(root), original);
     writeFileSync(join(root, ".env"), "ignored");
     mkdirSync(join(root, "graphify-out"));

@@ -11,6 +11,9 @@ Atelier-3D-Windows.zip
 Selector Starly/
 assets/source/
 examples/
+!apps/desktop/src-tauri/examples/
+apps/desktop/src-tauri/examples/*
+!apps/desktop/src-tauri/examples/photo_vulkan_bench.rs
 *.partial
 .env
 .env.*
@@ -21,6 +24,7 @@ issuer-key.dpapi
 manager-url.txt
 apps/desktop/src-tauri/resources/video/*.exe
 apps/desktop/src-tauri/resources/viewer.json
+apps/desktop/src-tauri/.agent-sha256
 /err.txt
 /out.txt
 graphify-out/

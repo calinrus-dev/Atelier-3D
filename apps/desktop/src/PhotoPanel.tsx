@@ -1,3 +1,6 @@
+import { useEditor } from "./store";
+import { setPhotoSampling } from "../../../packages/document";
+import { VulkanPhotoControl } from "./VulkanPhotoControl";
 import { t as uiText } from "../../../packages/i18n";
 import { useEffect, useRef, useState } from "react";
 import type { Project } from "../../../packages/document";
@@ -15,7 +18,9 @@ export function PhotoPanel({
   document: Project;
   cache: AssetCache;
 }) {
+  const [filterStrength, setFilterStrength] = useState(0);
   const [frozen] = useState(() => structuredClone(source));
+  const [guiding, setGuiding] = useState(source.photoSampling ?? "off");
   const [resolution, setResolution] = useState("1280x720"),
     [seconds, setSeconds] = useState(10);
   const [busy, setBusy] = useState(false),
@@ -60,17 +65,15 @@ export function PhotoPanel({
         setProgress({ stage: "prepare", samples: 0, seconds: 0, fraction: 0 });
         const { PhotoRenderer } =
           await import("../../../packages/viewer-runtime/photo");
+        abort.signal.throwIfAborted();
         const built = await buildScene(frozen, cache);
         releaseScene.current = built.dispose;
-        if (abort.signal.aborted) {
-          release();
-          return;
-        }
+        abort.signal.throwIfAborted();
         const [width, height] = resolution.split("x").map(Number);
         photo.current = new PhotoRenderer(
           built.group,
           frozen.camera,
-          { width, height, bounces: 8, textureSize: 1024 },
+          { width, height, bounces: 8, textureSize: 1024, guiding },
           frozen.lighting,
         );
         host.current?.replaceChildren(photo.current.renderer.domElement);
@@ -90,6 +93,7 @@ export function PhotoPanel({
         );
     } catch (error) {
       if (mounted.current) {
+        setProgress(null);
         setSamples(0);
         setMessage(
           abort.signal.aborted
@@ -109,7 +113,14 @@ export function PhotoPanel({
     running.current = true;
     setBusy(true);
     try {
-      const result = await saveOutput("png", await photo.current.png());
+      const original = await photo.current.png();
+      const png =
+        filterStrength > 0
+          ? await invoke<ArrayBuffer>("vulkan_photo_filter", original, {
+              headers: { "x-atelier-strength": String(filterStrength) },
+            })
+          : original;
+      const result = await saveOutput("png", png);
       if (native)
         await invoke("output_record", {
           item: {
@@ -121,8 +132,14 @@ export function PhotoPanel({
             room: "Captura de cámara",
             render: {
               engine: "path-tracing",
+              ...(filterStrength > 0
+                ? { postprocess: "Vulkan bilateral", filterStrength }
+                : {}),
               samples: Math.floor(photo.current.samples),
               ...photo.current.options,
+              ...(photo.current.options.guiding === "radiance-cache"
+                ? { guideCache: { ...photo.current.guidingStats } }
+                : {}),
             },
             projectRevision: frozen.modified,
           },
@@ -147,9 +164,28 @@ export function PhotoPanel({
           <select
             aria-label={uiText("Resolución")}
             value={resolution}
-            disabled={busy || !!photo.current}
-            onChange={(e) => setResolution(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              const next = e.target.value;
+              try {
+                if (photo.current) {
+                  const [width, height] = next.split("x").map(Number);
+                  photo.current.setResolution(width, height);
+                  setSamples(0);
+                  setProgress(null);
+                  setMessage(
+                    uiText(
+                      "Resolución cambiada. La escena está preparada para acumular nuevas muestras.",
+                    ),
+                  );
+                }
+                setResolution(next);
+              } catch (error) {
+                setMessage(String(error));
+              }
+            }}
           >
+            <option value="640x360">{uiText("Borrador · 640 × 360")}</option>
             <option value="1280x720">{uiText("1280 × 720")}</option>
             <option value="1920x1080">{uiText("1920 × 1080")}</option>
             <option value="2560x1440">{uiText("2560 × 1440")}</option>
@@ -176,6 +212,27 @@ export function PhotoPanel({
         ref={host}
         aria-label={uiText("Previsualización de foto HD")}
       />
+      <label>
+        {uiText("Muestreo de luz")}
+        <select
+          aria-label={uiText("Muestreo de luz")}
+          value={guiding}
+          disabled={busy || !!photo.current}
+          onChange={(e) => {
+            const method =
+              e.target.value === "radiance-cache" ? "radiance-cache" : "off";
+            const editor = useEditor.getState();
+            if (editor.document?.id === source.id)
+              editor.commit((d) => setPhotoSampling(d, method));
+            setGuiding(method);
+          }}
+        >
+          <option value="off">{uiText("Estándar")}</option>
+          <option value="radiance-cache">
+            {uiText("Cascadas de radiancia · experimental")}
+          </option>
+        </select>
+      </label>
       {progress && (
         <div className="photo-progress">
           <span>
@@ -206,6 +263,11 @@ export function PhotoPanel({
           ))}
         </details>
       )}
+      <VulkanPhotoControl
+        strength={filterStrength}
+        setStrength={setFilterStrength}
+        busy={busy}
+      />
       <div className="photo-actions">
         <button
           disabled={busy}

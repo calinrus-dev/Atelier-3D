@@ -7,6 +7,12 @@ import type {
   ToolDefinition,
 } from "../apps/desktop/src/agent/transport";
 
+const sceneTimeout = 60_000;
+test.use({
+  viewport: { width: 1100, height: 740 },
+  actionTimeout: sceneTimeout,
+});
+
 test("el cuaderno se comparte durante un envío, guarda la memoria aprobada y no aparece en la publicación", async ({
   page,
 }, testInfo) => {
@@ -37,6 +43,9 @@ test("el cuaderno se comparte durante un envío, guarda la memoria aprobada y no
   await page.getByRole("button", { name: "Plantillas", exact: true }).click();
   await page.getByRole("button", { name: /Salón Serena/ }).click();
   await page.getByRole("button", { name: "Confirmar importación" }).click();
+  await expect(
+    page.locator("main.viewport canvas[data-scene-builds]"),
+  ).toBeVisible({ timeout: sceneTimeout });
   const open = page.getByRole("button", { name: "Cuaderno", exact: true });
   await open.click();
   const notebook = page.getByRole("dialog", { name: "Cuaderno" });

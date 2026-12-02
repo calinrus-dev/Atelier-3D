@@ -1,5 +1,7 @@
 # Atelier 3D · editor de interiores y arquitectura
 
+El showcase presenta el flujo del estudio en español e inglés con capturas del proyecto Serena. La descarga preliminar para Windows x64 incluye el instalador, el agente opcional y sus huellas SHA-256. La versión estable disponible es la 1.0. [Showcase](https://calinrus-dev.github.io/atelier-3d-showcase/es/) · [Descargas 1.3.0](https://github.com/calinrus-dev/atelier-3d-showcase/releases/tag/v1.3.0).
+
 La [candidata 1.3](docs/ESTUDIO_1_3_ES.md) reúne cotas asociativas, estudio solar y cuaderno de autor exportable a Word y PDF. Foto HD ofrece guiado experimental mediante cascadas de radiancia y un filtro Vulkan opcional en Windows. Consulta los [pasos de uso](docs/USER_GUIDE_ES.md#estudio-y-foto-hd-en-13).
 
 La [versión 1.2](docs/USER_GUIDE_ES.md#comparar-presupuestos-y-editar-carpinterías-en-12) explica las diferencias de precio por estancia y permite consultar propuestas desde el agente con permiso por envío. Las puertas y ventanas de medianera se editan desde cualquiera de sus caras.

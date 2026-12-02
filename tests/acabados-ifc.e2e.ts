@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test("aplicar textura, cepillado y tejido a una pared IFC desde el inspector", async ({
   page,
+  baseURL,
 }) => {
   const errors: string[] = [];
-  page.setDefaultTimeout(20000);
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("http://127.0.0.1:1420");
+  await page.goto(baseURL ?? "http://127.0.0.1:1420");
   await page.getByRole("button", { name: "Ahora no", exact: true }).click();
   await page.getByRole("button", { name: /Proyecto vacío/ }).click();
   await page
@@ -14,15 +14,18 @@ test("aplicar textura, cepillado y tejido a una pared IFC desde el inspector", a
     .setInputFiles("tests/fixtures/unit-wall.ifc");
   await page.getByRole("button", { name: "Confirmar importación" }).click();
   const selectWall = async () => {
-    const walls = page
-      .locator(".tree-node")
-      .getByText("Pared 2 x 3 m", { exact: true });
-    await expect(walls.first()).toBeVisible();
-    const expand = page.getByRole("button", {
-      name: "Mostrar contenido de Pared 2 x 3 m",
+    const toggle = page.getByRole("button", {
+      name: /^(Mostrar|Ocultar) contenido de Pared 2 x 3 m$/,
     });
-    if (await expand.isVisible()) await expand.click();
-    await walls.last().click();
+    await expect(toggle).toBeVisible({ timeout: 60000 });
+    if ((await toggle.getAttribute("aria-expanded")) === "false")
+      await toggle.click();
+    // The IFC product and its mesh share a name; only the leaf has a material slot.
+    const surface = page
+      .locator('[role="treeitem"]:not([aria-expanded])')
+      .getByRole("button", { name: "Pared 2 x 3 m", exact: true });
+    await surface.click();
+    await expect(surface).toHaveAttribute("aria-pressed", "true");
   };
   await selectWall();
 
@@ -59,7 +62,7 @@ test("aplicar textura, cepillado y tejido a una pared IFC desde el inspector", a
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(
     page.getByText("Proyecto guardado en disco.", { exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 60000 });
   await page.getByRole("button", { name: "Volver a tus proyectos" }).click();
   await page.locator("button.project-card").click();
   await selectWall();
@@ -71,6 +74,10 @@ test("aplicar textura, cepillado y tejido a una pared IFC desde el inspector", a
   await expect(quantity).toHaveValue("3.5");
   await expect(price).toHaveValue("12");
   await expect(page.getByText("oak.png", { exact: true })).toBeVisible();
+  await page.getByText("Propiedades físicas", { exact: true }).click();
+  await expect(
+    page.getByLabel("Rugosidad del tejido", { exact: true }),
+  ).toHaveValue("0.65");
   await page.getByRole("button", { name: "Presentar", exact: true }).click();
   await expect(page.locator(".configurator canvas")).toBeVisible();
   expect(errors).toEqual([]);

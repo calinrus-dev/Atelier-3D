@@ -2,7 +2,9 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests",
   testMatch: "*.e2e.ts",
-  timeout: 120000,
+  // The Linux runners render the same scenes on a software GPU.
+  timeout: process.env.CI ? 240000 : 120000,
+  expect: { timeout: process.env.CI ? 20000 : 5000 },
   workers: process.env.CI ? 1 : undefined,
   retries: process.env.CI ? 1 : 0,
   use: {

@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
+const sceneTimeout = 60_000;
+test.use({
+  viewport: { width: 1100, height: 740 },
+  actionTimeout: sceneTimeout,
+});
+
 type Snapshot = {
   project: {
     nodes: { name: string }[];
@@ -21,7 +27,6 @@ const fixture =
   process.cwd().replaceAll("\\", "/") +
   "/tests/fixtures/agent-transport.ts";
 test.beforeEach(async ({ page }) => {
-  page.setDefaultTimeout(15000);
   await page.route(/\/src\/agent\/transport\.ts(?:\?.*)?$/, (route) =>
     route.fulfill({
       contentType: "application/javascript",
@@ -33,13 +38,21 @@ test.beforeEach(async ({ page }) => {
 });
 async function openEmptyProjectAndAgent(page: Page) {
   await page.getByRole("button", { name: /Proyecto vacío/ }).click();
+  await openAgent(page);
+}
+async function openAgent(page: Page) {
+  // The viewport marks its canvas when buildScene finishes and the editor owns
+  // the result. The toolbar mounts earlier, during renderer initialization.
+  await expect(
+    page.locator("main.viewport canvas[data-scene-builds]"),
+  ).toBeVisible({ timeout: sceneTimeout });
   await page.getByRole("button", { name: "Agente", exact: true }).click();
   // The panel is lazy-loaded and its chat history is initialized separately.
   await expect(
     page
       .getByRole("complementary", { name: "Agente de proyecto" })
       .getByRole("button", { name: "Nuevo chat" }),
-  ).toBeEnabled({ timeout: 30000 });
+  ).toBeEnabled({ timeout: sceneTimeout });
 }
 async function send(page: Page, message: string) {
   await page.getByLabel("Mensaje para el agente").fill(message);
@@ -125,7 +138,7 @@ test("los chats se conservan al ocultar el panel, cambiar de proyecto y reabrir"
   ).toBeVisible();
   await page.getByRole("button", { name: "Ocultar agente" }).click();
   await expect(page.getByLabel("Mensaje para el agente")).toBeHidden();
-  await page.getByRole("button", { name: "Agente", exact: true }).click();
+  await openAgent(page);
   await expect(
     page.getByText("Respuesta de prueba: Primera estancia", { exact: true }),
   ).toBeVisible();
@@ -137,7 +150,7 @@ test("los chats se conservan al ocultar el panel, cambiar de proyecto y reabrir"
   await page.getByRole("button", { name: "Volver a tus proyectos" }).click();
   await page.getByRole("button", { name: /Proyecto vacío/ }).click();
   await page.getByLabel("Nombre del proyecto").fill("Proyecto B");
-  await page.getByRole("button", { name: "Agente", exact: true }).click();
+  await openAgent(page);
   await page.getByRole("button", { name: "Historial de chats" }).click();
   await expect(
     page.getByRole("button", { name: /Primera estancia|Segunda estancia/ }),
@@ -148,7 +161,7 @@ test("los chats se conservan al ocultar el panel, cambiar de proyecto y reabrir"
     .locator("button.project-card")
     .filter({ hasText: "Proyecto A" })
     .click();
-  await page.getByRole("button", { name: "Agente", exact: true }).click();
+  await openAgent(page);
   await page.getByRole("button", { name: "Historial de chats" }).click();
   await expect(
     page.getByRole("button", { name: /Segunda estancia/ }),
@@ -287,7 +300,7 @@ test("adjunta la vista del salón y revisa una propuesta de cámara antes de des
   await expect(
     page.getByRole("button", { name: /Sofá Lino/ }).first(),
   ).toBeVisible({ timeout: 45000 });
-  await page.getByRole("button", { name: "Agente", exact: true }).click();
+  await openAgent(page);
   await page.getByRole("button", { name: "Adjuntar vista" }).click();
   const image = page.getByAltText("Vista adjunta");
   await expect(image).toBeVisible({ timeout: 20000 });

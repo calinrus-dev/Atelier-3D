@@ -2,6 +2,8 @@
 
 La candidata actual es **1.3.0**. Incluye cotas asociativas, estudio solar, cuaderno Word/PDF y dos métodos de muestreo en Foto HD. El modo estándar sigue activo por defecto. [Guía de uso](USER_GUIDE_ES.md#estudio-y-foto-hd-en-13) · [Evidencia de la candidata](evidence/1.3.0/README.md) · [Plan de desarrollo](ESTUDIO_1_3_ES.md).
 
+La candidata para Windows x64 se distribuye con su complemento de agente y las huellas SHA-256 de ambos archivos. Cada instalador comprueba la huella de su propio complemento. [Descargas públicas de 1.3.0](https://github.com/calinrus-dev/atelier-3d-showcase/releases/tag/v1.3.0).
+
 ## Archivo de la versión 1.0 · 27/09/2026
 
 La implementación y las pruebas de la versión 1.0 están en [Verificación de entrega](VERIFICACION_ENTREGA_1_0_ES.md) y el [registro por tarea](RELEASE_1_0_PROGRESS.json). El registro diferencia funciones verificadas, validación limitada y pruebas físicas pendientes. Los datos siguientes de 0.9.5 son históricos.

@@ -8,6 +8,8 @@ El repositorio es privado: https://github.com/calinrus-dev/Atelier-3D.
 
 La instalación de prueba verifica arranque sin licencia y presencia del codificador; no sustituye la validación de edición/exportación en el ejecutable activado ni las pruebas físicas XR, AR y mandos.
 
+Tras publicar en el showcase, ejecuta `Verify public Windows installer` con la referencia de la versión y la huella SHA-256 del instalador que preparaste para distribuir. El runner descarga el ejecutable desde la URL pública y compara su huella antes de instalarlo. El informe conserva el enlace, la huella, el resultado del arranque y una captura de la activación.
+
 ## Firma opcional
 
 En el entorno GitHub `release`, `ATELIER_SIGNING_ENABLED=true` activa firma Authenticode. Requiere los secretos `ATELIER_CERTIFICATE_BASE64` (PFX) y `ATELIER_CERTIFICATE_PASSWORD`. El certificado debe admitir firma de código; se importa temporalmente, se usa para el runtime, aplicación e instalador y se retira al terminar. Si se activa sin secretos válidos, la compilación falla. Sin activar la variable, el instalador queda sin firma Authenticode. Los servicios de firma con hardware/identidad remota requieren adaptar `sign-windows.ps1` a ese proveedor.

@@ -248,32 +248,49 @@ test("Salón Serena autoriza un único envío de presupuesto y mantiene en el ch
 test("el comparador desglosa por estancia la única variación de 270 EUR del Salón Serena", async ({
   page,
 }, testInfo) => {
+  const expectBudget = expect.configure({ timeout: 60000 });
+  await page.setViewportSize({ width: 1100, height: 740 });
   await openSerena(page);
   await page.getByRole("button", { name: "Propuestas", exact: true }).click();
   await page
     .getByRole("button", { name: /Comparar y gestionar escenarios/ })
     .click();
   const dialog = page.getByRole("dialog", { name: "Escenarios" });
+  // This case exercises the commercial table. The Serena comparison also covers the curtain.
+  await dialog
+    .getByRole("combobox", { name: /^Comparación/ })
+    .selectOption("switch");
   const summary = dialog.locator(".budget-comparison");
   const euros = new Intl.NumberFormat("es", {
     style: "currency",
     currency: "EUR",
   });
   const amounts = [1450, 1720, 270].map((n) => euros.format(n));
-  const room = summary.getByRole("row", { name: /Salón Serena/ }).first();
-  await expect(room.getByRole("cell")).toHaveText(amounts);
-  await room.getByRole("button", { name: "Salón Serena" }).click();
+  const roomButton = page.getByRole("button", {
+    name: "Salón Serena",
+    exact: true,
+  });
+  const room = summary.getByRole("row").filter({ has: roomButton });
+  await expectBudget(room.getByRole("cell")).toHaveText(amounts);
+  const selectRoom = room.getByRole("button", {
+    name: "Salón Serena",
+    exact: true,
+  });
+  await selectRoom.click({ timeout: 60000 });
+  await expectBudget(selectRoom).toHaveAttribute("aria-pressed", "true");
   const details = summary.locator("details").filter({
     has: page.locator("summary").filter({ hasText: "Partidas que cambian" }),
   });
-  await expect(details.locator("summary")).toContainText("Salón Serena");
-  await expect(details).toHaveAttribute("open", "");
+  await expectBudget(details.locator("summary")).toContainText("Salón Serena");
+  await expectBudget(details).toHaveAttribute("open", "");
   const changed = details.getByRole("row", { name: /Sofá/ });
-  await expect(changed).toHaveCount(1);
-  await expect(changed).toContainText("Partida modificada");
-  for (const amount of amounts) await expect(changed).toContainText(amount);
+  await expectBudget(changed).toHaveCount(1);
+  await expectBudget(changed.getByRole("cell")).toContainText([
+    "Partida modificada",
+    ...amounts,
+  ]);
   await page.screenshot({ path: testInfo.outputPath("partidas-serena.png") });
-  await expect(
+  await expectBudget(
     summary.getByRole("row", { name: /Total con impuestos/ }).getByRole("cell"),
   ).toHaveText(amounts);
 });

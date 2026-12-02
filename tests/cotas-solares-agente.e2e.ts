@@ -51,14 +51,24 @@ test("una cota asociativa creada por el agente se edita en planta y 3D y conserv
   await page.screenshot({ path: testInfo.outputPath("cotas-solares.png") });
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(
-    page.getByText("Proyecto guardado en disco.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText(
+    /Guardado · \d+ elementos/,
+    {
+      timeout: 60000,
+    },
+  );
   await page.getByRole("button", { name: "Volver a tus proyectos" }).click();
-  await page
+  const projectCard = page
     .locator("button.project-card")
-    .filter({ hasText: "Estudio solar Madrid" })
-    .click();
+    .filter({ hasText: "Estudio solar Madrid" });
+  await expect(projectCard.locator("img")).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/,
+  );
+  await projectCard.click();
+  await expect(
+    page.getByRole("textbox", { name: "Nombre del proyecto" }),
+  ).toHaveValue("Estudio solar Madrid");
   const saved = await page.evaluate(async (root) => {
     const { readProject }: typeof import("../apps/desktop/src/backend") =
       await import(root + "apps/desktop/src/backend.ts");

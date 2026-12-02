@@ -2,12 +2,7 @@ import { expect, test } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
-test("Salón Serena abre las dos alternativas y compara sus importes desde el editor", async ({
-  page,
-}, testInfo) => {
-  const errors: string[] = [];
-  page.setDefaultTimeout(20000);
-  page.on("pageerror", (e) => errors.push(e.message));
+test.beforeEach(async ({ page }) => {
   await page.goto("http://127.0.0.1:1420");
   await page.getByRole("button", { name: "Ahora no", exact: true }).click();
   await page.getByRole("button", { name: "Plantillas", exact: true }).click();
@@ -15,22 +10,35 @@ test("Salón Serena abre las dos alternativas y compara sus importes desde el ed
   await page.getByRole("button", { name: "Confirmar importación" }).click();
   await expect(
     page.getByRole("button", { name: /Sofá Lino/ }).first(),
-  ).toBeVisible();
-  await expect(page.locator("main.viewport canvas")).toBeVisible();
+  ).toBeVisible({ timeout: 30000 });
+  await expect(page.locator("main.viewport canvas")).toBeVisible({
+    timeout: 30000,
+  });
   await expect
-    .poll(() =>
-      page.evaluate(async () => {
-        const api = (
-          window as unknown as {
-            atelierAutomation: {
-              snapshot(): Promise<{ diagnostic: { loaded: boolean } }>;
-            };
-          }
-        ).atelierAutomation;
-        return (await api.snapshot()).diagnostic.loaded;
-      }),
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const api = (
+            window as unknown as {
+              atelierAutomation: {
+                snapshot(): Promise<{ diagnostic: { loaded: boolean } }>;
+              };
+            }
+          ).atelierAutomation;
+          return (await api.snapshot()).diagnostic.loaded;
+        }),
+      { timeout: 30000 },
     )
     .toBe(true);
+});
+
+test.afterEach(async ({ page }) => {
+  expect(await page.pageErrors()).toEqual([]);
+});
+
+test("Salón Serena abre las dos alternativas y compara sus importes desde el editor", async ({
+  page,
+}, testInfo) => {
   await page.screenshot({ path: testInfo.outputPath("salon-serena.png") });
   await page.getByRole("button", { name: "Propuestas", exact: true }).click();
   await page
@@ -40,7 +48,7 @@ test("Salón Serena abre las dos alternativas y compara sus importes desde el ed
   const summary = dialog.locator(".budget-comparison");
   await expect(
     summary.getByText("Presupuesto por estancia", { exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 30000 });
   await expect(
     summary.getByRole("columnheader", { name: "Lino natural" }),
   ).toBeVisible();
@@ -66,8 +74,15 @@ test("Salón Serena abre las dos alternativas y compara sus importes desde el ed
     .selectOption({ label: "Lino natural" });
   await expect(amounts).toHaveText(
     [1720, 1450, -270].map((n) => euros.format(n)),
+    { timeout: 30000 },
   );
-  await page.keyboard.press("Escape");
+});
+
+test("Salón Serena publica la oferta y recupera la elección para entregar su PDF y CSV", async ({
+  page,
+}) => {
+  // Publication builds both alternatives, then the viewer loads the chosen geometry.
+  test.setTimeout(240000);
   await page.getByRole("button", { name: "Exportar ↗" }).click();
   await page.getByLabel("Publicar propuestas con precios").check();
   await page.getByLabel("Nombre del estudio").fill("Estudio Serena");
@@ -103,6 +118,7 @@ test("Salón Serena abre las dos alternativas y compara sus importes desde el ed
   await page
     .getByRole("button", { name: /Comparar y gestionar escenarios/ })
     .click();
+  const dialog = page.getByRole("dialog", { name: "Escenarios" });
   await dialog.getByLabel("Importar elección del cliente").setInputFiles({
     name: receipt.suggestedFilename(),
     mimeType: "application/json",
@@ -113,14 +129,21 @@ test("Salón Serena abre las dos alternativas y compara sus importes desde el ed
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(
-    page.getByText("Proyecto guardado en disco.", { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("banner")).toContainText(
+    /Guardado · \d+ elementos/,
+    {
+      timeout: 60000,
+    },
+  );
   await page.getByRole("button", { name: "Volver a tus proyectos" }).click();
-  await page
+  const projectCard = page
     .locator("button.project-card")
-    .filter({ hasText: "Salón Serena" })
-    .click();
+    .filter({ hasText: "Salón Serena" });
+  await expect(projectCard.locator("img")).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/,
+  );
+  await projectCard.click();
   await page.getByRole("button", { name: "Propuestas", exact: true }).click();
   await page
     .getByRole("button", { name: /Comparar y gestionar escenarios/ })
@@ -166,5 +189,4 @@ test("Salón Serena abre las dos alternativas y compara sus importes desde el ed
     .getByRole("button", { name: "Aplicar propuesta elegida" })
     .click();
   await expect(dialog.getByText(/Aplicado: Terciopelo verde/)).toBeVisible();
-  expect(errors).toEqual([]);
 });

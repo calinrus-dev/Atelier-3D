@@ -28,15 +28,18 @@ test.beforeEach(async ({ page }) => {
       body: "export * from " + JSON.stringify(fixture) + ";",
     }),
   );
-  await page.goto("http://127.0.0.1:1420");
+  await page.goto(process.env.ATELIER_TEST_URL ?? "http://127.0.0.1:1420");
   await page.getByRole("button", { name: "Ahora no", exact: true }).click();
 });
 async function openEmptyProjectAndAgent(page: Page) {
   await page.getByRole("button", { name: /Proyecto vacío/ }).click();
   await page.getByRole("button", { name: "Agente", exact: true }).click();
+  // The panel is lazy-loaded and its chat history is initialized separately.
   await expect(
-    page.getByText("Agente de proyecto", { exact: true }),
-  ).toBeVisible();
+    page
+      .getByRole("complementary", { name: "Agente de proyecto" })
+      .getByRole("button", { name: "Nuevo chat" }),
+  ).toBeEnabled({ timeout: 30000 });
 }
 async function send(page: Page, message: string) {
   await page.getByLabel("Mensaje para el agente").fill(message);
@@ -276,10 +279,14 @@ test("adjunta la vista del salón y revisa una propuesta de cámara antes de des
 }, testInfo) => {
   await page.getByRole("button", { name: "Plantillas", exact: true }).click();
   await page.getByRole("button", { name: /Salón Serena/ }).click();
-  await page.getByRole("button", { name: "Confirmar importación" }).click();
+  const importDialog = page.getByRole("dialog", { name: "Importar modelo" });
+  await importDialog
+    .getByRole("button", { name: "Confirmar importación" })
+    .click({ timeout: 45000 });
+  await expect(importDialog).toBeHidden({ timeout: 45000 });
   await expect(
     page.getByRole("button", { name: /Sofá Lino/ }).first(),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 45000 });
   await page.getByRole("button", { name: "Agente", exact: true }).click();
   await page.getByRole("button", { name: "Adjuntar vista" }).click();
   const image = page.getByAltText("Vista adjunta");

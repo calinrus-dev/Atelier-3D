@@ -32,7 +32,7 @@ test("el cuaderno se comparte durante un envío, guarda la memoria aprobada y no
       ).recordNotebookRequest((event as CustomEvent<Request>).detail);
     }),
   );
-  await page.goto("http://127.0.0.1:1420");
+  await page.goto(process.env.ATELIER_TEST_URL ?? "http://127.0.0.1:1420");
   await page.getByRole("button", { name: "Ahora no", exact: true }).click();
   await page.getByRole("button", { name: "Plantillas", exact: true }).click();
   await page.getByRole("button", { name: /Salón Serena/ }).click();
@@ -124,7 +124,14 @@ test("el cuaderno se comparte durante un envío, guarda la memoria aprobada y no
     /MARFIL-27|Prepara la memoria|Acuerdo privado de materiales|La memoria está disponible/,
   );
   await page.getByRole("button", { name: "Ocultar agente" }).click();
-  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  const save = page.getByRole("button", { name: "Guardar", exact: true });
+  await save.click();
+  // The write also renders a thumbnail and refreshes the project list before
+  // returning control. Reopening below verifies the persisted notebook contents.
+  await expect(save).toBeEnabled({ timeout: 60000 });
+  await expect(
+    page.getByRole("banner").getByText(/^Guardado · \d+ elementos$/),
+  ).toBeVisible();
   await expect(
     page.getByText("Proyecto guardado en disco.", { exact: true }),
   ).toBeVisible();

@@ -2,6 +2,7 @@
   "name": "atelier-3d",
   "version": "1.3.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "bench:studio": "node scripts/bench-studio.mjs",

@@ -2,6 +2,10 @@
 name = "atelier-3d"
 version = "1.3.0"
 edition = "2021"
+description = "Atelier 3D — Desktop 3D interior design and architectural studio (Tauri 2 + Rust + Vulkan)"
+license-file = "../../../LICENSE"
+publish = false
+repository = "https://github.com/calinrus-dev/Atelier-3D"
 default-run = "atelier-3d"
 
 [[bin]]

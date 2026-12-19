@@ -1,0 +1,48 @@
+# Atelier 3D Proprietary Source-Available License (All Rights Reserved)
+
+Copyright (c) 2026 Calin Rus. All Rights Reserved.
+
+This repository makes the source code and documentation of **Atelier 3D** (the "Software") publicly visible solely for read-only technical inspection, security auditing, benchmark verification, and portfolio review.
+
+**This Software is NOT open source and is NOT free software.** No license or right — express, implied, or by estoppel — is granted to use, copy, modify, or distribute the Software except as explicitly stated below.
+
+## 1. Permitted Read-Only Inspection
+
+You may view the source code and documentation on GitHub solely for personal read-only evaluation, technical inspection, and verification of published releases and benchmarks.
+
+## 2. Strict Prohibitions
+
+Without a prior, express, written license agreement signed by the Copyright Holder (Calin Rus), you may **NOT**, directly or indirectly:
+
+1. **Copy or Reproduce:** Copy, duplicate, mirror, or redistribute the Software, its source code, shaders, compiled binaries, installers, or documentation, in whole or in part.
+2. **Modify or Create Derivative Works:** Modify, adapt, fork for redistribution, translate, patch, extract components from, or create derivative works based on the Software.
+3. **Commercial or Production Use:** Use the Software, compiled builds derived from this repository, or any portion of its code for commercial, professional, studio, internal business, SaaS, or client-delivery purposes. Commercial or QA evaluation of official binaries requires a valid license issued by the Copyright Holder.
+4. **Circumvent Licensing or Integrity Controls:** Remove, disable, bypass, patch out, or circumvent the Ed25519 license verification gate, activation mechanisms, cryptographic signatures, copyright notices, or third-party attribution notices.
+5. **AI / ML Training and Scraping:** Scrape, harvest, index, or use the Software, its source code, architecture, prompts, or documentation to train, fine-tune, distill, or evaluate artificial intelligence or machine learning models.
+6. **Sublicense or Transfer:** Sublicense, sell, rent, lease, or transfer any rights in the Software.
+
+## 3. Official Binaries, QA & Commercial Licensing
+
+Official Windows x64 builds and QA/commercial license inquiries are managed by the Copyright Holder:
+
+- Showcase & Releases: https://github.com/calinrus-dev/atelier-3d-showcase
+- Contact: callinrus12@gmail.com
+
+## 4. Third-Party Components and Assets
+
+This license applies exclusively to original Atelier 3D code, shaders, build scripts, and documentation authored by the Copyright Holder.
+
+- Third-party open-source software dependencies listed in [`docs/THIRD_PARTY_NOTICES.txt`](docs/THIRD_PARTY_NOTICES.txt) remain governed by their respective original licenses.
+- Third-party 3D catalog models, textures, and fonts listed in [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md) and [`public/catalog/licenses/`](public/catalog/licenses/) remain governed by their respective original licenses (including CC0-1.0 and CC-BY-4.0).
+
+## 5. Contributions
+
+This repository does not accept unsolicited code contributions that alter ownership. Any bug report, feedback, or patch voluntarily submitted to this repository may be used by the Copyright Holder without restriction, compensation, or obligation, unless governed by a separate written Contributor License Agreement (CLA).
+
+## 6. No Warranty and Limitation of Liability
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## 7. Termination
+
+Any breach of this License automatically and immediately terminates any permission to inspect or access the Software, without prejudice to any legal remedies available to the Copyright Holder under applicable copyright and intellectual property law.

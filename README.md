@@ -10,7 +10,7 @@
 
 Atelier 3D is a local-first desktop 3D studio for interior design and architecture on **Windows x64**. Import glTF/GLB and IFC scenes, lay out connected rooms with associative CAD dimensions, run geographic solar studies, author Word/PDF client notebooks and itemized budgets, render progressive HD photographs with an optional Vulkan compute denoiser, and export standalone offline web configurators or H.264/AAC walkthrough videos. Built with **React 19**, **Three.js**, **Tauri 2**, **Rust**, and **wgpu/Vulkan**.
 
-[Showcase & Downloads](https://calinrus-dev.github.io/atelier-3d-showcase/) · [v1.3.0 Release](https://github.com/calinrus-dev/atelier-3d-showcase/releases/tag/v1.3.0) · [Architecture](docs/ARCHITECTURE.md) · [1.3.0 Benchmarks](docs/evidence/1.3.0/README.md) · [Roadmap](docs/ROADMAP.md) · [Security](SECURITY.md)
+[Architecture](docs/ARCHITECTURE.md) · [1.3.0 Benchmarks](docs/evidence/1.3.0/README.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
 <p align="center">
   <img src="docs/evidence/1.3.0/cuaderno-serena.png" alt="Atelier 3D 1.3.0 — Studio notebook and Serena living room workspace" width="32%" />
@@ -30,8 +30,7 @@ Atelier 3D is a local-first desktop 3D studio for interior design and architectu
 
 End users and QA studios do not need Node, Rust, or a compiler:
 
-- **Interactive showcase & downloads:** [calinrus-dev.github.io/atelier-3d-showcase](https://calinrus-dev.github.io/atelier-3d-showcase/)
-- **Windows x64 preview (`1.3.0`) & stable (`1.0`):** [atelier-3d-showcase releases](https://github.com/calinrus-dev/atelier-3d-showcase/releases) (includes NSIS installer, optional `atelier-agent.exe`, and `SHA256SUMS.txt`).
+- **Releases & QA licenses:** Official Windows x64 NSIS installers (v1.0 stable / v1.3.0 preview), optional `atelier-agent.exe`, and `SHA256SUMS.txt` are distributed directly by the copyright holder (`callinrus12@gmail.com`).
 - **Requirements:** Windows x64 with WebView2 and a WebGL 2 capable GPU (Vulkan driver optional for HD photo denoising).
 - **Activation:** Official builds enforce offline Ed25519 signed 30-day QA/commercial licenses. Private signing keys never leave the issuer's machine; only the verifying public key ships in [`license-public.json`](apps/desktop/src-tauri/resources/license-public.json). See [`docs/LICENSES_ES.md`](docs/LICENSES_ES.md).
 

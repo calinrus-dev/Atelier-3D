@@ -446,24 +446,45 @@ pub fn preview(root: &Path, id: &str) -> Result<(String, Arc<AtomicBool>)> {
                     Some(end - start + 1),
                     None,
                 );
+                let origin = request
+                    .headers()
+                    .iter()
+                    .find(|h| h.field.equiv("Origin"))
+                    .map(|h| h.value.as_str())
+                    .filter(|o| {
+                        matches!(
+                            *o,
+                            "http://tauri.localhost"
+                                | "https://tauri.localhost"
+                                | "tauri://localhost"
+                        ) || o.starts_with("http://127.0.0.1:")
+                    });
                 for (name, value) in [
                     ("Content-Type", mime.to_string()),
                     ("Accept-Ranges", "bytes".into()),
-                    ("Access-Control-Allow-Origin", "*".into()),
                     ("Cache-Control", "no-store".into()),
                 ] {
                     if let Ok(h) = tiny_http::Header::from_bytes(name, value) {
                         response.add_header(h);
                     }
                 }
+                if let Some(allowed) = origin {
+                    if let Ok(h) =
+                        tiny_http::Header::from_bytes("Access-Control-Allow-Origin", allowed)
+                    {
+                        response.add_header(h);
+                    }
+                    if let Ok(h) = tiny_http::Header::from_bytes("Vary", "Origin") {
+                        response.add_header(h);
+                    }
+                }
                 if status == 206 {
-                    response.add_header(
-                        tiny_http::Header::from_bytes(
-                            "Content-Range",
-                            format!("bytes {start}-{end}/{len}"),
-                        )
-                        .unwrap(),
-                    );
+                    if let Ok(h) = tiny_http::Header::from_bytes(
+                        "Content-Range",
+                        format!("bytes {start}-{end}/{len}"),
+                    ) {
+                        response.add_header(h);
+                    }
                 }
                 let _ = request.respond(response);
             }

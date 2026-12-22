@@ -1,6 +1,6 @@
 # Compilación y distribución automatizadas
 
-El repositorio es privado: https://github.com/calinrus-dev/Atelier-3D.
+El repositorio es público en modo Source-Available (propietario, todos los derechos reservados): https://github.com/calinrus-dev/Atelier-3D.
 
 `CI` se ejecuta en pushes a main/master y en pull requests, evitando ejecutar dos veces los cambios de Dependabot. En Linux comprueba tipos, lint, pruebas de documentos, catálogo, compilación de producción y recorridos Playwright (editor, IFC/PDF y tutorial completo). Los recorridos de navegador se reparten entre tres runners Linux. Cada grupo conserva su informe y sus trazas aunque falle otro grupo. En Windows comprueba formato, Clippy, pruebas nativas de almacenamiento/licencias/exportación y codificación/decodificación H.264/AAC. También construye el complemento opcional y verifica el transporte del agente y MCP contra un servidor local. Node y Rust están fijados; npm y Cargo usan sus lockfiles. Las pruebas no necesitan claves reales ni proyectos del usuario.
 
@@ -8,7 +8,7 @@ El repositorio es privado: https://github.com/calinrus-dev/Atelier-3D.
 
 La instalación de prueba verifica arranque sin licencia y presencia del codificador; no sustituye la validación de edición/exportación en el ejecutable activado ni las pruebas físicas XR, AR y mandos.
 
-Tras publicar en el showcase, ejecuta `Verify public Windows installer` con la referencia de la versión y la huella SHA-256 del instalador que preparaste para distribuir. El runner descarga el ejecutable desde la URL pública y compara su huella antes de instalarlo. El informe conserva el enlace, la huella, el resultado del arranque y una captura de la activación.
+Tras publicar la release en GitHub, ejecuta `Verify public Windows installer` con la huella SHA-256 del paquete `Atelier-3D-vX.Y.Z.zip`. El runner descarga el archivo desde la release del repositorio, comprueba su huella y ejecuta la prueba de instalación. El informe conserva el enlace, la huella, el resultado del arranque y una captura de la activación.
 
 ## Firma opcional
 

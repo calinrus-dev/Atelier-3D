@@ -299,13 +299,11 @@ async fn save_project(
     tauri::async_runtime::spawn_blocking(move || {
         storage::save(&root, &document)?;
         if let Some(data) = thumbnail {
+            let id = document["id"]
+                .as_str()
+                .ok_or_else(|| String::from("Documento sin identificador"))?;
             let bytes = storage::decode(&data, 4 * 1024 * 1024)?;
-            storage::atomic(
-                &root
-                    .join("projects")
-                    .join(format!("{}.png", document["id"].as_str().unwrap())),
-                &bytes,
-            )?;
+            storage::atomic(&root.join("projects").join(format!("{id}.png")), &bytes)?;
         }
         Ok(())
     })
@@ -609,8 +607,18 @@ fn export_web(
         let runtime: HashMap<String, String> =
             serde_json::from_str(include_str!("../resources/viewer.json")).map_err(err)?;
         for (name, b64) in runtime {
-            let path = staging.join(name);
-            fs::create_dir_all(path.parent().unwrap()).map_err(err)?;
+            let rel = Path::new(&name);
+            if rel.is_absolute()
+                || rel
+                    .components()
+                    .any(|c| !matches!(c, std::path::Component::Normal(_)))
+            {
+                return Err("Ruta no permitida en el visor embebido".into());
+            }
+            let path = staging.join(rel);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).map_err(err)?;
+            }
             fs::write(path, storage::decode(&b64, 20 * 1024 * 1024)?).map_err(err)?;
         }
         fs::create_dir_all(staging.join("assets")).map_err(err)?;
@@ -656,7 +664,21 @@ fn export_web(
         fs::create_dir(staging.join("integration")).map_err(err)?;
         fs::write(staging.join("integration/AtelierConfigurator.tsx"), wrapper).map_err(err)?;
         fs::write(staging.join("README_PUBLICACION_ES.md"),"# Publicación Atelier 3D\nSirve esta carpeta con un servidor estático o súbela a tu hosting autorizado. index.html no está diseñado para file://. El botón Previsualizar usa un servidor exclusivamente local. La URL 127.0.0.1 no es compartible por Internet.\nFramer: copia integration/AtelierConfigurator.tsx y configura tu URL HTTPS real. Wrapper generado; no validado en una cuenta Framer. No se incluyen adaptadores WordPress/Shopify en esta versión.\n").map_err(err)?;
-        fs::write(staging.join("export-report.json"),serde_json::to_vec_pretty(&json!({"assetSha256":hash,"bytes":bytes.len(),"runtime":env!("CARGO_PKG_VERSION"),"nodes":manifest["scene"]["nodes"].as_array().unwrap().len()})).map_err(err)?).map_err(err)?;
+        let nodes = manifest["scene"]["nodes"]
+            .as_array()
+            .ok_or_else(|| String::from("Escena sin nodos"))?
+            .len();
+        fs::write(
+            staging.join("export-report.json"),
+            serde_json::to_vec_pretty(&json!({
+                "assetSha256": hash,
+                "bytes": bytes.len(),
+                "runtime": env!("CARGO_PKG_VERSION"),
+                "nodes": nodes
+            }))
+            .map_err(err)?,
+        )
+        .map_err(err)?;
         fs::rename(&staging, &dest).map_err(err)?;
         Ok(json!({"id":id,"path":dest}))
     })();

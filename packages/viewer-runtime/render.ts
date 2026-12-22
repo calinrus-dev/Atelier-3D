@@ -21,7 +21,7 @@ import {
   backdropTexture,
   sceneExposure,
 } from "./lighting";
-import { fitDistance } from "../scene-core/legacy/cameraMath";
+import { fitDistance } from "../scene-core/camera-math";
 import { architectureCutaway } from "../scene-core/architecture";
 import { disposeSceneShadows } from "../scene-core/scene-lights";
 import { isolateScene } from "../scene-core";

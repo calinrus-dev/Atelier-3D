@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: npm
@@ -35,13 +35,20 @@ jobs:
           if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:EXPECTED_SHA256 -notmatch '^[0-9a-f]{64}$') {
             throw 'Invalid version or installer checksum.'
           }
-          $asset = "Atelier-3D-$version-Windows-x64-setup.exe"
-          $url = "https://github.com/calinrus-dev/atelier-3d-showcase/releases/download/v$version/$asset"
+          $asset = "Atelier-3D-v$version.zip"
+          $url = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/v$version/$asset"
           New-Item -ItemType Directory -Force -Path release, test-results | Out-Null
-          $installer = Join-Path release "Atelier 3D_${version}_x64-setup.exe"
-          Invoke-WebRequest -Uri $url -OutFile $installer -MaximumRetryCount 3
-          $actual = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($actual -ne $env:EXPECTED_SHA256) { throw 'Public installer checksum mismatch.' }
+          $archive = Join-Path release $asset
+          Invoke-WebRequest -Uri $url -OutFile $archive -MaximumRetryCount 3
+          $actual = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $env:EXPECTED_SHA256) { throw 'Public release archive checksum mismatch.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath release -Force
+          $installer = Get-ChildItem -Path release -Filter '*-setup.exe' -Recurse | Select-Object -First 1
+          if (-not $installer) { throw 'Installer executable missing from release archive.' }
+          $target = Join-Path release "Atelier 3D_${version}_x64-setup.exe"
+          if ($installer.FullName -ne (Resolve-Path -LiteralPath (Split-Path $target)).Path + '\' + (Split-Path $target -Leaf)) {
+            Copy-Item -LiteralPath $installer.FullName -Destination $target -Force
+          }
           [ordered]@{ asset = $asset; url = $url; sha256 = $actual } |
             ConvertTo-Json | Set-Content -Encoding utf8 test-results/public-installer.json
       - name: Install and open the activation screen

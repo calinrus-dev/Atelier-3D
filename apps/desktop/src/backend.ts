@@ -24,6 +24,7 @@ import {
   type LibraryAsset,
   type Project,
 } from "../../../packages/document";
+import { sha256 } from "../../../packages/scene-core";
 export const native = isTauri();
 export function base64(bytes: ArrayBuffer | Uint8Array) {
   const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -45,7 +46,6 @@ async function database() {
 }
 export async function storeAsset(buffer: ArrayBuffer): Promise<string> {
   if (native) return invoke("store_asset", { data: base64(buffer) });
-  const { sha256 } = await import("../../../packages/scene-core");
   const h = await sha256(buffer);
   const db = await database();
   await new Promise<void>((resolve, reject) => {

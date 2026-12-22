@@ -1,13 +1,17 @@
 import { t as uiText } from "../../../packages/i18n";
 import { Matrix4, Quaternion, Vector3 } from "three";
 import {
+  defaultLighting,
   defaultRoom,
   newProject,
   type Project,
   type RoomConfig,
 } from "../../../packages/document";
+import { environments } from "../../../packages/document/environment";
+import { connectRooms } from "../../../packages/scene-core/apartment";
 import {
   architecturalSource,
+  configureRoom,
   initializeRoom,
 } from "../../../packages/scene-core/architecture";
 import {
@@ -294,14 +298,7 @@ async function makeApartment(
   onProgress?: (done: number, total: number) => void,
   storage: SceneAssetStorage = { storeAsset, readAsset },
 ): Promise<Project> {
-  const { connectRooms } =
-    await import("../../../packages/scene-core/apartment");
-  const { configureRoom } =
-    await import("../../../packages/scene-core/architecture");
   const d = newProject("Piso de un dormitorio");
-  const { environments } =
-    await import("../../../packages/document/environment");
-  const { defaultLighting } = await import("../../../packages/document");
   d.lighting = {
     ...defaultLighting,
     environment: { ...environments.day, ambient: 0.24, sunIntensity: 2 },

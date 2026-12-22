@@ -93,15 +93,15 @@ export function Configurator({
     const map = builtRef.current?.map;
     if (!map) return;
     try {
-      setDoc((current) => {
-        if (action.kind === "rotate")
-          return rotateNodeLive(current, action.nodeId, action.deltaDegrees, map);
-        if (action.kind === "nudge")
-          return nudgeNodeLive(current, action.nodeId, action.dx, action.dz, map);
-        if (action.kind === "finish")
-          return applyLiveFinish(current, action.nodeId, action.finishId, map);
-        return current;
-      });
+      const next =
+        action.kind === "rotate"
+          ? rotateNodeLive(doc, action.nodeId, action.deltaDegrees, map)
+          : action.kind === "nudge"
+            ? nudgeNodeLive(doc, action.nodeId, action.dx, action.dz, map)
+            : action.kind === "finish"
+              ? applyLiveFinish(doc, action.nodeId, action.finishId, map)
+              : doc;
+      setDoc(next);
       setLiveEdits((n) => n + 1);
       setLiveError("");
     } catch (error) {

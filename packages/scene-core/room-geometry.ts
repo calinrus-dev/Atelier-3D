@@ -173,18 +173,18 @@ export function roomGeometry(
               g,
               glass
                 ? new MeshPhysicalMaterial({
-                    color: "#eef6f8",
-                    roughness: 0.04,
+                    color: "#f7fbfc",
+                    roughness: 0.03,
                     metalness: 0,
-                    transmission: 0.9,
+                    transmission: 0.94,
                     ior: 1.52,
-                    thickness: 0.025,
-                    reflectivity: 0.9,
-                    clearcoat: 0.35,
-                    clearcoatRoughness: 0.04,
-                    attenuationColor: "#d9ecef",
-                    attenuationDistance: 2.2,
-                    envMapIntensity: 1.35,
+                    thickness: 0.018,
+                    reflectivity: 0.92,
+                    clearcoat: 0.4,
+                    clearcoatRoughness: 0.03,
+                    attenuationColor: "#eaf4f7",
+                    attenuationDistance: 8,
+                    envMapIntensity: 1.4,
                     transparent: false,
                   })
                 : new MeshStandardMaterial({

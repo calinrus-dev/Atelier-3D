@@ -808,13 +808,16 @@ export function CameraControls(props: {
         camera.updateProjectionMatrix();
       }
       controls.update();
-      // OrbitControls' change event has a positional epsilon. Persist the final
-      // animation sample as well, including movements below that threshold.
-      latest.current.onCamera?.(
-        cameraState(camera, controls.target, perspective.current.fov),
-      );
-      if (elapsed === 1) transition.current = null;
-      else invalidate();
+      if (elapsed === 1) {
+        transition.current = null;
+        // Persist the final animation sample once the glide lands so the host
+        // does not clear a pending cameraJump mid-transition.
+        latest.current.onCamera?.(
+          cameraState(camera, controls.target, perspective.current.fov),
+        );
+      } else {
+        invalidate();
+      }
     }
     if (Math.abs(zoom.current.amount) > 0.00001) {
       const step =

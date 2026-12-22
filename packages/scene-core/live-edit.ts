@@ -14,7 +14,11 @@ import {
   type SceneNode,
 } from "../document";
 import { cloneData } from "../document/clone";
-import { furnitureSelection } from "../document/organization";
+import {
+  architectureIds,
+  furnitureSelection,
+  roomRoots,
+} from "../document/organization";
 import { transformLocked } from "../document/selection";
 import { applyEditorTransaction } from "./automation";
 import { opticalMaterialPresets } from "./physical-material";
@@ -156,6 +160,8 @@ export function editableFurnitureId(doc: Project, rawId: string): string | null 
   const targetId = furnitureSelection(doc.nodes, rawId) ?? rawId;
   const node = doc.nodes.find((n) => n.id === targetId);
   if (!node || node.roomConfig || node.surfaceRole) return null;
+  if (roomRoots(doc.nodes).some((r) => r.id === node.id)) return null;
+  if (architectureIds(doc.nodes).has(node.id)) return null;
   if (transformLocked(doc.nodes, node.id)) return null;
   return node.id;
 }

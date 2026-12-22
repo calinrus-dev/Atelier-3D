@@ -234,11 +234,50 @@ export async function makeTemplate(
 ): Promise<Project> {
   if (template.apartment) return makeApartment(onProgress, storage);
   const d = newProject(template.name),
+    hasWindow = [
+      "living",
+      "living-pbr",
+      "dining",
+      "dining-pbr",
+      "bedroom",
+      "office",
+    ].includes(template.id),
+    winWidth = Math.min(2.1, Math.max(1.2, template.size[0] * 0.42)),
     config = {
       ...defaultRoom,
       width: template.size[0],
       depth: template.size[1],
+      openings: hasWindow
+        ? [
+            {
+              id: `${template.id}-window`,
+              kind: "window" as const,
+              wall: "north",
+              width: winWidth,
+              height: 1.45,
+              offset: Math.max(0.25, (template.size[0] - winWidth) / 2),
+              sill: 0.85,
+              frame: true,
+              glass: true,
+            },
+          ]
+        : undefined,
     };
+  d.lighting = {
+    ...defaultLighting,
+    environment: {
+      ...environments.day,
+      sunAzimuth: 52,
+      sunElevation: 34,
+      sunIntensity: 2.1,
+      ambient: 0.32,
+      sky: true,
+      exteriorContext:
+        template.id === "office" || template.id === "dining-pbr"
+          ? "courtyard"
+          : "garden",
+    },
+  };
   const room = await roomNodes(config, storage.storeAsset);
   d.nodes = room.nodes;
   d.resources = room.resources;
@@ -289,6 +328,43 @@ export async function makeTemplate(
     built = await buildScene(d, cache);
   // Fit the exterior envelope; the viewport handles its non-destructive cutaway.
   d.camera = fitCamera(built.group, 1.6);
+  const halfW = template.size[0] / 2,
+    halfD = template.size[1] / 2;
+  d.views = [
+    {
+      id: `${template.id}-general`,
+      name: uiText("Vista general"),
+      roomId: room.rootId,
+      mode: "scene",
+      published: true,
+      camera: d.camera,
+    },
+    {
+      id: `${template.id}-interior`,
+      name: uiText("Interior"),
+      roomId: room.rootId,
+      mode: "scene",
+      published: true,
+      camera: {
+        position: [halfW * 0.72, 1.5, halfD * 0.72],
+        target: [-halfW * 0.15, 0.9, -halfD * 0.35],
+        fov: 56,
+      },
+    },
+    {
+      id: `${template.id}-walk`,
+      name: uiText("Recorrido"),
+      roomId: room.rootId,
+      mode: "walk",
+      published: true,
+      hotspot: true,
+      camera: {
+        position: [halfW * 0.52, 1.65, halfD * 0.55],
+        target: [0, 1.4, -halfD * 0.4],
+        fov: 65,
+      },
+    },
+  ];
   built.dispose();
   await cache.dispose();
   return d;
@@ -301,7 +377,13 @@ async function makeApartment(
   const d = newProject("Piso de un dormitorio");
   d.lighting = {
     ...defaultLighting,
-    environment: { ...environments.day, ambient: 0.24, sunIntensity: 2 },
+    environment: {
+      ...environments.day,
+      ambient: 0.24,
+      sunIntensity: 2,
+      sky: true,
+      exteriorContext: "garden",
+    },
     exposure: 0.9,
   };
   const corridor: RoomTemplate = {

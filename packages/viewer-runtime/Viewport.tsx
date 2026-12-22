@@ -806,6 +806,7 @@ export function Viewport(props: ViewportProps) {
   );
   const padView = useRef(-1);
   const [jump, setJump] = useState<CameraJump | undefined>();
+  const [selectedViewId, setSelectedViewId] = useState<string | null>(null);
   const callbacks = useRef(props);
   callbacks.current = props;
   const publishCamera = useCallback((c: CameraState) => {
@@ -1250,8 +1251,9 @@ export function Viewport(props: ViewportProps) {
               ? (props.document.views ?? [])
               : (props.document.views ?? []).filter((v) => v.published)
           }
-          activeId={props.activeViewId}
+          activeId={props.activeViewId ?? selectedViewId}
           onSelect={(v) => {
+            setSelectedViewId(v.id);
             setJump({
               id: crypto.randomUUID(),
               camera: v.camera,

@@ -30,6 +30,12 @@ export function cameraState(
   };
 }
 
+/** Long moves take longer, so the eye can follow them; short ones stay brisk. */
+export const glideDuration = (metres: number) =>
+  MathUtils.clamp(360 + metres * 140, 360, 1300);
+export const easeInOut = (t: number) =>
+  t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+
 export interface CameraNavigation {
   zoom: (amount: number) => void;
   pan: (x: number, y: number) => void;

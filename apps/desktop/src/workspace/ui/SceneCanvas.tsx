@@ -21,6 +21,14 @@ import type { Transforms } from "../useTransforms";
 import type { ModelImport } from "../useModelImport";
 import type { ComponentProps } from "react";
 import { PlacementBar } from "./PlacementBar";
+import {
+  applyLiveEdit,
+  editableFurnitureId,
+  type LiveEditAction,
+} from "../../../../../packages/scene-core/live-edit";
+import { useEditor } from "../../store";
+import { similarItems } from "../../catalog";
+import type { Catalogs } from "../useCatalogs";
 
 type Input = Pick<
   EditorSession,
@@ -29,6 +37,7 @@ type Input = Pick<
   | "built"
   | "setInteracting"
   | "onReady"
+  | "onMaterials"
   | "camera"
   | "onCamera"
   | "navigationReady"
@@ -56,10 +65,14 @@ type Input = Pick<
     "dialog" | "contextMenu" | "context" | "showGrid" | "setDialog"
   > &
   Pick<PlacementDraft, "pending" | "setPending"> &
-  Pick<Feedback, "busy" | "run" | "setError"> &
+  Pick<Feedback, "busy" | "run" | "error" | "setError"> &
   Pick<WorkspaceVideo, "videoActive"> &
   Pick<Selection, "activeRoom" | "selectedRoots"> &
-  Pick<Placement, "insertionValidator" | "commitPlacement"> &
+  Pick<
+    Placement,
+    "insertionValidator" | "commitPlacement" | "swapWithCatalog"
+  > &
+  Pick<Catalogs, "catalogItems"> &
   Pick<RoomDraft, "room" | "setRoomEditId" | "setRoom"> &
   Pick<ArchitectureCommands, "finishWall"> &
   Pick<Scenarios, "displayed"> &
@@ -75,6 +88,7 @@ export function SceneCanvas(props: Input) {
     built,
     setInteracting,
     onReady,
+    onMaterials,
     camera,
     onCamera,
     navigationReady,
@@ -102,12 +116,15 @@ export function SceneCanvas(props: Input) {
     setPending,
     busy,
     run,
+    error,
     setError,
     videoActive,
     activeRoom,
     selectedRoots,
     insertionValidator,
     commitPlacement,
+    swapWithCatalog,
+    catalogItems,
     room,
     setRoomEditId,
     setRoom,
@@ -120,6 +137,45 @@ export function SceneCanvas(props: Input) {
     demo,
   } = props;
   if (!doc || !displayed) return null;
+
+  const swapCandidates = (nodeId: string) => {
+    const node = doc.nodes.find((n) => n.id === nodeId);
+    const current = node?.catalogId
+      ? catalogItems.find((i) => i.id === node.catalogId)
+      : undefined;
+    if (!current) return [];
+    return similarItems(catalogItems, current).map((i) => ({
+      id: i.id,
+      label: i.name,
+    }));
+  };
+  const handleLiveEdit = (action: LiveEditAction): boolean => {
+    if (!built || compare) return false;
+    try {
+      if (action.kind === "swap") {
+        const target = editableFurnitureId(doc, action.nodeId);
+        if (!target)
+          throw Error(
+            uiText("El elemento seleccionado no se puede sustituir."),
+          );
+        void run(uiText("Sustituyendo pieza…"), () =>
+          swapWithCatalog(target, action.replacementId),
+        );
+        return true;
+      }
+      // Two presses can land between renders; always edit the current project.
+      const current = useEditor.getState().document ?? doc;
+      const next = applyLiveEdit(current, action, built.map);
+      state.commit((draft) => {
+        draft.nodes = next.nodes;
+      });
+      return true;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  };
+
   return (
     <main className="viewport">
       <PlacementBar {...props} />
@@ -129,6 +185,16 @@ export function SceneCanvas(props: Input) {
             d.selections[id] = value;
           })
         }
+        onLiveEdit={handleLiveEdit}
+        onMaterials={onMaterials}
+        liveMessage={error || busy}
+        liveHistory={{
+          canUndo: state.past.length > 0,
+          canRedo: state.future.length > 0,
+          undo: state.undo,
+          redo: state.redo,
+        }}
+        swapCandidates={swapCandidates}
         anchor={
           anchoring &&
           !dialog &&

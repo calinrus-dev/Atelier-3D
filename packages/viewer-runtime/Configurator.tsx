@@ -1,8 +1,23 @@
 import { t as uiText } from "../i18n";
-import { useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { descendants, type Project } from "../document";
 import { AssetCache } from "../scene-core";
-import { Viewport, type ViewMode } from "./Viewport";
+import {
+  applyLiveEdit,
+  liveTarget,
+  type LiveEditAction,
+} from "../scene-core/live-edit";
+import {
+  commitSession,
+  liveChanges,
+  redoSession,
+  resetSession,
+  startSession,
+  undoSession,
+} from "../document/live-session";
+import { LiveEditPanel, useHistoryKeys } from "./LiveEditPanel";
+import type { LiveHistory } from "./xr-panel";
+import { Viewport, type BuiltScene, type ViewMode } from "./Viewport";
 import { furnitureSelection, containingRoom } from "../document/organization";
 import { ScenarioCompare } from "./ScenarioCompare";
 import { ARPanel } from "./ARPanel";
@@ -25,14 +40,20 @@ export function Configurator({
   ar?: ARModel[];
   offer?: ClientOffer;
 }) {
-  const [doc, setDoc] = useState(scene);
+  const [session, setSession] = useState(() => startSession(scene));
+  const doc = session.doc;
+  const latest = useRef(session);
+  latest.current = session;
+  const [liveError, setLiveError] = useState("");
+  const [part, setPart] = useState<string | undefined>();
+  const [built, setBuilt] = useState<BuiltScene | null>(null);
   const [quotedId, setQuotedId] = useState("");
   const [readyQuote, setReadyQuote] = useState("");
   const quote = offer?.quotes.find((q) => q.scenarioId === quotedId);
   const selectQuote = (id: string) => {
     const snapshot = scene.snapshots.find((s) => s.id === id);
     const next = snapshot ? scenarioDocument(scene, snapshot) : scene;
-    setDoc(next);
+    setSession(startSession(next));
     setQuotedId(id);
     setReadyQuote("");
     setSelected(null);
@@ -76,6 +97,83 @@ export function Configurator({
     });
   };
   const options = quote ? [] : doc.options.filter((o) => o.published);
+  const target =
+    !quote && selected && built && doc.nodes.some((n) => n.id === selected)
+      ? liveTarget(doc, selected, built.map)
+      : null;
+  const chooseVariant = (id: string, value: string) =>
+    setSession((s) =>
+      s.doc.selections[id] === value
+        ? s
+        : commitSession(s, {
+            ...s.doc,
+            selections: { ...s.doc.selections, [id]: value },
+          }),
+    );
+  const handleLiveEdit = (action: LiveEditAction): boolean => {
+    if (!built) return false;
+    try {
+      // A headset can fire two edits between renders: always start from the last.
+      const current = latest.current;
+      latest.current = commitSession(
+        current,
+        applyLiveEdit(current.doc, action, built.map, current.base),
+      );
+      setSession(latest.current);
+      setLiveError("");
+      if (action.kind === "hide") setSelected(null);
+      return true;
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : String(error));
+      return false;
+    }
+  };
+  const travel = useCallback((move: typeof undoSession) => {
+    latest.current = move(latest.current);
+    setSession(latest.current);
+    setLiveError("");
+  }, []);
+  const history: LiveHistory = useMemo(
+    () => ({
+      canUndo: session.past.length > 0,
+      canRedo: session.future.length > 0,
+      undo: () => travel(undoSession),
+      redo: () => travel(redoSession),
+      reset: () => travel(resetSession),
+    }),
+    [session, travel],
+  );
+  useHistoryKeys(history);
+  const changed = useMemo(
+    () => (session.past.length ? liveChanges(session.base, session.doc) : null),
+    [session],
+  );
+  // People count sofas, not the meshes a sofa is made of.
+  const changes = changed
+    ? new Set(changed.nodes.map((n) => furnitureSelection(doc.nodes, n.id)))
+        .size + Object.keys(changed.selections).length
+    : 0;
+  const downloadChanges = () => {
+    if (!changed) return;
+    const url = URL.createObjectURL(
+        new Blob([JSON.stringify(changed, null, 2)], {
+          type: "application/json",
+        }),
+      ),
+      a = document.createElement("a");
+    a.href = url;
+    a.download = `atelier-cambios-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const select = (id: string | null) => {
+    const piece = id
+      ? ((built && liveTarget(doc, id, built.map)?.id) ??
+        furnitureSelection(doc.nodes, id))
+      : null;
+    setSelected(piece);
+    setLiveError("");
+  };
   const selectedIds = selected
     ? descendants(doc.nodes, selected)
     : new Set<string>();
@@ -98,29 +196,29 @@ export function Configurator({
             <Viewport
               key={reset}
               cameraJump={jump}
-              camera={jump?.camera}
+              activeViewId={activeView}
               onTourView={goToView}
               document={doc}
-              onReady={() => setReadyQuote(quotedId)}
-              onVariant={
-                quote
-                  ? undefined
-                  : (id, value) =>
-                      setDoc((d) => ({
-                        ...d,
-                        selections: { ...d.selections, [id]: value },
-                      }))
-              }
+              onXRView={(v) => setActiveView(v.id)}
+              onReady={(built) => {
+                setBuilt(built);
+                setReadyQuote(quotedId);
+              }}
+              onVariant={quote ? undefined : chooseVariant}
+              onLiveEdit={quote ? undefined : handleLiveEdit}
+              liveHistory={quote ? undefined : history}
+              liveMessage={liveError}
               onOpenXRBrowser={onOpenXRBrowser}
               cache={cache}
               selected={selected}
-              onSelect={(id) => setSelected(furnitureSelection(doc.nodes, id))}
+              onSelect={select}
+              onPickPart={setPart}
               viewMode={view}
               onViewMode={setView}
               roomId={containingRoom(doc.nodes, selected)?.id}
             />
-            {selectedOptions.length > 0 && (
-              <div className="floating-variants">
+            {(selectedOptions.length > 0 || target) && (
+              <div className={`floating-variants ${target ? "live" : ""}`}>
                 <button
                   className="variant-close"
                   aria-label={uiText("Cerrar variantes de la pieza")}
@@ -141,12 +239,7 @@ export function Configurator({
                           aria-pressed={
                             (doc.selections[o.id] ?? o.initial) === v.id
                           }
-                          onClick={() =>
-                            setDoc((d) => ({
-                              ...d,
-                              selections: { ...d.selections, [o.id]: v.id },
-                            }))
-                          }
+                          onClick={() => chooseVariant(o.id, v.id)}
                         >
                           {v.color && <span style={{ background: v.color }} />}
                           {v.label}
@@ -155,6 +248,18 @@ export function Configurator({
                     </div>
                   </fieldset>
                 ))}
+                {target && built && (
+                  <LiveEditPanel
+                    doc={doc}
+                    selected={target.id}
+                    part={part}
+                    map={built.map}
+                    history={history}
+                    error={liveError}
+                    onPart={setPart}
+                    onEdit={handleLiveEdit}
+                  />
+                )}
               </div>
             )}
           </>
@@ -279,12 +384,7 @@ export function Configurator({
                 <button
                   key={v.id}
                   aria-pressed={(doc.selections[o.id] ?? o.initial) === v.id}
-                  onClick={() =>
-                    setDoc((d) => ({
-                      ...d,
-                      selections: { ...d.selections, [o.id]: v.id },
-                    }))
-                  }
+                  onClick={() => chooseVariant(o.id, v.id)}
                 >
                   {v.color && <span style={{ background: v.color }} />}
                   {v.label}
@@ -293,6 +393,24 @@ export function Configurator({
             </div>
           </fieldset>
         ))}
+        {!quote && changes > 0 && (
+          <section className="visit-changes">
+            <strong>{uiText("Tus cambios · {0}", [changes])}</strong>
+            <div className="live-edit-row">
+              <button onClick={downloadChanges}>
+                {uiText("Guardar mis cambios")}
+              </button>
+              <button className="secondary" onClick={history.reset}>
+                {uiText("Descartar")}
+              </button>
+            </div>
+            <small>
+              {uiText(
+                "El estudio puede abrir este archivo en el proyecto original.",
+              )}
+            </small>
+          </section>
+        )}
         {!options.length && !quote && (
           <p>{uiText("Esta presentación no tiene opciones publicadas.")}</p>
         )}

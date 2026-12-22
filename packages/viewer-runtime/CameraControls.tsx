@@ -16,6 +16,8 @@ import { fitCamera } from "./render";
 import {
   cameraState,
   cursorOnTargetPlane,
+  easeInOut,
+  glideDuration,
   panCamera,
   turnCamera,
   wheelZoom,
@@ -41,6 +43,8 @@ export function CameraControls(props: {
   mouseMode: "select" | "orbit" | "pan";
   editTool?: string;
   disabled?: boolean;
+  /** False for a view that mirrors another one and must not lag behind it. */
+  glide?: boolean;
   onReady?: (api: CameraNavigation | null) => void;
   onCamera?: (camera: CameraState) => void;
   onHint: (text: string) => void;
@@ -70,10 +74,13 @@ export function CameraControls(props: {
   const zoom = useRef({ amount: 0, anchor: new Vector3() });
   const transition = useRef<null | {
     start: number;
+    duration?: number;
     from: Vector3;
     to: Vector3;
     fromTarget: Vector3;
     toTarget: Vector3;
+    fromFov?: number;
+    toFov?: number;
   }>(null);
   const priorView = useRef<ViewMode>("scene");
   const editPose = useRef<CameraState | null>(null);
@@ -124,7 +131,21 @@ export function CameraControls(props: {
     if (old === next) return;
     zoom.current.amount = 0;
     transition.current = null;
-    if (old === "walk" && editPose.current) {
+    // A camera requested together with the mode starts from where the visitor
+    // stands; only a plain exit goes back to the framing before the walk.
+    const requested = latest.current.cameraState !== lastApplied.current;
+    if (old === "walk" && next !== "plan" && requested) {
+      const ahead = perspective.current.getWorldDirection(new Vector3());
+      target.current
+        .copy(perspective.current.position)
+        .addScaledVector(
+          ahead,
+          perspective.current.position.distanceTo(
+            new Vector3(...latest.current.cameraState.target),
+          ),
+        );
+      controls.target.copy(target.current);
+    } else if (old === "walk" && editPose.current) {
       perspective.current.position.set(...editPose.current.position);
       perspective.current.fov = editPose.current.fov;
       perspective.current.updateProjectionMatrix();
@@ -199,22 +220,51 @@ export function CameraControls(props: {
     }
   }, [camera, size.width, size.height, invalidate]);
   useEffect(() => {
-    if (props.cameraState === lastApplied.current || props.view === "walk")
+    if (props.cameraState === lastApplied.current) return;
+    if (props.view === "walk") {
+      // Walking already took this one; leaving must not replay it in orbit.
+      lastApplied.current = props.cameraState;
       return;
+    }
     if (
       props.cameraState.projection === "orthographic" &&
       props.view === "plan" &&
       !(camera instanceof OrthographicCamera)
     )
       return;
+    const hadApplied = lastApplied.current !== null;
     lastApplied.current = props.cameraState;
     const c = props.cameraState;
-    controls.target.set(...c.target);
-    target.current.copy(controls.target);
     zoom.current.amount = 0;
+    const targetVec = new Vector3(...c.target);
+    const posVec = new Vector3(...c.position);
+    if (
+      hadApplied &&
+      !(camera instanceof OrthographicCamera) &&
+      !reduced.current &&
+      latest.current.glide !== false &&
+      latest.current.settings.smoothZoom !== false &&
+      (camera.position.distanceTo(posVec) > 0.05 ||
+        controls.target.distanceTo(targetVec) > 0.05)
+    ) {
+      transition.current = {
+        start: performance.now(),
+        duration: glideDuration(camera.position.distanceTo(posVec)),
+        from: camera.position.clone(),
+        to: posVec,
+        fromTarget: controls.target.clone(),
+        toTarget: targetVec,
+        fromFov: perspective.current.fov,
+        toFov: c.fov,
+      };
+      invalidate();
+      return;
+    }
+    controls.target.copy(targetVec);
+    target.current.copy(controls.target);
     transition.current = null;
     if (camera instanceof OrthographicCamera) {
-      const distance = new Vector3(...c.position).distanceTo(controls.target);
+      const distance = posVec.distanceTo(controls.target);
       camera.zoom = 1;
       camera.top =
         c.projection === "orthographic" && c.verticalSpan
@@ -228,7 +278,7 @@ export function CameraControls(props: {
         .add(new Vector3(0, Math.max(10, distance), 0));
       camera.updateProjectionMatrix();
     } else {
-      camera.position.set(...c.position);
+      camera.position.copy(posVec);
       perspective.current.fov = c.fov;
       perspective.current.updateProjectionMatrix();
     }
@@ -764,18 +814,30 @@ export function CameraControls(props: {
       return;
     const t = transition.current;
     if (t) {
-      const elapsed = Math.min(1, (performance.now() - t.start) / 240),
-        eased = 1 - (1 - elapsed) ** 3;
+      const duration = t.duration ?? 240;
+      const elapsed = Math.min(1, (performance.now() - t.start) / duration);
+      const eased = easeInOut(elapsed);
       camera.position.lerpVectors(t.from, t.to, eased);
       controls.target.lerpVectors(t.fromTarget, t.toTarget, eased);
+      if (
+        t.fromFov !== undefined &&
+        t.toFov !== undefined &&
+        camera instanceof PerspectiveCamera
+      ) {
+        camera.fov = t.fromFov + (t.toFov - t.fromFov) * eased;
+        camera.updateProjectionMatrix();
+      }
       controls.update();
-      // OrbitControls' change event has a positional epsilon. Persist the final
-      // animation sample as well, including movements below that threshold.
-      latest.current.onCamera?.(
-        cameraState(camera, controls.target, perspective.current.fov),
-      );
-      if (elapsed === 1) transition.current = null;
-      else invalidate();
+      if (elapsed === 1) {
+        transition.current = null;
+        // Persist the final animation sample once the glide lands so the host
+        // does not clear a pending cameraJump mid-transition.
+        latest.current.onCamera?.(
+          cameraState(camera, controls.target, perspective.current.fov),
+        );
+      } else {
+        invalidate();
+      }
     }
     if (Math.abs(zoom.current.amount) > 0.00001) {
       const step =

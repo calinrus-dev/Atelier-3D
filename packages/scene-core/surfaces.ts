@@ -116,6 +116,30 @@ export const surfacePresets: {
     tileSize: 0.4,
     use: "Tejido",
   },
+  {
+    id: "velvet",
+    name: uiText("Terciopelo"),
+    color: "#355e4b",
+    roughness: 0.82,
+    tileSize: 0.5,
+    use: "Tejido",
+  },
+  {
+    id: "leather",
+    name: uiText("Cuero"),
+    color: "#8c4e2a",
+    roughness: 0.46,
+    tileSize: 0.15,
+    use: "Tejido",
+  },
+  {
+    id: "smooth",
+    name: uiText("Liso"),
+    color: "#e8e6e1",
+    roughness: 0.4,
+    tileSize: 1,
+    use: "Laca y metal",
+  },
 ];
 type SurfaceMaps = { map: Texture; normal: Texture };
 const textures = new Map<Surface, SurfaceMaps>();
@@ -137,9 +161,41 @@ function pixelTexture(pixels: Uint8Array, size: number): Texture {
   texture.flipY = false;
   return texture;
 }
+/** Tileable pebble grain: creases follow the border between jittered cells. */
+function leatherGrain(x: number, y: number, size: number) {
+  const cell = 8,
+    count = size / cell,
+    cx = Math.floor(x / cell),
+    cy = Math.floor(y / cell);
+  let first = Infinity,
+    second = Infinity;
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const gx = (cx + i + count) % count,
+        gy = (cy + j + count) % count,
+        hash =
+          (Math.imul(gx + 71, 374761393) ^ Math.imul(gy + 29, 668265263)) >>> 0;
+      const px = (cx + i + 0.2 + ((hash % 97) / 97) * 0.6) * cell,
+        py = (cy + j + 0.2 + (((hash >>> 9) % 89) / 89) * 0.6) * cell;
+      const distance = Math.hypot(px - x, py - y);
+      if (distance < first) {
+        second = first;
+        first = distance;
+      } else if (distance < second) second = distance;
+    }
+  const crease = Math.min(1, (second - first) / 3.5);
+  return crease * crease * (3 - 2 * crease);
+}
 /** Small, deterministic procedural textures. No external assets or network. */
 function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
-  const size = ["oak", "linen", "plaster", "stone"].includes(kind) ? 256 : 512,
+  const size =
+      kind === "smooth"
+        ? 4
+        : ["oak", "linen", "plaster", "stone", "leather", "velvet"].includes(
+              kind,
+            )
+          ? 256
+          : 512,
     pixels = new Uint8Array(size * size * 4);
   let seed = 1947;
   const noise = () => {
@@ -207,6 +263,10 @@ function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
           (y % 4 < 2 ? 0.07 : 0) +
           random * 0.04;
       else if (kind === "plaster") v = 0.93 + random * 0.07;
+      else if (kind === "smooth") v = 1;
+      else if (kind === "velvet") v = 0.94 + random * 0.055;
+      else if (kind === "leather")
+        v = 0.93 + leatherGrain(x, y, size) * 0.06 + random * 0.01;
       else
         v =
           0.83 +
@@ -312,6 +372,8 @@ export function applySurface(
       owned?.push(map);
     }
   }
-  material.normalScale.setScalar(kind === "plaster" ? 0.25 : 0.5);
+  material.normalScale.setScalar(
+    kind === "smooth" ? 0 : ["plaster", "velvet"].includes(kind) ? 0.25 : 0.5,
+  );
   material.needsUpdate = true;
 }

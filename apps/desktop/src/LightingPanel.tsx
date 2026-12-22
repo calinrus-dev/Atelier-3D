@@ -118,6 +118,22 @@ export function LightingPanel({
         />
         {uiText("Fondo de cielo según la luz")}
       </label>
+      <label>
+        {uiText("Contexto exterior")}
+        <select
+          value={env.exteriorContext ?? "none"}
+          onChange={(e) =>
+            environment({
+              exteriorContext: e.target.value as Environment["exteriorContext"],
+            })
+          }
+        >
+          <option value="none">{uiText("Ninguno")}</option>
+          <option value="courtyard">{uiText("Patio")}</option>
+          <option value="garden">{uiText("Jardín")}</option>
+          <option value="urban">{uiText("Urbano")}</option>
+        </select>
+      </label>
       <div className="double">
         {(
           [

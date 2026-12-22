@@ -5,7 +5,10 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   publicDir: "../../public",
-  optimizeDeps: { include: ["pdf-lib", "@pdf-lib/fontkit", "web-ifc"] },
+  // iwer only runs in browser tests; found late, it would reload the page mid-test.
+  optimizeDeps: {
+    include: ["pdf-lib", "@pdf-lib/fontkit", "web-ifc", "iwer"],
+  },
   server: {
     watch: {
       ignored: [

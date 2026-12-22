@@ -25,7 +25,7 @@ export function TourHotspots({
             ]}
             center
             occlude={[{ current: built.group }]}
-            zIndexRange={[20, 0]}
+            zIndexRange={[9, 0]}
           >
             <button
               className="tour-hotspot"

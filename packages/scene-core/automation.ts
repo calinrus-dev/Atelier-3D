@@ -66,6 +66,7 @@ export function applyNodeMaterial(
   object: Object3D | undefined,
   slot: number,
   patch: MaterialEdit,
+  replace = false,
 ) {
   if (
     !(object instanceof Mesh) ||
@@ -74,7 +75,9 @@ export function applyNodeMaterial(
     slot >= (Array.isArray(object.material) ? object.material.length : 1)
   )
     throw Error(uiText("El nodo no tiene ese material"));
-  node.materials[slot] = { ...node.materials[slot], ...patch };
+  node.materials[slot] = replace
+    ? cloneData(patch)
+    : { ...node.materials[slot], ...patch };
 }
 export const transactionSchema = z
   .object({
@@ -104,6 +107,8 @@ export const transactionSchema = z
               id,
               slot: z.number().int().min(0).max(128),
               value: materialSchema.strict(),
+              /** A whole finish instead of a patch over the current one. */
+              replace: z.boolean().optional(),
             })
             .strict(),
           poseSchema.extend({ type: z.literal("transform"), id }).strict(),
@@ -135,7 +140,7 @@ export function applyEditorTransaction(
     changed.add(node.id);
     if (op.type === "rename") node.name = op.name;
     else if (op.type === "material") {
-      applyNodeMaterial(node, map.get(node.id), op.slot, op.value);
+      applyNodeMaterial(node, map.get(node.id), op.slot, op.value, op.replace);
     } else {
       if (transformLocked(next.nodes, node.id))
         throw Error(uiText("El nodo está bloqueado"));

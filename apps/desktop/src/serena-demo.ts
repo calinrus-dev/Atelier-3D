@@ -24,8 +24,65 @@ export function prepareSerenaDemo(doc: Project) {
       sunIntensity: 1.65,
       sunKelvin: 4700,
       ambient: 0.3,
+      sky: true,
+      exteriorContext: "garden",
     },
   };
+  doc.views = [
+    {
+      id: "serena-general",
+      name: t("Vista general"),
+      roomId: sofa.parentId ?? undefined,
+      mode: "scene",
+      published: true,
+      chapter: t("Salón Serena"),
+      camera: {
+        position: [2.78, 1.56, 2.1],
+        target: [-0.32, 0.82, -0.83],
+        fov: 63,
+      },
+    },
+    {
+      id: "serena-sofa",
+      name: t("Sofá y mesa"),
+      roomId: sofa.parentId ?? undefined,
+      mode: "scene",
+      published: true,
+      chapter: t("Salón Serena"),
+      camera: {
+        position: [1.65, 1.28, 1.15],
+        target: [-0.1, 0.68, -0.95],
+        fov: 52,
+      },
+    },
+    {
+      id: "serena-detail",
+      name: t("Detalle acabados"),
+      roomId: sofa.parentId ?? undefined,
+      mode: "scene",
+      published: true,
+      chapter: t("Salón Serena"),
+      camera: {
+        position: [-0.85, 1.3, 1.6],
+        target: [0.25, 0.72, -1.05],
+        fov: 50,
+      },
+    },
+    {
+      id: "serena-walk",
+      name: t("Recorrido"),
+      roomId: sofa.parentId ?? undefined,
+      mode: "walk",
+      published: true,
+      hotspot: true,
+      chapter: t("Salón Serena"),
+      camera: {
+        position: [1.95, 1.65, 1.55],
+        target: [-0.25, 1.35, -1.1],
+        fov: 65,
+      },
+    },
+  ];
   doc.lights = [
     {
       id: crypto.randomUUID(),

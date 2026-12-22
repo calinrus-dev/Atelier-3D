@@ -22,6 +22,7 @@ export const lightSchema = z.object({
 });
 export const environmentSchema = z.object({
   studyGround: z.boolean().optional(),
+  exteriorContext: z.enum(["none", "courtyard", "garden", "urban"]).optional(),
   hdrAsset: z
     .string()
     .regex(/^[a-f0-9]{64}$/)

@@ -125,7 +125,7 @@ describe("actualización de escena", () => {
       matrix.setPosition(-1, 0.2, 0);
       expect(() => validate({ a: matrix.toArray() }, true)).not.toThrow();
     });
-  it("mover, renombrar o guardar no recrea los recursos; materiales sí", () => {
+  it("mover, renombrar, guardar o cambiar un acabado no recrea los recursos; otra geometría sí", () => {
     const doc = newProject();
     doc.nodes = [node("piece")];
     const key = sceneBuildKey(doc);
@@ -140,6 +140,8 @@ describe("actualización de escena", () => {
     expect(object.matrixWorld.elements[12]).toBe(2);
     expect(object.name).toBe("Sofá");
     doc.nodes[0].materials["0"] = { color: "#ffffff" };
+    expect(sceneBuildKey(doc)).toBe(key);
+    doc.nodes[0].path = "1";
     expect(sceneBuildKey(doc)).not.toBe(key);
   });
   it("acepta un objeto bajo un tablero separado y rechaza atravesar sus patas", () => {

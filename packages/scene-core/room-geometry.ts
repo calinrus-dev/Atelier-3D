@@ -3,6 +3,7 @@ import {
   BufferGeometry,
   Matrix4,
   Mesh,
+  MeshPhysicalMaterial,
   MeshStandardMaterial,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -170,14 +171,27 @@ export function roomGeometry(
           make = (g: BufferGeometry, glass = false) => {
             const mesh = new Mesh(
               g,
-              new MeshStandardMaterial({
-                color: glass ? "#b3d1db" : "#bfb6a5",
-                roughness: glass ? 0.08 : 0.55,
-                metalness: glass ? 0 : 0.25,
-                transparent: glass,
-                opacity: glass ? 0.2 : 1,
-                depthWrite: !glass,
-              }),
+              glass
+                ? new MeshPhysicalMaterial({
+                    color: "#f7fbfc",
+                    roughness: 0.03,
+                    metalness: 0,
+                    transmission: 0.94,
+                    ior: 1.52,
+                    thickness: 0.018,
+                    reflectivity: 0.92,
+                    clearcoat: 0.4,
+                    clearcoatRoughness: 0.03,
+                    attenuationColor: "#eaf4f7",
+                    attenuationDistance: 8,
+                    envMapIntensity: 1.4,
+                    transparent: false,
+                  })
+                : new MeshStandardMaterial({
+                    color: "#bfb6a5",
+                    roughness: 0.55,
+                    metalness: 0.25,
+                  }),
             );
             mesh.name = glass ? "Vidrio" : "Marco";
             mesh.castShadow = !glass;

@@ -22,6 +22,7 @@ Node 24.17.0; Rust/Cargo 1.96.0; Windows x64; Visual Studio 2022. Versiones dire
 - fflate 0.8.3 — MIT
 - gltf-validator 2.0.0-dev.3.10 — Apache-2.0 (desarrollo)
 - immer 11.1.18 — MIT
+- iwer 2.9.2 — MIT (desarrollo, emulación WebXR en pruebas)
 - lightmap-baker 1.0.0 — MIT
 - pdf-lib 1.17.1 — MIT
 - pdfjs-dist 6.3.289 — Apache-2.0

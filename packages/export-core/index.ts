@@ -3,7 +3,7 @@ import { t as uiText } from "../i18n";
 import { bakeInput, bakeRevision } from "../document/bake";
 import { APP_VERSION } from "../document/version";
 import { currentLocale, type Locale } from "../i18n";
-import type { Project } from "../document";
+import type { Project, SceneNode } from "../document";
 import { publishedNodes, validateProject } from "../document";
 import { visualMaterialEdits } from "../document/material-commands";
 import { Mesh, type BufferGeometry } from "three";
@@ -103,6 +103,7 @@ export async function publication(
     const loaded = await loadGLB(bytes);
     let nodes = importNodes(loaded.root, hash, true);
     disposeSource(loaded.root);
+    nodes = withoutWrappers(nodes, publishedIds);
     const existing = new Set(nodes.map((n) => n.id));
     nodes = nodes.map((n) => ({
       ...n,
@@ -254,6 +255,26 @@ export async function publication(
   } finally {
     built.dispose();
     publicGeometry.forEach((g) => g.dispose());
+  }
+}
+/** glTF needs a scene and a group above the author's own roots. Kept as nodes
+ * they push every room one level down, and the viewer then takes the whole
+ * room for one piece of furniture. Paths still point into the asset. */
+function withoutWrappers(nodes: SceneNode[], authored: Set<string>) {
+  let result = nodes;
+  for (;;) {
+    const roots = result.filter((n) => !n.parentId);
+    const [root] = roots;
+    if (
+      roots.length !== 1 ||
+      authored.has(root.id) ||
+      root.matrix.some((v, i) => Math.abs(v - (i % 5 ? 0 : 1)) > 1e-9) ||
+      !result.some((n) => n.parentId === root.id)
+    )
+      return result;
+    result = result
+      .filter((n) => n !== root)
+      .map((n) => (n.parentId === root.id ? { ...n, parentId: null } : n));
   }
 }
 export const framerWrapper = `import * as React from "react";

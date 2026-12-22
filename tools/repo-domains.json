@@ -152,6 +152,7 @@
       "packages/document/environment.ts",
       "packages/document/solar-study.ts",
       "packages/scene-core/environment-texture.ts",
+      "packages/scene-core/exterior-context.ts",
       "apps/desktop/src/workspace/scene-cache.ts"
     ],
     "tests": ["tests/material-lighting.test.ts", "tests/solar-study.test.ts", "tests/radiance-guide.test.ts", "tests/guiding-furnace.e2e.ts", "tests/scene.test.ts"],

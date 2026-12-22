@@ -24,6 +24,7 @@ import { environments, type Environment } from "../document/environment";
 import { kelvinColor } from "../scene-core/scene-lights";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { studyGround, sunDirection } from "../scene-core/sunlight";
+import { exteriorContextRig } from "../scene-core/exterior-context";
 
 export const sceneExposure = (lighting?: Project["lighting"]) =>
   (lighting?.exposure ?? 0.9) * (lighting?.environment ? 0.05 : 1);
@@ -195,6 +196,8 @@ export function studioLighting(
   rig.add(fill);
   const ground = root && studyGround(root, settings, box);
   if (ground) rig.add(ground.mesh);
+  const exterior = root && exteriorContextRig(root, settings, box);
+  if (exterior) rig.add(exterior.group);
   scene.add(rig);
   const generator = new PMREMGenerator(renderer);
   let environment;
@@ -223,6 +226,7 @@ export function studioLighting(
     (custom ? (settings.hdrIntensity ?? 1) : settings.reflections) * gain;
   return () => {
     ground?.dispose();
+    exterior?.dispose();
     scene.remove(rig);
     sun.shadow.dispose();
     scene.environment = previousEnvironment;

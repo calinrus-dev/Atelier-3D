@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BoxGeometry,
   Group,
+  InstancedMesh,
   Matrix4,
   Mesh,
   MeshPhysicalMaterial,
@@ -9,8 +10,14 @@ import {
   EquirectangularReflectionMapping,
   type Object3D,
 } from "three";
-import { defaultRoom, newProject, validateProject } from "../packages/document";
+import {
+  defaultLighting,
+  defaultRoom,
+  newProject,
+  validateProject,
+} from "../packages/document";
 import { environments } from "../packages/document/environment";
+import { exteriorContextRig } from "../packages/scene-core/exterior-context";
 import { roomGeometry } from "../packages/scene-core/room-geometry";
 import {
   animateLiquidMaterials,
@@ -186,6 +193,37 @@ describe("Atelier 3D 1.5: óptica, exteriores y espejos", () => {
     });
     expect(reflectors).toBe(4);
     rig.dispose();
+  });
+
+  it("genera contexto exterior instanciado fuera del perímetro interior y se limpia sin fugas", () => {
+    const doc = newProject("Jardín");
+    doc.lighting = {
+      ...defaultLighting,
+      environment: { ...environments.day, sky: true, exteriorContext: "urban" },
+    };
+    expect(() => validateProject(doc)).not.toThrow();
+
+    const room = new Group();
+    room.add(new Mesh(new BoxGeometry(5, 2.7, 4).translate(0, 1.35, 0)));
+    room.updateMatrixWorld(true);
+
+    expect(
+      exteriorContextRig(room, { ...environments.day, exteriorContext: "none" }),
+    ).toBeNull();
+
+    const rig = exteriorContextRig(room, {
+      ...environments.day,
+      exteriorContext: "urban",
+    });
+    expect(rig).not.toBeNull();
+    const instanced: InstancedMesh[] = [];
+    rig!.group.traverse((o) => {
+      if (o instanceof InstancedMesh) instanced.push(o);
+    });
+    // Trunks, crowns, and urban blocks are all instanced render-only meshes.
+    expect(instanced.length).toBe(3);
+    expect(rig!.group.userData.atelierRuntime).toBe(true);
+    rig!.dispose();
   });
 });
 

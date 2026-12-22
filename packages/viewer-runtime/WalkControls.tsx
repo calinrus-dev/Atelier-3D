@@ -10,6 +10,7 @@ import {
   Box3,
   Euler,
   PerspectiveCamera,
+  Quaternion,
   Vector3,
   Raycaster,
   Mesh,
@@ -183,6 +184,16 @@ export function WalkControls({
     invalidate();
   }, [built, camera, height, roomId, invalidate, publish, onError]);
   const appliedJump = useRef("");
+  const walkGlide = useRef<null | {
+    start: number;
+    fromPos: Vector3;
+    toPos: Vector3;
+    fromQuat: Quaternion;
+    toQuat: Quaternion;
+    fromFov: number;
+    toFov: number;
+    targetFloor: number;
+  }>(null);
   useEffect(() => {
     if (
       !jump ||
@@ -200,14 +211,41 @@ export function WalkControls({
       );
       return;
     }
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    const targetCam = camera.clone();
+    targetCam.position.copy(eye);
+    targetCam.lookAt(new Vector3(...jump.camera.target));
+    velocity.current.set(0, 0, 0);
+    keys.current.clear();
+
+    if (
+      !reducedMotion &&
+      initialized.current &&
+      camera.position.distanceTo(eye) > 0.05
+    ) {
+      walkGlide.current = {
+        start: performance.now(),
+        fromPos: camera.position.clone(),
+        toPos: eye,
+        fromQuat: camera.quaternion.clone(),
+        toQuat: targetCam.quaternion.clone(),
+        fromFov: camera.fov,
+        toFov: jump.camera.fov,
+        targetFloor: floor,
+      };
+      invalidate();
+      return;
+    }
+
+    walkGlide.current = null;
     baseY.current = floor;
     camera.position.copy(eye);
-    camera.lookAt(new Vector3(...jump.camera.target));
+    camera.quaternion.copy(targetCam.quaternion);
     look.current.setFromQuaternion(camera.quaternion, "YXZ");
     camera.fov = jump.camera.fov;
     camera.updateProjectionMatrix();
-    velocity.current.set(0, 0, 0);
-    keys.current.clear();
     publish();
     invalidate();
   }, [jump, built, camera, height, publish, invalidate, onError]);
@@ -348,6 +386,36 @@ export function WalkControls({
   }, [camera, gl, invalidate, gesture, sensitivity, disabled, publish]);
   useFrame((_, delta) => {
     if (!initialized.current || disabled) return;
+    const glide = walkGlide.current;
+    if (glide && camera instanceof PerspectiveCamera) {
+      if (keys.current.size > 0 || pad.current?.moveX || pad.current?.moveY) {
+        walkGlide.current = null;
+      } else {
+        const elapsed = Math.min(1, (performance.now() - glide.start) / 320);
+        const eased =
+          elapsed < 0.5
+            ? 4 * elapsed ** 3
+            : 1 - (-2 * elapsed + 2) ** 3 / 2;
+        camera.position.lerpVectors(glide.fromPos, glide.toPos, eased);
+        camera.quaternion.slerpQuaternions(
+          glide.fromQuat,
+          glide.toQuat,
+          eased,
+        );
+        camera.fov = glide.fromFov + (glide.toFov - glide.fromFov) * eased;
+        camera.updateProjectionMatrix();
+        look.current.setFromQuaternion(camera.quaternion, "YXZ");
+        baseY.current = camera.position.y - height;
+        if (elapsed === 1) {
+          baseY.current = glide.targetFloor;
+          walkGlide.current = null;
+          publish();
+        } else {
+          invalidate();
+          return;
+        }
+      }
+    }
     camera.position.y = baseY.current + height;
     const p = pad.current;
     if (p?.lookX || p?.lookY) {

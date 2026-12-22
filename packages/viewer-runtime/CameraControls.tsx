@@ -70,10 +70,13 @@ export function CameraControls(props: {
   const zoom = useRef({ amount: 0, anchor: new Vector3() });
   const transition = useRef<null | {
     start: number;
+    duration?: number;
     from: Vector3;
     to: Vector3;
     fromTarget: Vector3;
     toTarget: Vector3;
+    fromFov?: number;
+    toFov?: number;
   }>(null);
   const priorView = useRef<ViewMode>("scene");
   const editPose = useRef<CameraState | null>(null);
@@ -207,14 +210,38 @@ export function CameraControls(props: {
       !(camera instanceof OrthographicCamera)
     )
       return;
+    const hadApplied = lastApplied.current !== null;
     lastApplied.current = props.cameraState;
     const c = props.cameraState;
-    controls.target.set(...c.target);
-    target.current.copy(controls.target);
     zoom.current.amount = 0;
+    const targetVec = new Vector3(...c.target);
+    const posVec = new Vector3(...c.position);
+    if (
+      hadApplied &&
+      !(camera instanceof OrthographicCamera) &&
+      !reduced.current &&
+      latest.current.settings.smoothZoom !== false &&
+      (camera.position.distanceTo(posVec) > 0.05 ||
+        controls.target.distanceTo(targetVec) > 0.05)
+    ) {
+      transition.current = {
+        start: performance.now(),
+        duration: 360,
+        from: camera.position.clone(),
+        to: posVec,
+        fromTarget: controls.target.clone(),
+        toTarget: targetVec,
+        fromFov: perspective.current.fov,
+        toFov: c.fov,
+      };
+      invalidate();
+      return;
+    }
+    controls.target.copy(targetVec);
+    target.current.copy(controls.target);
     transition.current = null;
     if (camera instanceof OrthographicCamera) {
-      const distance = new Vector3(...c.position).distanceTo(controls.target);
+      const distance = posVec.distanceTo(controls.target);
       camera.zoom = 1;
       camera.top =
         c.projection === "orthographic" && c.verticalSpan
@@ -228,7 +255,7 @@ export function CameraControls(props: {
         .add(new Vector3(0, Math.max(10, distance), 0));
       camera.updateProjectionMatrix();
     } else {
-      camera.position.set(...c.position);
+      camera.position.copy(posVec);
       perspective.current.fov = c.fov;
       perspective.current.updateProjectionMatrix();
     }
@@ -764,10 +791,22 @@ export function CameraControls(props: {
       return;
     const t = transition.current;
     if (t) {
-      const elapsed = Math.min(1, (performance.now() - t.start) / 240),
-        eased = 1 - (1 - elapsed) ** 3;
+      const duration = t.duration ?? 240;
+      const elapsed = Math.min(1, (performance.now() - t.start) / duration);
+      const eased =
+        elapsed < 0.5
+          ? 4 * elapsed ** 3
+          : 1 - (-2 * elapsed + 2) ** 3 / 2;
       camera.position.lerpVectors(t.from, t.to, eased);
       controls.target.lerpVectors(t.fromTarget, t.toTarget, eased);
+      if (
+        t.fromFov !== undefined &&
+        t.toFov !== undefined &&
+        camera instanceof PerspectiveCamera
+      ) {
+        camera.fov = t.fromFov + (t.toFov - t.fromFov) * eased;
+        camera.updateProjectionMatrix();
+      }
       controls.update();
       // OrbitControls' change event has a positional epsilon. Persist the final
       // animation sample as well, including movements below that threshold.

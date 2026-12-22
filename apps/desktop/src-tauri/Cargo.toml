@@ -34,7 +34,7 @@ wgpu = { version = "=30.0.2", default-features = false, features = ["std", "vulk
 tauri = { version = "=2.11.6", features = [] }
 tauri-plugin-single-instance = "=2.4.5"
 serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = { version = "=1.0.151", features = ["float_roundtrip"] }
+serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
 rusqlite = { version = "=0.40.2", features = ["bundled"] }
 rfd = "=0.17.2"
 sha2 = "=0.10.9"

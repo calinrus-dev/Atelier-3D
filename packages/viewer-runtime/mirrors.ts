@@ -8,14 +8,18 @@ import {
 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import type { SceneNode } from "../document";
-/** One planar reflection pass per view; additional mirrors keep their original material. */
-export function mirrorRig(root: Object3D) {
+export const MAX_PLANAR_MIRRORS = 4;
+
+/** Up to four budgeted planar reflection passes per view; additional mirrors keep their PBR material. */
+export function mirrorRig(root: Object3D, maxMirrors = MAX_PLANAR_MIRRORS) {
   const targets: Object3D[] = [];
   root.traverse((o) => {
     if (o.userData.atelierMirror?.enabled) targets.push(o);
   });
+  const active = targets.slice(0, Math.max(0, maxMirrors));
+  const resolution = active.length > 1 ? 512 : 768;
   const mirrors: Reflector[] = [];
-  for (const target of targets.slice(0, 1)) {
+  for (const target of active) {
     const setting = target.userData.atelierMirror as NonNullable<
       SceneNode["mirror"]
     >;
@@ -40,8 +44,8 @@ export function mirrorRig(root: Object3D) {
     if (w < 0.005 || h < 0.005) continue;
     const geometry = new PlaneGeometry(w, h),
       reflector = new Reflector(geometry, {
-        textureWidth: 768,
-        textureHeight: 768,
+        textureWidth: resolution,
+        textureHeight: resolution,
         color: 0xbac4c0,
         clipBias: 0.003,
         multisample: 0,

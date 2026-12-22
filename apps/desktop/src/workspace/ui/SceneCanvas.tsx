@@ -19,8 +19,16 @@ import type { Scenarios } from "../useScenarios";
 import type { WebExport } from "../useWebExport";
 import type { Transforms } from "../useTransforms";
 import type { ModelImport } from "../useModelImport";
-import type { ComponentProps } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { PlacementBar } from "./PlacementBar";
+import {
+  applyLiveFinish,
+  nudgeNodeLive,
+  rotateNodeLive,
+  swapFurnitureLive,
+  type LiveEditAction,
+} from "../../../../../packages/scene-core/live-edit";
+import { catalog, catalogNodes, type CatalogItem } from "../../catalog";
 
 type Input = Pick<
   EditorSession,
@@ -119,7 +127,69 @@ export function SceneCanvas(props: Input) {
     choose,
     demo,
   } = props;
+  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
+  useEffect(() => {
+    let active = true;
+    void catalog()
+      .then((items) => {
+        if (active) setCatalogItems(items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   if (!doc || !displayed) return null;
+
+  const swapCandidates = (nodeId: string) => {
+    const node = doc.nodes.find((n) => n.id === nodeId);
+    const current = node?.catalogId
+      ? catalogItems.find((i) => i.id === node.catalogId)
+      : undefined;
+    if (!current) return [];
+    return catalogItems
+      .filter((i) => i.category === current.category && i.id !== current.id)
+      .slice(0, 12)
+      .map((i) => ({ id: i.id, label: i.name }));
+  };
+
+  const handleLiveEdit = (action: LiveEditAction) => {
+    if (!built) return;
+    if (action.kind === "swap") {
+      const item = catalogItems.find((i) => i.id === action.replacementId);
+      if (!item) return;
+      void run(uiText("Sustituyendo pieza…"), async () => {
+        const loaded = await catalogNodes(item);
+        const { document: next } = swapFurnitureLive(doc, action.nodeId, {
+          asset: loaded.nodes[0].asset,
+          name: item.name,
+          catalogId: item.id,
+          nodes: loaded.nodes.map(
+            ({ id: _id, parentId: _parent, ...rest }) => rest,
+          ),
+        });
+        state.commit((draft) => {
+          draft.nodes = next.nodes;
+          Object.assign(draft.resources, loaded.resources);
+        });
+      });
+      return;
+    }
+    try {
+      const next =
+        action.kind === "rotate"
+          ? rotateNodeLive(doc, action.nodeId, action.deltaDegrees, built.map)
+          : action.kind === "nudge"
+            ? nudgeNodeLive(doc, action.nodeId, action.dx, action.dz, built.map)
+            : applyLiveFinish(doc, action.nodeId, action.finishId, built.map);
+      state.commit((draft) => {
+        draft.nodes = next.nodes;
+      });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
   return (
     <main className="viewport">
       <PlacementBar {...props} />
@@ -129,6 +199,8 @@ export function SceneCanvas(props: Input) {
             d.selections[id] = value;
           })
         }
+        onLiveEdit={handleLiveEdit}
+        swapCandidates={swapCandidates}
         anchor={
           anchoring &&
           !dialog &&

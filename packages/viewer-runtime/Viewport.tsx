@@ -57,6 +57,10 @@ import {
 } from "../scene-core";
 import { WalkControls } from "./WalkControls";
 import { Immersive, type XRAction } from "./Immersive";
+import { CameraRail } from "./CameraRail";
+import type { XRSwapCandidate } from "./xr-panel";
+import type { LiveEditAction } from "../scene-core/live-edit";
+import { animateLiquidMaterials } from "../scene-core/physical-material";
 import { Placement, WallDrawing, type PlacementRequest } from "./Placement";
 import { SelectionControls } from "./SelectionControls";
 import { AnchorControls } from "./AnchorControls";
@@ -83,6 +87,9 @@ export type ViewMode = "scene" | "product" | "plan" | "walk";
 export interface ViewportProps {
   onGamepadView?: (direction: number) => void;
   onVariant?: (optionId: string, valueId: string) => void;
+  onLiveEdit?: (action: LiveEditAction) => void;
+  swapCandidates?: (nodeId: string) => XRSwapCandidate[];
+  activeViewId?: string | null;
   anchor?: { align: boolean; onDone: () => void };
   cameraJump?: CameraJump;
   onSaveView?: (
@@ -216,6 +223,11 @@ function Contents(props: ViewportProps) {
     if (dragging || draggingDimensions.current)
       dimensionGraphics.current?.preview(built.map);
     draggingDimensions.current = dragging;
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (animateLiquidMaterials(built.group, behaviorTime.current, reducedMotion))
+      invalidate();
     if (
       doc.nodes.some((n) => n.behavior) &&
       props.gesture?.owner !== "transform"
@@ -224,7 +236,7 @@ function Contents(props: ViewportProps) {
         built.group,
         behaviorTime.current,
         behaviorOverrides.current,
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        reducedMotion,
       );
       if (
         animating ||
@@ -760,6 +772,9 @@ function Contents(props: ViewportProps) {
         <Immersive
           document={doc}
           onVariant={props.onVariant}
+          onLiveEdit={props.onLiveEdit}
+          swapCandidates={props.swapCandidates}
+          onJumpView={props.onTourView}
           built={built}
           roomId={props.roomId}
           settings={props.navigationSettings ?? defaultNavigation}
@@ -1228,6 +1243,28 @@ export function Viewport(props: ViewportProps) {
           <div className="camera-extras">{props.children}</div>
         )}
       </nav>
+      {!xrActive && (props.document.views?.length ?? 0) > 0 && (
+        <CameraRail
+          views={
+            props.onTransforms
+              ? (props.document.views ?? [])
+              : (props.document.views ?? []).filter((v) => v.published)
+          }
+          activeId={props.activeViewId}
+          onSelect={(v) => {
+            setJump({
+              id: crypto.randomUUID(),
+              camera: v.camera,
+              floor:
+                v.mode === "walk"
+                  ? v.camera.position[1] - (props.eyeHeight ?? eyeHeight)
+                  : undefined,
+            });
+            setView(v.mode);
+            props.onTourView?.(v);
+          }}
+        />
+      )}
       {hint && (
         <div
           className={`gesture-hint ${viewMode === "walk" ? "walk-status" : ""}`}

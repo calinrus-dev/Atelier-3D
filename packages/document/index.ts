@@ -135,6 +135,13 @@ export const materialSchema = z.object({
     .regex(/^#[a-fA-F0-9]{6}$/)
     .optional(),
   attenuationDistance: z.number().min(0.001).max(100).optional(),
+  liquid: z
+    .object({
+      enabled: z.boolean(),
+      speed: z.number().min(0).max(5).optional(),
+      scale: z.number().min(0.2).max(20).optional(),
+    })
+    .optional(),
   emissive: z
     .string()
     .regex(/^#[a-fA-F0-9]{6}$/)

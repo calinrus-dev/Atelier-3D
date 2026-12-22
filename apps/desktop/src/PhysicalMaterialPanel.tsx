@@ -5,6 +5,7 @@ import {
   type MeshStandardMaterial,
 } from "three";
 import type { MaterialEdit } from "../../../packages/document";
+import { opticalMaterialPresets } from "../../../packages/scene-core/physical-material";
 import { NumberField } from "./Fields";
 import { ColorField } from "../../../packages/ui/ColorField";
 
@@ -24,22 +25,18 @@ export function PhysicalMaterialPanel({
       <summary>{uiText("Propiedades físicas")}</summary>
       <div className="inspector-actions">
         <button
-          onClick={() =>
-            change({
-              transmission: 0.96,
-              roughness: 0.08,
-              metalness: 0,
-              ior: 1.5,
-              thickness: 0.006,
-              clearcoat: 0,
-              anisotropy: 0,
-              sheenColor: "#000000",
-              attenuationColor: "#ffffff",
-              attenuationDistance: 10,
-            })
-          }
+          onClick={() => change(opticalMaterialPresets.architecturalGlass)}
         >
           {uiText("Vidrio")}
+        </button>
+        <button onClick={() => change(opticalMaterialPresets.clearWater)}>
+          {uiText("Agua clara")}
+        </button>
+        <button onClick={() => change(opticalMaterialPresets.poolWater)}>
+          {uiText("Agua estanque")}
+        </button>
+        <button onClick={() => change(opticalMaterialPresets.chromeMirror)}>
+          {uiText("Espejo / Cromo")}
         </button>
         <button
           onClick={() =>

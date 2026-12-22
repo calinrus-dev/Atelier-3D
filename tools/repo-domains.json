@@ -73,9 +73,10 @@
       "packages/viewer-runtime/Immersive.tsx",
       "packages/viewer-runtime/xr-capability.ts",
       "packages/viewer-runtime/xr-panel.ts",
+      "packages/scene-core/live-edit.ts",
       "apps/desktop/src/workspace/usePresentation.ts"
     ],
-    "tests": ["tests/xr-capability.test.ts"],
+    "tests": ["tests/xr-capability.test.ts", "tests/experience-1.5.test.ts"],
     "query": "Immersive requestSession diagnoseXR"
   },
   {
@@ -85,6 +86,7 @@
     "note": "Unificar perfiles de entrada conservando colisiones, selección, foco y comodidad del visitante.",
     "files": [
       "packages/viewer-runtime/CameraControls.tsx",
+      "packages/viewer-runtime/CameraRail.tsx",
       "packages/viewer-runtime/WalkControls.tsx",
       "packages/viewer-runtime/walking.ts",
       "packages/viewer-runtime/locomotion.ts",

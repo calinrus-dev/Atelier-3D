@@ -1,5 +1,7 @@
 import type { Project } from "../document";
-import { XRVariantPanel } from "./xr-panel";
+import { XRVariantPanel, type XRSwapCandidate } from "./xr-panel";
+import type { LiveEditAction } from "../scene-core/live-edit";
+import type { SavedView } from "./PlanNavigator";
 import { useEffect, useRef } from "react";
 import { useThree, useFrame } from "@react-three/fiber";
 import {
@@ -35,6 +37,9 @@ export function Immersive({
   built,
   document: doc,
   onVariant,
+  onLiveEdit,
+  swapCandidates,
+  onJumpView,
   roomId,
   onReady,
   onActive,
@@ -43,6 +48,9 @@ export function Immersive({
 }: {
   document: Project;
   onVariant?: (optionId: string, valueId: string) => void;
+  onLiveEdit?: (action: LiveEditAction) => void;
+  swapCandidates?: (nodeId: string) => XRSwapCandidate[];
+  onJumpView?: (view: SavedView) => void;
   built: BuiltScene | null;
   roomId?: string;
   onReady: (api: XRAction | null) => void;
@@ -57,17 +65,49 @@ export function Immersive({
   const variantPanel = useRef<XRVariantPanel | null>(null);
   const variantCallback = useRef(onVariant);
   variantCallback.current = onVariant;
+  const liveEditCallback = useRef(onLiveEdit);
+  liveEditCallback.current = onLiveEdit;
+  const swapCandidatesCallback = useRef(swapCandidates);
+  swapCandidatesCallback.current = swapCandidates;
+  const jumpViewCallback = useRef(onJumpView);
+  jumpViewCallback.current = onJumpView;
   useEffect(() => {
-    const panel = new XRVariantPanel(doc, (option, value) =>
-      variantCallback.current?.(option, value),
-    );
+    const panel = new XRVariantPanel(doc, {
+      chooseVariant: (option, value) =>
+        variantCallback.current?.(option, value),
+      liveEdit: (action) => liveEditCallback.current?.(action),
+      getSwapCandidates: (nodeId) =>
+        swapCandidatesCallback.current?.(nodeId) ?? [],
+      jumpView: (view) => {
+        const m = movement.current;
+        if (m) {
+          const [px, py, pz] = view.camera.position;
+          const [tx, , tz] = view.camera.target;
+          m.origin.set(px, Math.max(0, py - 1.65), pz);
+          m.yaw = Math.atan2(px - tx, pz - tz);
+          const q = new Quaternion().setFromAxisAngle(
+            new Vector3(0, 1, 0),
+            m.yaw,
+          );
+          gl.xr.setReferenceSpace(
+            m.reference.getOffsetReferenceSpace(
+              new XRRigidTransform(
+                { x: m.origin.x, y: m.origin.y, z: m.origin.z },
+                { x: q.x, y: q.y, z: q.z, w: q.w },
+              ).inverse,
+            ),
+          );
+        }
+        jumpViewCallback.current?.(view);
+      },
+    });
     variantPanel.current = panel;
     scene.add(panel.group);
     return () => {
       panel.dispose();
       variantPanel.current = null;
     };
-  }, [scene]);
+  }, [scene, gl]);
   useEffect(() => {
     variantPanel.current?.updateDocument(doc);
   }, [doc]);
@@ -351,7 +391,7 @@ export function Immersive({
             if (panelFirst) panel?.activate(panelHit.object as Mesh);
             else if (object) {
               onInteract(object.userData.atelierId);
-              if (onVariant)
+              if (onVariant || onLiveEdit || (doc.views?.length ?? 0) > 0)
                 panel?.open(object.userData.atelierId, eye, headRotation);
             }
             const actuator = source.gamepad.hapticActuators?.[0];
@@ -557,7 +597,11 @@ export function Immersive({
           object = object.parent ?? undefined;
         if (object) {
           interactCallback.current?.(object.userData.atelierId);
-          if (variantCallback.current) {
+          if (
+            variantCallback.current ||
+            liveEditCallback.current ||
+            jumpViewCallback.current
+          ) {
             const viewer = gl.xr.getCamera();
             panel?.open(
               object.userData.atelierId,

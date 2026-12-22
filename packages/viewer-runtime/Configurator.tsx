@@ -1,8 +1,16 @@
 import { t as uiText } from "../i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { descendants, type Project } from "../document";
 import { AssetCache } from "../scene-core";
-import { Viewport, type ViewMode } from "./Viewport";
+import {
+  LIVE_FINISHES,
+  applyLiveFinish,
+  editableFurnitureId,
+  nudgeNodeLive,
+  rotateNodeLive,
+  type LiveEditAction,
+} from "../scene-core/live-edit";
+import { Viewport, type BuiltScene, type ViewMode } from "./Viewport";
 import { furnitureSelection, containingRoom } from "../document/organization";
 import { ScenarioCompare } from "./ScenarioCompare";
 import { ARPanel } from "./ARPanel";
@@ -26,6 +34,9 @@ export function Configurator({
   offer?: ClientOffer;
 }) {
   const [doc, setDoc] = useState(scene);
+  const [liveEdits, setLiveEdits] = useState(0);
+  const [liveError, setLiveError] = useState("");
+  const builtRef = useRef<BuiltScene | null>(null);
   const [quotedId, setQuotedId] = useState("");
   const [readyQuote, setReadyQuote] = useState("");
   const quote = offer?.quotes.find((q) => q.scenarioId === quotedId);
@@ -76,6 +87,33 @@ export function Configurator({
     });
   };
   const options = quote ? [] : doc.options.filter((o) => o.published);
+  const editableId =
+    !quote && selected ? editableFurnitureId(doc, selected) : null;
+  const handleLiveEdit = (action: LiveEditAction) => {
+    const map = builtRef.current?.map;
+    if (!map) return;
+    try {
+      setDoc((current) => {
+        if (action.kind === "rotate")
+          return rotateNodeLive(current, action.nodeId, action.deltaDegrees, map);
+        if (action.kind === "nudge")
+          return nudgeNodeLive(current, action.nodeId, action.dx, action.dz, map);
+        if (action.kind === "finish")
+          return applyLiveFinish(current, action.nodeId, action.finishId, map);
+        return current;
+      });
+      setLiveEdits((n) => n + 1);
+      setLiveError("");
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : String(error));
+    }
+  };
+  const resetLiveEdits = () => {
+    setDoc(scene);
+    setLiveEdits(0);
+    setLiveError("");
+    setReset((v) => v + 1);
+  };
   const selectedIds = selected
     ? descendants(doc.nodes, selected)
     : new Set<string>();
@@ -99,9 +137,13 @@ export function Configurator({
               key={reset}
               cameraJump={jump}
               camera={jump?.camera}
+              activeViewId={activeView}
               onTourView={goToView}
               document={doc}
-              onReady={() => setReadyQuote(quotedId)}
+              onReady={(built) => {
+                builtRef.current = built;
+                setReadyQuote(quotedId);
+              }}
               onVariant={
                 quote
                   ? undefined
@@ -111,6 +153,7 @@ export function Configurator({
                         selections: { ...d.selections, [id]: value },
                       }))
               }
+              onLiveEdit={quote ? undefined : handleLiveEdit}
               onOpenXRBrowser={onOpenXRBrowser}
               cache={cache}
               selected={selected}
@@ -119,7 +162,7 @@ export function Configurator({
               onViewMode={setView}
               roomId={containingRoom(doc.nodes, selected)?.id}
             />
-            {selectedOptions.length > 0 && (
+            {(selectedOptions.length > 0 || editableId) && (
               <div className="floating-variants">
                 <button
                   className="variant-close"
@@ -155,6 +198,57 @@ export function Configurator({
                     </div>
                   </fieldset>
                 ))}
+                {editableId && (
+                  <>
+                    <fieldset>
+                      <legend>{uiText("Ajuste en vivo")}</legend>
+                      <div className="live-edit-row">
+                        {[-45, -15, 15, 45].map((deg) => (
+                          <button
+                            key={deg}
+                            type="button"
+                            onClick={() =>
+                              handleLiveEdit({
+                                kind: "rotate",
+                                nodeId: editableId,
+                                deltaDegrees: deg,
+                              })
+                            }
+                          >
+                            {deg > 0 ? `+${deg}°` : `${deg}°`}
+                          </button>
+                        ))}
+                        {liveEdits > 0 && (
+                          <button type="button" onClick={resetLiveEdits}>
+                            {uiText("Restablecer")}
+                          </button>
+                        )}
+                      </div>
+                    </fieldset>
+                    <fieldset>
+                      <legend>{uiText("Acabados rápidos")}</legend>
+                      <div className="swatches">
+                        {LIVE_FINISHES.map((finish) => (
+                          <button
+                            key={finish.id}
+                            type="button"
+                            onClick={() =>
+                              handleLiveEdit({
+                                kind: "finish",
+                                nodeId: editableId,
+                                finishId: finish.id,
+                              })
+                            }
+                          >
+                            <span style={{ background: finish.swatch }} />
+                            {finish.label}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                    {liveError && <small role="status">{liveError}</small>}
+                  </>
+                )}
               </div>
             )}
           </>

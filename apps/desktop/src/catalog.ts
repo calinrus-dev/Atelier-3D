@@ -28,6 +28,37 @@ export interface CatalogItem {
   sha256?: string;
   bytes?: number;
 }
+/** Alternatives a person would accept in the same spot: same use, same mount,
+ * closest in size first. A rug is no replacement for a sofa. */
+export function similarItems(
+  items: readonly CatalogItem[],
+  current: CatalogItem,
+  limit = 16,
+) {
+  const distance = (item: CatalogItem) =>
+    item.dimensions.reduce(
+      (sum, size, axis) =>
+        sum +
+        Math.abs(
+          Math.log(
+            Math.max(0.02, size) / Math.max(0.02, current.dimensions[axis]),
+          ),
+        ),
+      0,
+    );
+  return items
+    .filter(
+      (i) =>
+        i.id !== current.id &&
+        i.category === current.category &&
+        i.mount === current.mount,
+    )
+    .map((item) => ({ item, score: distance(item) }))
+    .filter(({ score }) => score < 2)
+    .sort((a, b) => a.score - b.score)
+    .slice(0, limit)
+    .map(({ item }) => item);
+}
 let catalogPromise: Promise<CatalogItem[]> | undefined;
 export function catalog() {
   return (catalogPromise ??= fetch("./catalog/manifest.json")

@@ -8,13 +8,19 @@ export function CameraRail({
   views,
   activeId,
   onSelect,
+  playing = false,
+  onPlay,
+  disabled = false,
 }: {
   views: readonly SavedView[];
   activeId?: string | null;
   onSelect: (view: SavedView) => void;
+  playing?: boolean;
+  onPlay?: () => void;
+  disabled?: boolean;
 }) {
   useEffect(() => {
-    if (!views.length) return;
+    if (!views.length || disabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
         return;
@@ -35,7 +41,7 @@ export function CameraRail({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [views, onSelect]);
+  }, [views, onSelect, disabled]);
 
   if (!views.length) return null;
 
@@ -54,8 +60,30 @@ export function CameraRail({
     <nav
       className="camera-rail"
       aria-label={uiText("Cámaras de la escena")}
+      inert={disabled}
       onPointerDown={(e) => e.stopPropagation()}
     >
+      {views.length > 1 && onPlay && (
+        <button
+          type="button"
+          data-guided-tour
+          className="camera-rail-step"
+          aria-pressed={playing}
+          aria-label={
+            playing
+              ? uiText("Detener recorrido guiado")
+              : uiText("Recorrido guiado")
+          }
+          title={
+            playing
+              ? uiText("Detener recorrido guiado")
+              : uiText("Recorrido guiado")
+          }
+          onClick={onPlay}
+        >
+          {playing ? "❚❚" : "▶"}
+        </button>
+      )}
       {views.length > 1 && (
         <button
           type="button"
@@ -74,11 +102,7 @@ export function CameraRail({
             type="button"
             className="camera-rail-item"
             aria-pressed={activeId === view.id}
-            title={
-              index < 9
-                ? `${view.name} (${index + 1})`
-                : view.name
-            }
+            title={index < 9 ? `${view.name} (${index + 1})` : view.name}
             onClick={() => onSelect(view)}
           >
             {index < 9 && <span className="camera-rail-key">{index + 1}</span>}

@@ -11,7 +11,13 @@ import {
 } from "../scene-core/floor-plan";
 
 export type SavedView = NonNullable<Project["views"]>[number];
-export type CameraJump = { id: string; camera: CameraState; floor?: number };
+export type CameraJump = {
+  id: string;
+  camera: CameraState;
+  floor?: number;
+  /** Skip the glide, for example when a headset has just come off. */
+  instant?: boolean;
+};
 export function planRooms(doc: Project, built: BuiltScene) {
   built.group.updateMatrixWorld(true);
   const rooms: FloorPlanPatch[] = doc.nodes

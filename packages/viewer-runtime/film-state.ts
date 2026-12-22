@@ -4,7 +4,7 @@ import type { Shot, FilmEvent } from "../document/film";
 import { validateFilmEvent } from "../document/film";
 import { applyMaterial, type buildScene } from "../scene-core";
 import { applyBehaviors } from "../scene-core/behaviors";
-type Built = Awaited<ReturnType<typeof buildScene>>;
+type Built = Omit<Awaited<ReturnType<typeof buildScene>>, "updateMaterials">;
 type Timed = { time: number; event: FilmEvent };
 const smooth = (t: number) => {
   const v = Math.max(0, Math.min(1, t));

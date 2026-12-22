@@ -1,4 +1,7 @@
+import { t as uiText } from "../i18n";
+import { z } from "zod";
 import {
+  Box3,
   Euler,
   MathUtils,
   Matrix4,
@@ -14,149 +17,227 @@ import {
   type SceneNode,
 } from "../document";
 import { cloneData } from "../document/clone";
+import { shareUnchanged } from "../document/share";
 import {
   architectureIds,
   furnitureSelection,
   roomRoots,
 } from "../document/organization";
-import { transformLocked } from "../document/selection";
-import { applyEditorTransaction } from "./automation";
+import { removeNodes, transformLocked } from "../document/selection";
+import { applyEditorTransaction, type EditorTransaction } from "./automation";
+import { createPlacementValidator } from "./constraints";
 import { opticalMaterialPresets } from "./physical-material";
+import { surfacePresets } from "./surfaces";
 
+export type LiveTargetKind = "furniture" | "floor" | "wall" | "ceiling";
+export interface LiveTarget {
+  id: string;
+  kind: LiveTargetKind;
+  /** Architecture and locked pieces take finishes, but stay where they are. */
+  movable: boolean;
+}
 export interface LiveFinishPreset {
   id: string;
+  /** Spanish source text; translate when shown, the locale can change later. */
   label: string;
   swatch: string;
+  targets: readonly LiveTargetKind[];
   patch: MaterialEdit;
 }
 
+const furniture = ["furniture"] as const;
+const finish = (
+  id: string,
+  label: string,
+  swatch: string,
+  patch: MaterialEdit,
+): LiveFinishPreset => ({
+  id,
+  label,
+  swatch,
+  targets: furniture,
+  patch: { color: swatch, metalness: 0, ...patch },
+});
+const velvet = (id: string, label: string, swatch: string, sheen: string) =>
+  finish(id, label, swatch, {
+    surface: "velvet",
+    roughness: 0.82,
+    sheenColor: sheen,
+    sheenRoughness: 0.52,
+  });
+const leather = (id: string, label: string, swatch: string) =>
+  finish(id, label, swatch, {
+    surface: "leather",
+    tileSize: 0.15,
+    roughness: 0.44,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.4,
+  });
+const lacquer = (id: string, label: string, swatch: string) =>
+  finish(id, label, swatch, {
+    surface: "smooth",
+    roughness: 0.3,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.18,
+  });
+const metal = (id: string, label: string, swatch: string, roughness: number) =>
+  finish(id, label, swatch, { surface: "smooth", roughness, metalness: 1 });
+const paint = (
+  id: string,
+  label: string,
+  swatch: string,
+): LiveFinishPreset => ({
+  id,
+  label,
+  swatch,
+  targets: ["wall", "ceiling"],
+  patch: { surface: "paint", color: swatch, roughness: 0.88, metalness: 0 },
+});
+const covering = (id: string, targets: LiveTargetKind[]): LiveFinishPreset => {
+  const preset = surfacePresets.find((p) => p.id === id)!;
+  return {
+    id: "surface-" + id,
+    label: preset.name,
+    swatch: preset.color,
+    targets,
+    patch: {
+      surface: preset.id,
+      color: preset.color,
+      roughness: preset.roughness,
+      tileSize: preset.tileSize,
+      metalness: 0,
+    },
+  };
+};
+
+/** A finish is the whole look of a surface: applying one replaces the last. */
 export const LIVE_FINISHES: readonly LiveFinishPreset[] = [
-  {
-    id: "linen",
-    label: "Lino natural",
-    swatch: "#d8cfc0",
-    patch: {
-      color: "#d8cfc0",
-      roughness: 0.88,
-      metalness: 0,
-      transmission: 0,
-      clearcoat: 0,
-      sheenColor: "#e6dfd2",
-      sheenRoughness: 0.72,
-      liquid: { enabled: false },
-    },
-  },
-  {
-    id: "velvet-green",
-    label: "Terciopelo verde",
-    swatch: "#355e4b",
-    patch: {
-      color: "#355e4b",
-      roughness: 0.82,
-      metalness: 0,
-      transmission: 0,
-      clearcoat: 0,
-      sheenColor: "#6ca68a",
-      sheenRoughness: 0.52,
-      liquid: { enabled: false },
-    },
-  },
-  {
-    id: "cognac-leather",
-    label: "Cuero coñac",
-    swatch: "#8c4e2a",
-    patch: {
-      color: "#8c4e2a",
-      roughness: 0.42,
-      metalness: 0,
-      transmission: 0,
-      clearcoat: 0.35,
-      clearcoatRoughness: 0.38,
-      sheenColor: "#000000",
-      liquid: { enabled: false },
-    },
-  },
-  {
-    id: "oak",
-    label: "Roble natural",
-    swatch: "#b88d5c",
-    patch: {
-      color: "#b88d5c",
-      roughness: 0.56,
-      metalness: 0,
-      transmission: 0,
-      clearcoat: 0.12,
-      clearcoatRoughness: 0.45,
-      sheenColor: "#000000",
-      liquid: { enabled: false },
-    },
-  },
-  {
-    id: "walnut",
-    label: "Nogal oscuro",
-    swatch: "#5a3d2b",
-    patch: {
-      color: "#5a3d2b",
-      roughness: 0.48,
-      metalness: 0,
-      transmission: 0,
-      clearcoat: 0.18,
-      clearcoatRoughness: 0.35,
-      sheenColor: "#000000",
-      liquid: { enabled: false },
-    },
-  },
-  {
-    id: "marble",
-    label: "Mármol claro",
-    swatch: "#e9e6df",
-    patch: {
-      color: "#e9e6df",
-      roughness: 0.16,
-      metalness: 0,
-      transmission: 0,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.1,
-      sheenColor: "#000000",
-      liquid: { enabled: false },
-    },
-  },
-  {
-    id: "brushed-metal",
-    label: "Metal cepillado",
-    swatch: "#b8c0c8",
-    patch: {
-      color: "#b8c0c8",
-      roughness: 0.24,
-      metalness: 1,
-      transmission: 0,
-      clearcoat: 0,
-      anisotropy: 0.75,
-      sheenColor: "#000000",
-      liquid: { enabled: false },
-    },
-  },
+  finish("linen", "Lino natural", "#d8cfc0", {
+    surface: "linen",
+    roughness: 0.9,
+    sheenColor: "#e6dfd2",
+    sheenRoughness: 0.72,
+  }),
+  finish("linen-grey", "Lino gris", "#9a9a96", {
+    surface: "linen",
+    roughness: 0.9,
+    sheenColor: "#c8c8c4",
+    sheenRoughness: 0.72,
+  }),
+  velvet("velvet-green", "Terciopelo verde", "#355e4b", "#6ca68a"),
+  velvet("velvet-blue", "Terciopelo azul", "#2f4668", "#7d9cc8"),
+  velvet("velvet-terracotta", "Terciopelo teja", "#a4523a", "#d99a80"),
+  leather("cognac-leather", "Cuero coñac", "#8c4e2a"),
+  leather("black-leather", "Cuero negro", "#3a3531"),
+  finish("oak", "Roble natural", "#b88d5c", {
+    surface: "oak",
+    roughness: 0.56,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.45,
+  }),
+  finish("walnut", "Nogal oscuro", "#5a3d2b", {
+    surface: "oak",
+    roughness: 0.48,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.35,
+  }),
+  lacquer("lacquer-white", "Laca blanca", "#f1efe9"),
+  lacquer("lacquer-black", "Laca negra", "#1d1f21"),
+  finish("marble", "Mármol claro", "#e9e6df", {
+    surface: "marble",
+    roughness: 0.16,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.1,
+  }),
+  metal("brushed-metal", "Metal cepillado", "#b8c0c8", 0.3),
+  metal("brass", "Latón", "#c5a15a", 0.26),
+  metal("black-metal", "Metal negro", "#2b2d30", 0.5),
   {
     id: "glass",
     label: "Cristal",
     swatch: "#cbe6ee",
-    patch: opticalMaterialPresets.architecturalGlass,
+    targets: furniture,
+    patch: { ...opticalMaterialPresets.architecturalGlass, surface: "smooth" },
   },
-  {
-    id: "water",
-    label: "Agua clara",
-    swatch: "#7dd4e4",
-    patch: opticalMaterialPresets.clearWater,
-  },
+  paint("paint-white", "Blanco roto", "#efece4"),
+  paint("paint-sand", "Arena", "#d8c7ad"),
+  paint("paint-sage", "Salvia", "#a3ae98"),
+  paint("paint-clay", "Arcilla", "#bd8468"),
+  paint("paint-blue", "Azul humo", "#7f93a3"),
+  paint("paint-night", "Azul noche", "#2f3b4c"),
+  covering("oak", ["floor"]),
+  covering("parquet", ["floor"]),
+  covering("terrazzo", ["floor"]),
+  covering("tiles", ["floor", "wall"]),
+  covering("marble", ["floor", "wall"]),
+  covering("concrete", ["floor", "wall"]),
+  covering("carpet", ["floor"]),
+  covering("stone", ["floor", "wall"]),
+  covering("plaster", ["wall", "ceiling"]),
+  covering("brick", ["wall"]),
+];
+export const liveFinishesFor = (kind: LiveTargetKind) =>
+  LIVE_FINISHES.filter((f) => f.targets.includes(kind));
+
+/** Tint only: keeps the current texture, sheen and roughness. */
+export const LIVE_COLORS: readonly string[] = [
+  "#f4f1ea",
+  "#d9cfbf",
+  "#b5a48c",
+  "#8a7862",
+  "#5b4a3c",
+  "#2b2927",
+  "#c9c9c5",
+  "#8d9396",
+  "#4b5258",
+  "#a9b79f",
+  "#6f8567",
+  "#355e4b",
+  "#a7bccb",
+  "#5f7f9b",
+  "#2f4668",
+  "#e0b9a4",
+  "#c4714f",
+  "#8a3b32",
+  "#e3c26f",
+  "#7a5c86",
 ];
 
-export type LiveEditAction =
-  | { kind: "rotate"; nodeId: string; deltaDegrees: number }
-  | { kind: "nudge"; nodeId: string; dx: number; dz: number }
-  | { kind: "finish"; nodeId: string; finishId: string }
-  | { kind: "swap"; nodeId: string; replacementId: string };
+const id = z.string().min(1).max(180),
+  metres = z.number().finite().min(-1000).max(1000),
+  part = z.string().min(1).max(360).optional();
+/** Serializable contract shared by the headset, the web page and the editor. */
+export const liveEditActionSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("rotate"),
+    nodeId: id,
+    deltaDegrees: z.number().finite().min(-360).max(360),
+  }),
+  z.object({ kind: z.literal("nudge"), nodeId: id, dx: metres, dz: metres }),
+  z.object({
+    kind: z.literal("place"),
+    nodeId: id,
+    /** Metres, in the coordinates of the piece's parent. */
+    position: z.tuple([metres, metres, metres]),
+    yaw: z.number().finite().min(-360).max(360),
+  }),
+  z.object({ kind: z.literal("finish"), nodeId: id, finishId: id, part }),
+  z.object({
+    kind: z.literal("color"),
+    nodeId: id,
+    color: z.string().regex(/^#[a-fA-F0-9]{6}$/),
+    part,
+  }),
+  z.object({ kind: z.literal("restore"), nodeId: id, part }),
+  z.object({ kind: z.literal("hide"), nodeId: id }),
+  z.object({ kind: z.literal("swap"), nodeId: id, replacementId: id }),
+]);
+export type LiveEditAction = z.infer<typeof liveEditActionSchema>;
 
-export function editableFurnitureId(doc: Project, rawId: string): string | null {
+export function editableFurnitureId(
+  doc: Project,
+  rawId: string,
+): string | null {
   const targetId = furnitureSelection(doc.nodes, rawId) ?? rawId;
   const node = doc.nodes.find((n) => n.id === targetId);
   if (!node || node.roomConfig || node.surfaceRole) return null;
@@ -166,6 +247,130 @@ export function editableFurnitureId(doc: Project, rawId: string): string | null 
   return node.id;
 }
 
+/** What pointing at a mesh means: a whole piece, or one floor, wall or ceiling. */
+export function liveTarget(
+  doc: Project,
+  rawId: string,
+  map: Map<string, Object3D>,
+): LiveTarget | null {
+  const movable = editableFurnitureId(doc, rawId);
+  if (movable) return { id: movable, kind: "furniture", movable: true };
+  const node = doc.nodes.find((n) => n.id === rawId);
+  if (!node || node.roomConfig || node.referenceImage) return null;
+  if (!architectureIds(doc.nodes).has(node.id)) {
+    const root = furnitureSelection(doc.nodes, rawId) ?? rawId;
+    if (roomRoots(doc.nodes).some((r) => r.id === root)) return null;
+    return { id: root, kind: "furniture", movable: false };
+  }
+  const object = map.get(node.id);
+  if (!(object instanceof Mesh)) return null;
+  const surface = (kind: LiveTargetKind) => ({
+    id: node.id,
+    kind,
+    movable: false,
+  });
+  switch (node.surfaceRole) {
+    case "floor":
+    case "ceiling":
+      return surface(node.surfaceRole);
+    case "door":
+    case "stairs":
+      return surface("furniture");
+    case undefined: {
+      // Imported rooms carry no roles; a slab is wider than it is tall.
+      const size = new Box3().setFromObject(object);
+      const extent = size.getSize(new Vector3());
+      if (extent.y > Math.min(extent.x, extent.z) * 0.6) return surface("wall");
+      return surface(size.min.y < 1.2 ? "floor" : "ceiling");
+    }
+    default:
+      return surface("wall");
+  }
+}
+
+export interface LivePart {
+  key: string;
+  label: string;
+  slots: { id: string; slot: number }[];
+}
+const partNames: [RegExp, string][] = [
+  [/cushion|pillow|coj[ií]n/i, "Cojines"],
+  [/\blegs?\b|legs?_|patas?|\bfeet\b|\bfoot\b/i, "Patas"],
+  [
+    /fabric|linen|lino|velvet|carpet|textil|tela|tapic|cloth|upholst|leather|cuero/i,
+    "Tapicería",
+  ],
+  [/wood|oak|walnut|roble|nogal|madera|pine|timber/i, "Madera"],
+  [/glass|cristal|vidrio/i, "Cristal"],
+  [/metal|brass|steel|chrome|iron|lat[oó]n|acero|gold/i, "Metal"],
+  [/marble|stone|m[aá]rmol|piedra/i, "Piedra"],
+  [/lamp|shade|pantalla/i, "Pantalla"],
+  [/plant|leaf|leaves|hoja/i, "Planta"],
+];
+const partName = (text: string) => {
+  const name = partNames.find(([pattern]) => pattern.test(text))?.[1];
+  return name && uiText(name);
+};
+const slotKey = (mesh: Mesh, id: string, slot: number) => {
+  const material = Array.isArray(mesh.material)
+    ? mesh.material[slot]
+    : mesh.material;
+  // Material names survive cloning, publishing and in-place finish changes.
+  return material?.name.trim() || `${id}:${slot}`;
+};
+/** Surfaces that share a material change together: every leg, every cushion. */
+export function liveParts(
+  doc: Project,
+  rootId: string,
+  map: Map<string, Object3D>,
+): LivePart[] {
+  const parts = new Map<string, LivePart & { names: string[] }>();
+  const ids = architectureIds(doc.nodes).has(rootId)
+    ? new Set([rootId])
+    : descendants(doc.nodes, rootId);
+  for (const node of doc.nodes) {
+    if (!ids.has(node.id)) continue;
+    const mesh = map.get(node.id);
+    if (!(mesh instanceof Mesh)) continue;
+    const count = Array.isArray(mesh.material) ? mesh.material.length : 1;
+    for (let slot = 0; slot < count; slot++) {
+      const key = slotKey(mesh, node.id, slot);
+      const entry = parts.get(key) ?? { key, label: "", slots: [], names: [] };
+      entry.slots.push({ id: node.id, slot });
+      entry.names.push(node.name);
+      parts.set(key, entry);
+    }
+  }
+  const used = new Map<string, number>();
+  return [...parts.values()].map(({ names, ...entry }, index) => {
+    const byMesh = new Set(names.map(partName));
+    const own = entry.key.includes(":") ? "" : entry.key.replace(/[_-]+/g, " ");
+    const base =
+      (byMesh.size === 1 ? [...byMesh][0] : undefined) ??
+      partName(own) ??
+      (own ||
+        (names.length === 1 && names[0]) ||
+        uiText("Parte {0}", [index + 1]));
+    const repeat = (used.get(base) ?? 0) + 1;
+    used.set(base, repeat);
+    return { ...entry, label: repeat > 1 ? `${base} ${repeat}` : base };
+  });
+}
+/** The part under a ray hit, so the panel opens on what was pointed at. */
+export function livePartAt(
+  hit: { object: Object3D; face?: { materialIndex: number } | null },
+  map: Map<string, Object3D>,
+): string | undefined {
+  let object: Object3D | null = hit.object;
+  while (object && map.get(object.userData.atelierId) !== object)
+    object = object.parent;
+  if (!(object instanceof Mesh)) return undefined;
+  const slot = Array.isArray(object.material)
+    ? (hit.face?.materialIndex ?? 0)
+    : 0;
+  return slotKey(object, object.userData.atelierId, slot);
+}
+
 export function currentNodeYawDegrees(node: SceneNode): number {
   const pos = new Vector3();
   const rot = new Quaternion();
@@ -173,25 +378,101 @@ export function currentNodeYawDegrees(node: SceneNode): number {
   new Matrix4().fromArray(node.matrix).decompose(pos, rot, scale);
   return MathUtils.radToDeg(new Euler().setFromQuaternion(rot, "YXZ").y);
 }
+const wrapDegrees = (angle: number) =>
+  ((((angle + 180) % 360) + 360) % 360) - 180;
 
-/** Rotate a furniture node in place via the shared atomic editor transaction contract. */
+function movable(doc: Project, rawId: string, message: string) {
+  const targetId = editableFurnitureId(doc, rawId);
+  if (!targetId) throw Error(message);
+  return doc.nodes.find((n) => n.id === targetId)!;
+}
+/** Turning a sofa against a wall, or swapping it for a deeper one, eases it off
+ * the wall instead of refusing. Throws the first reason when nothing fits. */
+export function settle(
+  validate: (matrices: Record<string, number[]>) => void,
+  nodeId: string,
+  matrix: Matrix4,
+  reach = 0.7,
+) {
+  let reason: unknown;
+  const attempt = (candidate: Matrix4) => {
+    try {
+      validate({ [nodeId]: candidate.toArray() });
+      return true;
+    } catch (error) {
+      reason ??= error;
+      return false;
+    }
+  };
+  if (attempt(matrix)) return matrix;
+  const origin = new Vector3().setFromMatrixPosition(matrix);
+  for (let radius = 0.05; radius <= reach; radius += radius < 0.3 ? 0.05 : 0.1)
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4,
+        candidate = matrix
+          .clone()
+          .setPosition(
+            origin.x + Math.cos(angle) * radius,
+            origin.y,
+            origin.z + Math.sin(angle) * radius,
+          );
+      if (attempt(candidate)) return candidate;
+    }
+  throw reason;
+}
+const poseTransaction = (
+  nodeId: string,
+  position: Vector3,
+  yaw: number,
+): EditorTransaction => ({
+  version: 1,
+  operations: [
+    {
+      type: "transform",
+      id: nodeId,
+      position: position.toArray(),
+      yaw: wrapDegrees(yaw),
+    },
+  ],
+});
+
+/** Rotate a furniture piece about its own centre, never about a stray origin. */
 export function rotateNodeLive(
   doc: Project,
   rawId: string,
   deltaDegrees: number,
   map: Map<string, Object3D>,
 ): Project {
-  const targetId = editableFurnitureId(doc, rawId);
-  if (!targetId) throw Error("El elemento seleccionado no se puede girar.");
-  const node = doc.nodes.find((n) => n.id === targetId)!;
-  const rawYaw = currentNodeYawDegrees(node) + deltaDegrees;
-  const normalized = ((((rawYaw + 180) % 360) + 360) % 360) - 180;
+  const node = movable(
+    doc,
+    rawId,
+    uiText("El elemento seleccionado no se puede girar."),
+  );
+  const matrix = new Matrix4().fromArray(node.matrix),
+    pivot = new Vector3().setFromMatrixPosition(matrix),
+    object = map.get(node.id);
+  if (object) {
+    object.updateWorldMatrix(true, true);
+    const bounds = new Box3().setFromObject(object);
+    if (!bounds.isEmpty()) {
+      const center = bounds.getCenter(new Vector3());
+      if (object.parent) object.parent.worldToLocal(center);
+      pivot.set(center.x, pivot.y, center.z);
+    }
+  }
+  const turned = new Matrix4()
+    .makeTranslation(pivot)
+    .multiply(new Matrix4().makeRotationY(MathUtils.degToRad(deltaDegrees)))
+    .multiply(new Matrix4().makeTranslation(pivot.clone().negate()))
+    .multiply(matrix);
+  const settled = settle(createPlacementValidator(doc, map), node.id, turned);
   return applyEditorTransaction(
     doc,
-    {
-      version: 1,
-      operations: [{ type: "transform", id: targetId, yaw: normalized }],
-    },
+    poseTransaction(
+      node.id,
+      new Vector3().setFromMatrixPosition(settled),
+      currentNodeYawDegrees(node) + deltaDegrees,
+    ),
     map,
   ).document;
 }
@@ -204,8 +485,11 @@ export function nudgeNodeLive(
   dz: number,
   map: Map<string, Object3D>,
 ): Project {
-  const targetId = editableFurnitureId(doc, rawId);
-  if (!targetId) throw Error("El elemento seleccionado no se puede mover.");
+  const node = movable(
+    doc,
+    rawId,
+    uiText("El elemento seleccionado no se puede mover."),
+  );
   return applyEditorTransaction(
     doc,
     {
@@ -213,7 +497,7 @@ export function nudgeNodeLive(
       operations: [
         {
           type: "move",
-          id: targetId,
+          id: node.id,
           delta: [dx, 0, dz],
           unit: "m",
           space: "world",
@@ -224,102 +508,233 @@ export function nudgeNodeLive(
   ).document;
 }
 
-/** Apply a live finish preset to every editable mesh slot belonging to a furniture item. */
+/** Drop a dragged piece at an exact pose, validated like any other edit. */
+export function placeNodeLive(
+  doc: Project,
+  rawId: string,
+  position: readonly [number, number, number],
+  yaw: number,
+  map: Map<string, Object3D>,
+): Project {
+  const node = movable(
+    doc,
+    rawId,
+    uiText("El elemento seleccionado no se puede mover."),
+  );
+  return applyEditorTransaction(
+    doc,
+    poseTransaction(node.id, new Vector3(...position), yaw),
+    map,
+  ).document;
+}
+
+function targetSlots(
+  doc: Project,
+  rawId: string,
+  map: Map<string, Object3D>,
+  partKey?: string,
+) {
+  const target = liveTarget(doc, rawId, map);
+  const parts = target ? liveParts(doc, target.id, map) : [];
+  const slots = parts
+    .filter((p) => !partKey || p.key === partKey)
+    .flatMap((p) => p.slots);
+  if (!target || !slots.length)
+    throw Error(
+      uiText("No hay superficies editables en la pieza seleccionada."),
+    );
+  return { target, slots };
+}
+function dressSlots(
+  doc: Project,
+  slots: LivePart["slots"],
+  value: (current: MaterialEdit | undefined) => MaterialEdit,
+  map: Map<string, Object3D>,
+) {
+  let next = doc;
+  // The transaction schema caps each batch; the result is still one commit.
+  for (let start = 0; start < slots.length; start += 100)
+    next = applyEditorTransaction(
+      next,
+      {
+        version: 1,
+        operations: slots.slice(start, start + 100).map(({ id, slot }) => ({
+          type: "material",
+          id,
+          slot,
+          replace: true,
+          value: value(
+            next.nodes.find((n) => n.id === id)?.materials[String(slot)],
+          ),
+        })),
+      },
+      map,
+    ).document;
+  return next;
+}
+
+/** Dress one part, or the whole piece when no part is given. */
 export function applyLiveFinish(
   doc: Project,
   rawId: string,
   finishId: string,
   map: Map<string, Object3D>,
+  partKey?: string,
 ): Project {
-  const finish = LIVE_FINISHES.find((f) => f.id === finishId);
-  if (!finish) throw Error(`Acabado desconocido: ${finishId}`);
-  const rootId = furnitureSelection(doc.nodes, rawId) ?? rawId;
-  const ids = descendants(doc.nodes, rootId);
-  const operations: {
-    type: "material";
-    id: string;
-    slot: number;
-    value: MaterialEdit;
-  }[] = [];
-
-  for (const id of ids) {
-    const obj = map.get(id);
-    if (!(obj instanceof Mesh)) continue;
-    const count = Array.isArray(obj.material) ? obj.material.length : 1;
-    for (let slot = 0; slot < count; slot++) {
-      operations.push({
-        type: "material",
-        id,
-        slot,
-        value: finish.patch,
-      });
-      if (operations.length >= 100) break;
-    }
-    if (operations.length >= 100) break;
-  }
-
-  if (!operations.length)
-    throw Error("No hay mallas editables en la pieza seleccionada.");
-
-  return applyEditorTransaction(
+  const preset = LIVE_FINISHES.find((f) => f.id === finishId);
+  if (!preset) throw Error(uiText("Acabado desconocido: {0}", [finishId]));
+  const { slots } = targetSlots(doc, rawId, map, partKey);
+  // Replacing also drops the previous supplier line and custom texture: they
+  // described the old finish.
+  return dressSlots(doc, slots, () => cloneData(preset.patch), map);
+}
+export function applyLiveColor(
+  doc: Project,
+  rawId: string,
+  color: string,
+  map: Map<string, Object3D>,
+  partKey?: string,
+): Project {
+  const { slots } = targetSlots(doc, rawId, map, partKey);
+  return dressSlots(
     doc,
-    { version: 1, operations },
+    slots,
+    (current) => {
+      const next = { ...current, color };
+      delete next.supply;
+      return next;
+    },
     map,
-  ).document;
+  );
 }
 
-export interface SwapReplacement {
-  asset: string;
-  name: string;
-  catalogId?: string;
-  nodes: Omit<SceneNode, "id" | "parentId">[];
+/** One entry point for every host. Swaps need assets, so hosts resolve those.
+ * Whatever the edit does not touch keeps its identity. */
+export function applyLiveEdit(
+  doc: Project,
+  input: LiveEditAction,
+  map: Map<string, Object3D>,
+  /** The authored state that "restore" goes back to. */
+  base: Project = doc,
+): Project {
+  return shareUnchanged(doc, edited(doc, input, map, base));
+}
+function edited(
+  doc: Project,
+  input: LiveEditAction,
+  map: Map<string, Object3D>,
+  base: Project,
+): Project {
+  const action = liveEditActionSchema.parse(input);
+  switch (action.kind) {
+    case "rotate":
+      return rotateNodeLive(doc, action.nodeId, action.deltaDegrees, map);
+    case "nudge":
+      return nudgeNodeLive(doc, action.nodeId, action.dx, action.dz, map);
+    case "place":
+      return placeNodeLive(
+        doc,
+        action.nodeId,
+        action.position,
+        action.yaw,
+        map,
+      );
+    case "finish":
+      return applyLiveFinish(
+        doc,
+        action.nodeId,
+        action.finishId,
+        map,
+        action.part,
+      );
+    case "color":
+      return applyLiveColor(doc, action.nodeId, action.color, map, action.part);
+    case "restore": {
+      const { slots } = targetSlots(doc, action.nodeId, map, action.part);
+      const next = cloneData(doc);
+      for (const { id, slot } of slots) {
+        const node = next.nodes.find((n) => n.id === id)!,
+          key = String(slot),
+          original = base.nodes.find((n) => n.id === id)?.materials[key];
+        if (base !== doc && original) node.materials[key] = cloneData(original);
+        else delete node.materials[key];
+      }
+      return next;
+    }
+    case "hide": {
+      const node = movable(
+        doc,
+        action.nodeId,
+        uiText("El elemento seleccionado no se puede ocultar."),
+      );
+      const next = cloneData(doc);
+      next.nodes.find((n) => n.id === node.id)!.visible = false;
+      return next;
+    }
+    case "swap":
+      throw Error(uiText("Esta vista no incluye piezas de sustitución."));
+  }
 }
 
-/** Replace a furniture root in place while preserving room parent, position, and orientation. */
+/** Replace a furniture root in place. The incoming graph keeps its hierarchy,
+ * inner transforms and real size; the outgoing piece only lends its place. */
 export function swapFurnitureLive(
   doc: Project,
   rawId: string,
-  replacement: SwapReplacement,
+  replacement: { nodes: SceneNode[]; resources?: Project["resources"] },
 ): { document: Project; newRootId: string } {
-  const targetId = editableFurnitureId(doc, rawId);
-  if (!targetId) throw Error("El elemento seleccionado no se puede sustituir.");
-  if (!replacement.nodes.length)
-    throw Error("La pieza de sustitución no contiene nodos.");
-
+  const roots = replacement.nodes.filter((n) => !n.parentId);
+  if (roots.length !== 1)
+    throw Error(
+      uiText(
+        "Para sustituir, guarda la selección como una única pieza o grupo.",
+      ),
+    );
   const next = cloneData(doc);
-  const target = next.nodes.find((n) => n.id === targetId);
-  if (!target) throw Error("No existe la pieza seleccionada.");
-
-  const removeIds = descendants(next.nodes, targetId);
-  const preservedParent = target.parentId;
-  const preservedMatrix = [...target.matrix];
-  const preservedLevel = target.levelId;
-
-  next.nodes = next.nodes.filter((n) => !removeIds.has(n.id));
-
-  const newRootId = targetId;
-  const rootTemplate = replacement.nodes[0];
-  next.nodes.push({
-    ...cloneData(rootTemplate),
-    id: newRootId,
-    parentId: preservedParent,
-    name: replacement.name,
-    asset: replacement.asset,
-    catalogId: replacement.catalogId ?? rootTemplate.catalogId,
-    matrix: preservedMatrix,
-    levelId: preservedLevel ?? rootTemplate.levelId,
-  });
-
-  for (let i = 1; i < replacement.nodes.length; i++) {
-    const child = cloneData(replacement.nodes[i]);
-    next.nodes.push({
-      ...child,
-      id: `${newRootId}:part:${i}`,
-      parentId: newRootId,
-      asset: replacement.asset,
-      levelId: preservedLevel ?? child.levelId,
-    });
-  }
-
-  return { document: next, newRootId };
+  const old = next.nodes.find((n) => n.id === rawId);
+  if (!old)
+    throw Error(uiText("El elemento seleccionado no se puede sustituir."));
+  removeNodes(
+    next,
+    [...descendants(next.nodes, old.id)].filter((id) => id !== old.id),
+  );
+  next.nodes = next.nodes.filter((n) => n.id !== old.id);
+  // Variants of the old piece point at surfaces that no longer exist.
+  next.options = next.options.filter((o) => o.nodeId !== old.id);
+  next.selections = Object.fromEntries(
+    Object.entries(next.selections).filter(([id]) =>
+      next.options.some((o) => o.id === id),
+    ),
+  );
+  const mapping = new Map(
+    replacement.nodes.map((n) => [
+      n.id,
+      n.id === roots[0].id ? old.id : crypto.randomUUID(),
+    ]),
+  );
+  const position = new Vector3(),
+    rotation = new Quaternion(),
+    size = new Vector3().setFromMatrixScale(
+      new Matrix4().fromArray(roots[0].matrix),
+    );
+  new Matrix4()
+    .fromArray(old.matrix)
+    .decompose(position, rotation, new Vector3());
+  next.nodes.push(
+    ...replacement.nodes.map((n) => ({
+      ...cloneData(n),
+      id: mapping.get(n.id)!,
+      parentId: n.parentId ? mapping.get(n.parentId)! : old.parentId,
+      ...(n.parentId
+        ? {}
+        : {
+            matrix: new Matrix4().compose(position, rotation, size).toArray(),
+            visible: old.visible,
+            published: old.published,
+            levelId: old.levelId ?? n.levelId,
+          }),
+    })),
+  );
+  Object.assign(next.resources, replacement.resources);
+  return { document: next, newRootId: old.id };
 }

@@ -64,6 +64,9 @@ export const surfaceSchema = z.enum([
   "linen",
   "plaster",
   "stone",
+  "leather",
+  "velvet",
+  "smooth",
 ]);
 export const roomConfigSchema = z.object({
   width: z.number().min(1).max(60),

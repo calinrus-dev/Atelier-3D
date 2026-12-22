@@ -10,6 +10,7 @@ import {
 } from "../../../packages/document/scenarios";
 import { ScenarioCompare } from "../../../packages/viewer-runtime/ScenarioCompare";
 import { ClientDecisionPanel } from "./ClientDecisionPanel";
+import { VisitChangesPanel } from "./VisitChangesPanel";
 import { BudgetComparison } from "./BudgetComparison";
 
 export function ScenariosPanel({
@@ -146,6 +147,7 @@ export function ScenariosPanel({
         ))}
       </div>
       <ClientDecisionPanel doc={doc} commit={onChange} />
+      <VisitChangesPanel doc={doc} commit={onChange} />
       {message && <p role="status">{message}</p>}
     </div>
   );

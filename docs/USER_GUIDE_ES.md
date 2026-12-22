@@ -60,6 +60,10 @@ Entra en **Recorrer**. Ajusta altura, arrastra para mirar y usa WASD/flechas. En
 
 El instalador y el ejecutable portable están incluidos. El NSIS no está firmado ni probado en una máquina limpia. Consulta [STATUS.md](STATUS.md) y [INTEROPERABILITY_ES.md](INTEROPERABILITY_ES.md) para límites y formatos.
 
+## Editar en caliente en 1.5
+
+Haz clic en una pieza, un suelo o una pared en el visor publicado, o señálala con el mando en VR. Elige qué parte cambiar, un acabado o un color. En VR, el agarre derecho coge el mueble, la palanca lo gira, **A** abre el menú y **B** deshace. «Guardar mis cambios» descarga lo modificado; en el editor se abre en **Propuestas → Cambios de una visita**. Controles completos y límites: [Experiencia 1.5](EXPERIENCIA_1_5_ES.md).
+
 ## VR y navegador
 
 En **Vistas → Recorrer → VR**, el aviso indica qué condición falta: contexto seguro, API WebXR, permisos o sesión disponible. **Volver a comprobar** actualiza el estado después de conectar el dispositivo. HTTPS por sí solo no garantiza que el navegador pueda iniciar la sesión.
@@ -156,7 +160,7 @@ Al elegir un mueble, mueve su previsualización y pulsa para colocarlo. R gira 9
 
 «Escena», «Mueble», «Planta» y «Recorrer» cambian de tarea. En Recorrer, pulsa dentro de la vista y usa WASD/flechas; arrastra para mirar y Mayús para acelerar. Altura modifica los ojos, no el modelo. V o Esc vuelve a la edición. La colisión es aproximada y puede fallar con geometrías pequeñas o complejas. Planta usa una cámara ortográfica real, conserva su escala al guardar y permite PNG ortográfico. No incluye cotas técnicas. Al salir de Recorrer se recupera la cámara de edición y la altura de ojos se conserva entre sesiones.
 
-«Gafas VR» comprueba WebXR. Si el dispositivo o navegador no lo admite, informa del motivo. En un navegador compatible la publicación puede solicitar una sesión inmersiva; requiere contexto seguro (HTTPS o localhost) y hardware. Se han implementado desplazamiento con palanca izquierda y giros discretos de 45° con la derecha para mandos xr-standard. El modo de gafas y sus mandos no están probados con hardware físico.
+«Gafas VR» comprueba WebXR. Si el dispositivo o navegador no lo admite, informa del motivo. En un navegador compatible la publicación puede solicitar una sesión inmersiva; requiere contexto seguro (HTTPS o localhost) y hardware. Los controles actuales están en [Experiencia 1.5](EXPERIENCIA_1_5_ES.md). El modo de gafas y sus mandos no están probados con hardware físico.
 
 Configuración conserva tema claro/oscuro/sistema, acento, escala de interfaz y visibilidad de paneles. Los sonidos son opcionales. La exportación web incorpora los créditos de los modelos; conserva CREDITOS.md y las atribuciones al compartirla.
 

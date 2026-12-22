@@ -73,10 +73,19 @@
       "packages/viewer-runtime/Immersive.tsx",
       "packages/viewer-runtime/xr-capability.ts",
       "packages/viewer-runtime/xr-panel.ts",
+      "packages/viewer-runtime/xr-carry.ts",
+      "packages/viewer-runtime/xr-view.ts",
+      "packages/viewer-runtime/LiveEditPanel.tsx",
       "packages/scene-core/live-edit.ts",
+      "packages/document/live-session.ts",
       "apps/desktop/src/workspace/usePresentation.ts"
     ],
-    "tests": ["tests/xr-capability.test.ts", "tests/experience-1.5.test.ts"],
+    "tests": [
+      "tests/xr-capability.test.ts",
+      "tests/experience-1.5.test.ts",
+      "tests/live-editing.test.ts",
+      "tests/xr-live.e2e.ts"
+    ],
     "query": "Immersive requestSession diagnoseXR"
   },
   {
@@ -87,6 +96,7 @@
     "files": [
       "packages/viewer-runtime/CameraControls.tsx",
       "packages/viewer-runtime/CameraRail.tsx",
+      "packages/viewer-runtime/guided-tour.ts",
       "packages/viewer-runtime/WalkControls.tsx",
       "packages/viewer-runtime/walking.ts",
       "packages/viewer-runtime/locomotion.ts",

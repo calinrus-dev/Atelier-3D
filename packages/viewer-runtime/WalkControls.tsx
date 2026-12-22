@@ -22,6 +22,7 @@ import { playSound } from "../ui/sound";
 import type { BuiltScene } from "./Viewport";
 import type { CameraState } from "../document";
 import { inputOwnsKeyboard, type GestureSession } from "./interaction";
+import { easeInOut, glideDuration } from "./navigation";
 export function WalkControls({
   gamepad = defaultGamepad,
   onGamepadAction,
@@ -222,6 +223,7 @@ export function WalkControls({
 
     if (
       !reducedMotion &&
+      !jump.instant &&
       initialized.current &&
       camera.position.distanceTo(eye) > 0.05
     ) {
@@ -391,11 +393,12 @@ export function WalkControls({
       if (keys.current.size > 0 || pad.current?.moveX || pad.current?.moveY) {
         walkGlide.current = null;
       } else {
-        const elapsed = Math.min(1, (performance.now() - glide.start) / 320);
-        const eased =
-          elapsed < 0.5
-            ? 4 * elapsed ** 3
-            : 1 - (-2 * elapsed + 2) ** 3 / 2;
+        const elapsed = Math.min(
+          1,
+          (performance.now() - glide.start) /
+            glideDuration(glide.fromPos.distanceTo(glide.toPos)),
+        );
+        const eased = easeInOut(elapsed);
         camera.position.lerpVectors(glide.fromPos, glide.toPos, eased);
         camera.quaternion.slerpQuaternions(
           glide.fromQuat,

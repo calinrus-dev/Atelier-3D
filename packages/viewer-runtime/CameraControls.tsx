@@ -16,6 +16,8 @@ import { fitCamera } from "./render";
 import {
   cameraState,
   cursorOnTargetPlane,
+  easeInOut,
+  glideDuration,
   panCamera,
   turnCamera,
   wheelZoom,
@@ -41,6 +43,8 @@ export function CameraControls(props: {
   mouseMode: "select" | "orbit" | "pan";
   editTool?: string;
   disabled?: boolean;
+  /** False for a view that mirrors another one and must not lag behind it. */
+  glide?: boolean;
   onReady?: (api: CameraNavigation | null) => void;
   onCamera?: (camera: CameraState) => void;
   onHint: (text: string) => void;
@@ -127,7 +131,21 @@ export function CameraControls(props: {
     if (old === next) return;
     zoom.current.amount = 0;
     transition.current = null;
-    if (old === "walk" && editPose.current) {
+    // A camera requested together with the mode starts from where the visitor
+    // stands; only a plain exit goes back to the framing before the walk.
+    const requested = latest.current.cameraState !== lastApplied.current;
+    if (old === "walk" && next !== "plan" && requested) {
+      const ahead = perspective.current.getWorldDirection(new Vector3());
+      target.current
+        .copy(perspective.current.position)
+        .addScaledVector(
+          ahead,
+          perspective.current.position.distanceTo(
+            new Vector3(...latest.current.cameraState.target),
+          ),
+        );
+      controls.target.copy(target.current);
+    } else if (old === "walk" && editPose.current) {
       perspective.current.position.set(...editPose.current.position);
       perspective.current.fov = editPose.current.fov;
       perspective.current.updateProjectionMatrix();
@@ -202,8 +220,12 @@ export function CameraControls(props: {
     }
   }, [camera, size.width, size.height, invalidate]);
   useEffect(() => {
-    if (props.cameraState === lastApplied.current || props.view === "walk")
+    if (props.cameraState === lastApplied.current) return;
+    if (props.view === "walk") {
+      // Walking already took this one; leaving must not replay it in orbit.
+      lastApplied.current = props.cameraState;
       return;
+    }
     if (
       props.cameraState.projection === "orthographic" &&
       props.view === "plan" &&
@@ -220,13 +242,14 @@ export function CameraControls(props: {
       hadApplied &&
       !(camera instanceof OrthographicCamera) &&
       !reduced.current &&
+      latest.current.glide !== false &&
       latest.current.settings.smoothZoom !== false &&
       (camera.position.distanceTo(posVec) > 0.05 ||
         controls.target.distanceTo(targetVec) > 0.05)
     ) {
       transition.current = {
         start: performance.now(),
-        duration: 360,
+        duration: glideDuration(camera.position.distanceTo(posVec)),
         from: camera.position.clone(),
         to: posVec,
         fromTarget: controls.target.clone(),
@@ -793,10 +816,7 @@ export function CameraControls(props: {
     if (t) {
       const duration = t.duration ?? 240;
       const elapsed = Math.min(1, (performance.now() - t.start) / duration);
-      const eased =
-        elapsed < 0.5
-          ? 4 * elapsed ** 3
-          : 1 - (-2 * elapsed + 2) ** 3 / 2;
+      const eased = easeInOut(elapsed);
       camera.position.lerpVectors(t.from, t.to, eased);
       controls.target.lerpVectors(t.fromTarget, t.toTarget, eased);
       if (

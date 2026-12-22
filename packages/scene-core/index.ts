@@ -254,6 +254,36 @@ export function applyMaterial(
   } else if (m && "color" in m && edit.color)
     (m.color as Color).set(edit.color);
 }
+/** Author edits plus the chosen colour/material variants that reach one node. */
+function materialSignature(doc: Project, n: SceneNode, applyOptions: boolean) {
+  const variants = applyOptions
+    ? doc.options.flatMap((op) => {
+        if (
+          op.nodeId !== n.id ||
+          op.kind === "visibility" ||
+          op.kind === "model"
+        )
+          return [];
+        const val = op.values.find(
+          (v) => v.id === (doc.selections[op.id] ?? op.initial),
+        );
+        return val ? [[op.slot, val.color, val.roughness, val.metalness]] : [];
+      })
+    : [];
+  return JSON.stringify([visualMaterialEdits(n.materials), variants]);
+}
+function needsProjectedUV(mesh: Mesh, edits: [string, MaterialEdit][]) {
+  return (
+    !mesh.geometry.hasAttribute("uv") &&
+    isIFCSurface(mesh) &&
+    edits.some(
+      ([, edit]) =>
+        (edit.surface && edit.surface !== "original") ||
+        (edit.anisotropy ?? 0) > 0 ||
+        Object.keys(edit.maps ?? {}).length > 0,
+    )
+  );
+}
 export async function buildScene(
   doc: Project,
   cache: AssetCache,
@@ -268,6 +298,15 @@ export async function buildScene(
   const owned: import("three").Material[] = [];
   const ownedTextures: Texture[] = [];
   const ownedGeometry: Mesh["geometry"][] = [];
+  /** What each mesh currently wears, so one finish can change without a rebuild. */
+  const dressed = new Map<
+    string,
+    {
+      signature: string;
+      materials: import("three").Material[];
+      textures: Texture[];
+    }
+  >();
   let disposeLights = () => {},
     disposed = false;
   const dispose = () => {
@@ -275,6 +314,10 @@ export async function buildScene(
     disposed = true;
     disposeLights();
     disposeSceneShadows(group);
+    for (const look of dressed.values()) {
+      look.materials.forEach((m) => m.dispose());
+      look.textures.forEach((t) => t.dispose());
+    }
     owned.forEach((m) => m.dispose());
     ownedTextures.forEach((t) => t.dispose());
     ownedGeometry.forEach((g) => g.dispose());
@@ -380,7 +423,12 @@ export async function buildScene(
         const mats = (
           Array.isArray(o.material) ? o.material : [o.material]
         ).map((m, i) => editableMaterial(m, n.materials[String(i)]));
-        owned.push(...mats);
+        const look = {
+          signature: materialSignature(doc, n, applyOptions),
+          materials: mats,
+          textures: [] as Texture[],
+        };
+        dressed.set(n.id, look);
         o.material = Array.isArray(o.material) ? mats : mats[0];
         if (n.referenceImage) {
           let owner: SceneNode | undefined = n;
@@ -396,7 +444,7 @@ export async function buildScene(
         }
         o.castShadow = o.receiveShadow = true;
         Object.entries(n.materials).forEach(([s, e]) =>
-          applyMaterial(o, Number(s), e, ownedTextures),
+          applyMaterial(o, Number(s), e, look.textures),
         );
       }
       map.set(n.id, o);
@@ -409,16 +457,7 @@ export async function buildScene(
       if (!edits.length) continue;
       const mesh = map.get(n.id);
       if (!(mesh instanceof Mesh)) continue;
-      if (
-        !mesh.geometry.hasAttribute("uv") &&
-        isIFCSurface(mesh) &&
-        edits.some(
-          ([, edit]) =>
-            (edit.surface && edit.surface !== "original") ||
-            (edit.anisotropy ?? 0) > 0 ||
-            Object.keys(edit.maps ?? {}).length > 0,
-        )
-      ) {
+      if (needsProjectedUV(mesh, edits)) {
         mesh.geometry = projectIFCGeometry(mesh);
         ownedGeometry.push(mesh.geometry);
       }
@@ -428,7 +467,7 @@ export async function buildScene(
           Number(slot),
           edit,
           cache.resolve,
-          ownedTextures,
+          dressed.get(n.id)!.textures,
         );
     }
     // Architectural UV coordinates are in metres, so a 60 cm tile stays 60 cm
@@ -488,28 +527,176 @@ export async function buildScene(
     });
     accelerateScene(group);
     group.updateMatrixWorld(true);
+    /** Re-dress only the meshes whose finish changed. Every new look is prepared
+     * apart from the live meshes and all are swapped in one step, so a headset
+     * never shows a half-dressed piece. */
+    const dress = async (
+      next: Project,
+      prepare?: (looks: Object3D) => Promise<void>,
+    ) => {
+      const pending: {
+        node: SceneNode;
+        mesh: Mesh;
+        scratch: Mesh;
+        signature: string;
+        materials: import("three").Material[];
+        textures: Texture[];
+      }[] = [];
+      const discard = () => {
+        for (const look of pending) {
+          look.materials.forEach((m) => m.dispose());
+          look.textures.forEach((t) => t.dispose());
+        }
+      };
+      try {
+        for (const n of next.nodes) {
+          const mesh = map.get(n.id),
+            look = dressed.get(n.id);
+          if (!(mesh instanceof Mesh) || !look) continue;
+          const signature = materialSignature(next, n, applyOptions);
+          if (signature === look.signature) continue;
+          const source = nodeAt((await cache.get(n.asset)).root, n.path);
+          if (!(source instanceof Mesh)) continue;
+          const edits = Object.entries(n.materials);
+          const materials = (
+            Array.isArray(source.material) ? source.material : [source.material]
+          ).map((m: import("three").Material, i: number) =>
+            editableMaterial(m, n.materials[String(i)]),
+          );
+          const textures: Texture[] = [];
+          const scratch = new Mesh(
+            mesh.geometry,
+            Array.isArray(source.material) ? materials : materials[0],
+          );
+          pending.push({
+            node: n,
+            mesh,
+            scratch,
+            signature,
+            materials,
+            textures,
+          });
+          scratch.name = mesh.name;
+          scratch.castShadow = mesh.castShadow;
+          scratch.receiveShadow = mesh.receiveShadow;
+          if (needsProjectedUV(mesh, edits)) {
+            mesh.geometry = projectIFCGeometry(mesh);
+            ownedGeometry.push(mesh.geometry);
+            scratch.geometry = mesh.geometry;
+            accelerateScene(mesh);
+          }
+          for (const [slot, edit] of edits)
+            applyMaterial(scratch, Number(slot), edit, textures);
+          for (const [slot, edit] of edits)
+            await applyTextureMaps(
+              scratch,
+              Number(slot),
+              edit,
+              cache.resolve,
+              textures,
+            );
+          if (!applyOptions) continue;
+          for (const op of next.options) {
+            if (
+              op.nodeId !== n.id ||
+              op.kind === "visibility" ||
+              op.kind === "model"
+            )
+              continue;
+            const val = op.values.find(
+              (v) => v.id === (next.selections[op.id] ?? op.initial),
+            );
+            if (val) applyMaterial(scratch, op.slot, val);
+          }
+        }
+        if (pending.length && prepare) {
+          const looks = new Group();
+          for (const { scratch } of pending) looks.add(scratch);
+          await prepare(looks);
+        }
+      } catch (error) {
+        discard();
+        throw error;
+      }
+      if (disposed) {
+        discard();
+        return 0;
+      }
+      for (const { node, mesh, scratch, signature, ...look } of pending) {
+        const previous = dressed.get(node.id)!;
+        look.materials.forEach((material, i) => {
+          const before = previous.materials[i];
+          // Per-scene state that does not belong to the finish.
+          if (before && node.referenceImage) {
+            material.transparent = before.transparent;
+            material.opacity = before.opacity;
+            material.depthWrite = before.depthWrite;
+          }
+        });
+        mesh.material = scratch.material;
+        dressed.set(node.id, { signature, ...look });
+        previous.materials.forEach((m) => m.dispose());
+        previous.textures.forEach((t) => t.dispose());
+      }
+      return pending.length;
+    };
+    let running: Promise<number> | null = null,
+      queued: Parameters<typeof dress> | null = null;
+    /** Latest document wins: quick taps through a palette never pile up. */
+    const updateMaterials = (
+      next: Project,
+      prepare?: (looks: Object3D) => Promise<void>,
+    ): Promise<number> => {
+      queued = [next, prepare];
+      running ??= (async () => {
+        let total = 0;
+        try {
+          while (queued && !disposed) {
+            const work = queued;
+            queued = null;
+            try {
+              total += await dress(...work);
+            } catch (error) {
+              // A newer choice supersedes the one that failed.
+              if (!queued) throw error;
+            }
+          }
+        } finally {
+          running = null;
+        }
+        return total;
+      })();
+      return running;
+    };
     return {
       group,
       map,
       dispose,
+      updateMaterials,
     };
   } catch (error) {
     dispose();
     throw error;
   }
 }
-/** GPU resources only change for geometry, materials, variants or hierarchy. */
-export function sceneBuildKey(doc: Project) {
+/** Only geometry, assets, lights or hierarchy need new GPU objects. Finishes and
+ * chosen variants are applied in place by updateMaterials.
+ * `litBy` is the bakeInput the current lightmaps belong to: leaving or returning
+ * to it rebuilds once, and further edits of an already unlit scene do not. */
+export function sceneBuildKey(doc: Project, litBy?: string) {
   return JSON.stringify({
     hdrAsset: doc.lighting?.environment?.hdrAsset,
     bake: doc.bake,
-    bakeInput: doc.bake ? bakeInput(doc) : undefined,
+    bakeInput: doc.bake
+      ? litBy === undefined
+        ? bakeInput(doc)
+        : bakeInput(doc) === litBy
+      : undefined,
     nodes: doc.nodes.map((n) => ({
       id: n.id,
       parentId: n.parentId,
       asset: n.asset,
       path: n.path,
-      materials: visualMaterialEdits(n.materials),
       surfaceRole: n.surfaceRole,
       roomConfig: n.roomConfig,
       referenceSettings: n.referenceSettings,
@@ -517,7 +704,6 @@ export function sceneBuildKey(doc: Project) {
     })),
     lights: doc.lights,
     options: doc.options,
-    selections: doc.selections,
     credits: Object.entries(doc.resources).map(([h, r]) => [h, r.credits]),
   });
 }

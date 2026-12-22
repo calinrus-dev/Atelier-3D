@@ -35,7 +35,10 @@ import {
   swapFurnitureLive,
 } from "../packages/scene-core/live-edit";
 import { atmosphericSkyTexture } from "../packages/viewer-runtime/lighting";
-import { MAX_PLANAR_MIRRORS, mirrorRig } from "../packages/viewer-runtime/mirrors";
+import {
+  MAX_PLANAR_MIRRORS,
+  mirrorRig,
+} from "../packages/viewer-runtime/mirrors";
 
 const HASH_A = "a".repeat(64);
 const HASH_B = "b".repeat(64);
@@ -164,8 +167,16 @@ describe("Atelier 3D 1.5: óptica, exteriores y espejos", () => {
   });
 
   it("genera cielo atmosférico equirectangular sensible a día, atardecer y noche", () => {
-    const daySky = atmosphericSkyTexture({ ...environments.day, sky: true }, 64, 32);
-    const nightSky = atmosphericSkyTexture({ ...environments.night, sky: true }, 64, 32);
+    const daySky = atmosphericSkyTexture(
+      { ...environments.day, sky: true },
+      64,
+      32,
+    );
+    const nightSky = atmosphericSkyTexture(
+      { ...environments.night, sky: true },
+      64,
+      32,
+    );
     expect(daySky.mapping).toBe(EquirectangularReflectionMapping);
     const dayData = daySky.image.data as Uint8Array;
     const nightData = nightSky.image.data as Uint8Array;
@@ -183,7 +194,11 @@ describe("Atelier 3D 1.5: óptica, exteriores y espejos", () => {
     for (let i = 0; i < 5; i++) {
       const m = new Mesh(new BoxGeometry(1, 2, 0.04));
       m.position.set(i * 2, 1, 0);
-      m.userData.atelierMirror = { enabled: true, axis: "auto", reverse: false };
+      m.userData.atelierMirror = {
+        enabled: true,
+        axis: "auto",
+        reverse: false,
+      };
       root.add(m);
     }
     const rig = mirrorRig(root);
@@ -208,7 +223,10 @@ describe("Atelier 3D 1.5: óptica, exteriores y espejos", () => {
     room.updateMatrixWorld(true);
 
     expect(
-      exteriorContextRig(room, { ...environments.day, exteriorContext: "none" }),
+      exteriorContextRig(room, {
+        ...environments.day,
+        exteriorContext: "none",
+      }),
     ).toBeNull();
 
     const rig = exteriorContextRig(room, {
@@ -253,32 +271,46 @@ describe("Atelier 3D 1.5: edición en caliente (VR / recorrido)", () => {
       ...rotated.nodes.find((n) => n.id === "sofa-1")!.matrix,
     ];
 
+    const part = (
+      id: string,
+      parentId: string | null,
+      matrix = new Matrix4(),
+    ) => ({
+      id,
+      parentId,
+      name: id,
+      asset: HASH_B,
+      catalogId: parentId ? undefined : "sofa-leather",
+      path: "",
+      matrix: matrix.toArray(),
+      visible: true,
+      published: true,
+      locked: false,
+      materials: {},
+    });
     const { document: swapped, newRootId } = swapFurnitureLive(
       rotated,
       "sofa-1",
       {
-        asset: HASH_B,
-        name: "Sofá modular piel",
-        catalogId: "sofa-leather",
         nodes: [
-          {
-            name: "Sofá modular piel",
-            asset: HASH_B,
-            path: "",
-            matrix: new Matrix4().toArray(),
-            visible: true,
-            published: true,
-            locked: false,
-            materials: {},
-          },
+          part("nuevo", null),
+          part("escala", "nuevo", new Matrix4().makeScale(2, 2, 2)),
+          part("pata", "escala", new Matrix4().makeTranslation(0.4, 0, 0)),
         ],
+        resources: { [HASH_B]: { name: "sofa-b.glb", bytes: 2048 } },
       },
     );
+    expect(() => validateProject(swapped)).not.toThrow();
+    // Catalog models nest their transforms; flattening them scatters the piece.
+    const leg = swapped.nodes.find((n) => n.name === "pata")!,
+      scale = swapped.nodes.find((n) => n.name === "escala")!;
+    expect(leg.parentId).toBe(scale.id);
+    expect(scale.parentId).toBe(newRootId);
 
     const next = swapped.nodes.find((n) => n.id === newRootId)!;
     expect(next.parentId).toBe("room-1");
     expect(next.asset).toBe(HASH_B);
     expect(next.catalogId).toBe("sofa-leather");
-    expect(next.matrix).toEqual(originalMatrix);
+    next.matrix.forEach((v, i) => expect(v).toBeCloseTo(originalMatrix[i], 9));
   });
 });

@@ -16,6 +16,8 @@
 
 ## v1.5.0: Interactive Walkthrough, Live VR Editing & Optical Realism
 
+> Sections 1 and 2 are implemented on `feat/1.5` and verified in a browser with an emulated headset. Audit, measurements and limits: [EXPERIENCIA_1_5_ES.md](EXPERIENCIA_1_5_ES.md). Physical headset acceptance is still open.
+
 ### 1. Live Editing Inside VR & Walkthrough Mode (`packages/viewer-runtime`, `packages/scene-core`)
 - Extend the diegetic 3D panel (`xr-panel.ts`) and walkthrough interaction layer beyond pre-authored `doc.options` variants so visitors/designers can act directly on any selectable piece in-session:
   - **Live swap:** replace a sofa or furniture item in place from compatible catalog entries while preserving room attachment, floor contact, and orientation.

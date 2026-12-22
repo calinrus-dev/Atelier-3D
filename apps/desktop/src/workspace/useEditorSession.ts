@@ -43,6 +43,9 @@ export function useEditorSession() {
       }),
     [],
   );
+  // Inspectors read colours from the live mesh, which changes in place.
+  const [, setMaterialRevision] = useState(0);
+  const onMaterials = useCallback(() => setMaterialRevision((v) => v + 1), []);
   const navigationRef = useRef<CameraNavigation | null>(null);
   const navigationReady = useCallback((api: CameraNavigation | null) => {
     navigationRef.current = api;
@@ -103,6 +106,7 @@ export function useEditorSession() {
     interacting,
     setInteracting,
     onReady,
+    onMaterials,
     onCamera,
     dirty,
   };

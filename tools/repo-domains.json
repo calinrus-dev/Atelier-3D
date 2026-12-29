@@ -235,9 +235,10 @@
       "scripts/pr-gates.mjs",
       "scripts/repo-context.mjs",
       "scripts/repo-graph.mjs",
-      "scripts/release-cut.mjs"
+      "scripts/release-cut.mjs",
+      "scripts/docs-sync.mjs"
     ],
-    "tests": ["tests/pr-gates.test.mjs", "tests/repo-graph.test.mjs", "tests/release-cut.test.mjs"],
+    "tests": ["tests/pr-gates.test.mjs", "tests/repo-graph.test.mjs", "tests/release-cut.test.mjs", "tests/docs-sync.test.mjs"],
     "query": "runGates unregisteredPaths sourceFingerprint"
   }
 ]

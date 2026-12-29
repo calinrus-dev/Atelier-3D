@@ -1,5 +1,9 @@
 # Roadmap: v1.3 -> v1.5
 
+<!-- docs-sync:status:start -->
+Current version: **1.3.0** (2026-12-22). Changes made after it wait in [`docs/changelog.d`](changelog.d/README.md).
+<!-- docs-sync:status:end -->
+
 **v1.3.0** closes the core studio loop on `main`: associative CAD dimensions, geographic solar studies, Word/PDF studio notebooks, itemized budgets, BVH-reused HD photography with the `wgpu` Vulkan denoiser, optional MCP project agent, and clean-runner Windows distribution verification.
 
 **v1.5.0** shifts focus to the live interactive experience—walkthrough feel, live furniture and material editing inside VR/walk mode, one-click camera switching, and optical/exterior realism.
@@ -8,7 +12,7 @@
 
 ## Release Gate: v1.3 Maintenance & Public Release
 
-- Keep `main` green under `npm run check` (typecheck, ESLint, domain context, tooling tests, 207 unit tests, 109-model catalog validation, viewer/desktop builds, production leak check) and Windows CI (`rustfmt`, `clippy -D warnings`, Cargo tests, H.264/AAC encode/decode, agent MCP verification).
+- Keep `main` green under `npm run check` (typecheck, ESLint, domain context, tooling tests, unit tests, catalog validation, viewer/desktop builds, production leak check) and Windows CI (`rustfmt`, `clippy -D warnings`, Cargo tests, H.264/AAC encode/decode, agent MCP verification).
 - Publish the verified `v1.3.0` Windows x64 installer and optional `atelier-agent.exe` with `SHA256SUMS.txt` on GitHub Releases.
 - Publish a static web demo of the Serena living room (`apps/viewer`) so evaluators can inspect navigation, camera views, and material variants directly in a browser without Windows or a license.
 

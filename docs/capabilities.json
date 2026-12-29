@@ -1,0 +1,122 @@
+[
+  {
+    "id": "cad-solar",
+    "name": "Associative CAD and solar study",
+    "status": "verified",
+    "summary": "Connected rooms with shared-wall openings, plan and 3D dimensions that follow their objects, and sun position by coordinates, date and time.",
+    "evidence": [
+      "tests/cotas-asociativas.test.ts",
+      "tests/solar-study.test.ts",
+      "tests/walls.test.ts",
+      "tests/cotas-solares-agente.e2e.ts"
+    ],
+    "limit": "A dimension that loses its reference in a remodel is flagged and must be linked again by hand. The clearance scan is geometric and does not certify building codes."
+  },
+  {
+    "id": "viewport-photo",
+    "name": "Viewport and HD photo",
+    "status": "verified",
+    "summary": "WebGL2 viewport with physical glass, water and mirrors, supersampled stills, and a progressive path-traced photo that shares its sky and exterior.",
+    "evidence": [
+      "tests/visual.e2e.ts",
+      "tests/photo-parity.e2e.ts",
+      "tests/still-quality.e2e.ts"
+    ],
+    "limit": "Reference images are rendered on a software GPU, so they do not cover driver differences or frame rate."
+  },
+  {
+    "id": "path-guiding",
+    "name": "Radiance cascades path guiding",
+    "status": "experimental",
+    "summary": "Opt-in guiding for the HD photo that keeps the energy of a white furnace scene.",
+    "evidence": [
+      "tests/guiding-furnace.e2e.ts",
+      "tests/radiance-guide.test.ts",
+      "docs/evidence/1.3.0/README.md"
+    ],
+    "limit": "Its RMSE is higher than standard sampling in both measured scenes, so standard sampling stays the default."
+  },
+  {
+    "id": "vulkan-filter",
+    "name": "Vulkan photo filter",
+    "status": "partial",
+    "summary": "Optional two-pass bilateral filter in wgpu and WGSL, applied when a photo is saved.",
+    "evidence": [
+      "apps/desktop/src-tauri/src/vulkan_photo.rs",
+      "docs/evidence/1.3.0/vulkan.json"
+    ],
+    "limit": "CI covers PNG handling but not the GPU pass, which was measured by hand on one NVIDIA GPU. Rendering itself stays on WebGL2."
+  },
+  {
+    "id": "notebook-delivery",
+    "name": "Notebook, budgets and client offers",
+    "status": "verified",
+    "summary": "Private studio notebook, quantities and budgets, Word and PDF documents, scaled plans, and client offers with an acceptance receipt.",
+    "evidence": [
+      "tests/notebook.test.ts",
+      "tests/delivery-features.test.ts",
+      "tests/client-offer.test.ts",
+      "tests/cuaderno-estudio.e2e.ts"
+    ],
+    "limit": "Notebook paragraphs are not linked to the revision of the dimensions that they mention."
+  },
+  {
+    "id": "web-publication",
+    "name": "Offline web publication",
+    "status": "verified",
+    "summary": "Standalone HTML and JS viewer with materials, HDR, audio, baked light and scenarios, without the private notebook.",
+    "evidence": [
+      "tests/delivery.e2e.ts",
+      "tests/publicacion-huecos.e2e.ts",
+      "tests/presentation-resources.test.ts"
+    ],
+    "limit": "A publication carries no catalog: visitors can only swap furniture for the variants that the author prepared."
+  },
+  {
+    "id": "video",
+    "name": "Video export",
+    "status": "verified",
+    "summary": "Camera shots, transitions and a render queue, encoded to H.264 and AAC with Windows Media Foundation.",
+    "evidence": [
+      "tests/cinema.test.ts",
+      "tests/video-queue.test.ts",
+      "scripts/check-native-video.mjs"
+    ],
+    "limit": "The built-in encoder is Windows only. CI encodes and decodes a short clip, not a long production."
+  },
+  {
+    "id": "xr-live-editing",
+    "name": "VR and live editing",
+    "status": "partial",
+    "summary": "Move, rotate, refinish and swap furniture in VR and walk mode, with undo, saved cameras and guided tours.",
+    "evidence": [
+      "tests/xr-live.e2e.ts",
+      "tests/live-editing.test.ts",
+      "docs/EXPERIENCIA_1_5_ES.md"
+    ],
+    "limit": "Tested with an emulated headset only. Comfort, frame rate and real hand tracking are pending on physical devices, and there is no AR session."
+  },
+  {
+    "id": "project-agent",
+    "name": "Optional project agent",
+    "status": "verified",
+    "summary": "Separate Windows companion for chat providers and MCP tools. Its edits are reviewable batches that the user approves and can undo.",
+    "evidence": [
+      "tests/agente.e2e.ts",
+      "tests/agent-turn.test.ts",
+      "scripts/check-agent-plugin.mjs"
+    ],
+    "limit": "Tested against local mock servers. It needs the credentials of a provider that the user chooses."
+  },
+  {
+    "id": "windows-distribution",
+    "name": "Windows distribution",
+    "status": "verified",
+    "summary": "x64 installer with checksums, installed and activated on a clean runner by the release workflow.",
+    "evidence": [
+      ".github/workflows/release.yml",
+      "scripts/check-installer.mjs"
+    ],
+    "limit": "Binaries carry no Authenticode signature yet. There are no Linux or macOS builds."
+  }
+]

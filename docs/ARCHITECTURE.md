@@ -43,6 +43,27 @@ Atelier 3D is organized as a modular TypeScript + Rust monorepo delivering a **W
 - **`packages/export-core/`:** Document and delivery generators producing `.docx` (`notebook-docx.ts`), styled PDF notebooks (`notebook-pdf.ts`), dimensioned technical CAD PDFs (`technical-pdf.ts`), room-by-room budgets/quantities, and self-contained offline web publications (`publication-cache.ts`). Private notebook entries and exact geographic coordinates are stripped before web publication export.
 - **`packages/ui/` & `packages/i18n/`:** Design tokens, light/dark themes, icon library, and 8-language localization (`es`, `en`, `de`, `fr`, `it`, `pt`, `hi`, `zh`).
 
+### Code Domains
+
+Generated from [`tools/repo-domains.json`](../tools/repo-domains.json), which also lists the entry files and tests of each domain. `npm run context -- ID` prints them. Titles are in Spanish, as registered.
+
+<!-- docs-sync:domains:start -->
+| Domain | Scope | Directories |
+| --- | --- | --- |
+| `ui` | Interfaz, estilos, iconos y espacio de trabajo | `apps/desktop/src/workspace`, `apps/desktop/src/workspace/ui`, `packages/ui` |
+| `commands` | Comandos atómicos, historial y herramientas de IA | `apps/desktop/src`, `apps/desktop/src/workspace`, `packages/scene-core` |
+| `behaviors` | Estados, puertas, interruptores y ventiladores | `apps/desktop/src`, `packages/document`, `packages/scene-core` |
+| `audio` | Sonido espacial y recursos multimedia | `apps/desktop/src`, `packages/document`, `packages/scene-core`, `packages/viewer-runtime` |
+| `xr` | Realidad aumentada y virtual | `apps/desktop/src/workspace`, `packages/document`, `packages/scene-core`, `packages/viewer-runtime` |
+| `navigation` | Cámara, recorrido, colisiones y escaleras | `packages/viewer-runtime` |
+| `architecture` | Muros, huecos, plantas y edificios | `apps/desktop/src`, `packages/document`, `packages/scene-core` |
+| `render` | Visor, carga, iluminación y exteriores | `apps/desktop/src-tauri/examples`, `apps/desktop/src-tauri/src`, `apps/desktop/src/workspace`, `packages/document`, `packages/scene-core`, `packages/viewer-runtime` |
+| `import` | Importación, identidad y catálogo | `apps/desktop/src`, `apps/desktop/src/workspace`, `packages/scene-core` |
+| `export` | Publicación, persistencia y entrega | `apps/desktop/src`, `apps/desktop/src/workspace`, `packages/document`, `packages/export-core`, `scripts` |
+| `agent` | Agente de proyecto, herramientas y conexiones | `apps/desktop/src-tauri/src`, `apps/desktop/src/agent`, `packages/export-core` |
+| `tooling` | Mapa del repositorio y puertas de PR | `scripts` |
+<!-- docs-sync:domains:end -->
+
 ---
 
 ## 2. Native Rust Host & Binaries (`apps/desktop/src-tauri/`)
@@ -71,5 +92,5 @@ The Cargo package compiles four targets controlled by explicit feature gates:
 ## 4. Provenance & Third-Party Notices
 
 - All third-party npm and Cargo dependencies are documented in [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
-- Offline 3D catalog models (109 validated assets) carry explicit author, dimension, and license records in [`ASSET_LICENSES.md`](ASSET_LICENSES.md) and [`public/catalog/licenses/`](../public/catalog/licenses/).
+- Offline 3D catalog models carry explicit author, dimension, and license records in [`ASSET_LICENSES.md`](ASSET_LICENSES.md) and [`public/catalog/licenses/`](../public/catalog/licenses/).
 - Earlier architectural decisions and historical delivery reports are preserved in [`DECISIONS.md`](DECISIONS.md), [`STATUS.md`](STATUS.md), and [`QA_REPORT.md`](QA_REPORT.md).

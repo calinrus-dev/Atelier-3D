@@ -3,12 +3,18 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Proprietary%20%C2%B7%20All%20Rights%20Reserved-991B1B.svg" alt="License: Proprietary All Rights Reserved" /></a>
   <a href="https://github.com/calinrus-dev/Atelier-3D/actions/workflows/ci.yml"><img src="https://github.com/calinrus-dev/Atelier-3D/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <!-- docs-sync:version-badge:start -->
   <img src="https://img.shields.io/badge/version-1.3.0-11141A.svg" alt="Version 1.3.0" />
+  <!-- docs-sync:version-badge:end -->
   <img src="https://img.shields.io/badge/Desktop-Windows%20x64%20%C2%B7%20Tauri%202%20%2B%20Rust-11141A.svg" alt="Windows x64 Tauri 2 + Rust" />
   <img src="https://img.shields.io/badge/Graphics-WebGL2%20%2B%20Vulkan%20WGSL-11141A.svg" alt="WebGL2 + Vulkan WGSL" />
 </p>
 
 Atelier 3D is a local-first desktop 3D studio for interior design and architecture on **Windows x64**. Import glTF/GLB and IFC scenes, lay out connected rooms with associative CAD dimensions, run geographic solar studies, author Word/PDF client notebooks and itemized budgets, render progressive HD photographs with an optional Vulkan compute denoiser, and export standalone offline web configurators or H.264/AAC walkthrough videos. Built with **React 19**, **Three.js**, **Tauri 2**, **Rust**, and **wgpu/Vulkan**.
+
+<!-- docs-sync:status:start -->
+Current version: **1.3.0** (2026-12-22). Changes made after it wait in [`docs/changelog.d`](docs/changelog.d/README.md).
+<!-- docs-sync:status:end -->
 
 [Architecture](docs/ARCHITECTURE.md) · [1.3.0 Benchmarks](docs/evidence/1.3.0/README.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
@@ -38,17 +44,34 @@ End users and QA studios do not need Node, Rust, or a compiler:
 
 ## Platform & Capability Matrix
 
-Every subsystem marked **Verified** is exercised automatically by [`.github/workflows/ci.yml`](.github/workflows/ci.yml) across Ubuntu (editor, unit tests, catalog validation, sharded Playwright browser suites) and Windows 2022 (Rust host, Media Foundation H.264/AAC encoder, optional AI agent companion, Clippy, Cargo tests).
+This table describes the code on this branch, which can be ahead of the latest release. **Verified** capabilities have automated tests in [`ci.yml`](.github/workflows/ci.yml) or [`release.yml`](.github/workflows/release.yml), **Partial** ones still depend on a manual or physical check, and **Experimental** ones are opt-in. It is generated from [`docs/capabilities.json`](docs/capabilities.json).
 
-| Subsystem | Status | What Works Today | Honest Limitations / Next |
-| --- | :---: | :--- | :--- |
-| **Associative CAD & Solar Study (`packages/document`, `scene-core`)** | **Verified** | Connected multi-room geometry, shared-wall openings editable from either side, 3D & floor-plan associative dimensions anchored to world or local object points, geographic solar position (orientation, coordinates, date, time, UTC offset) with exterior shadow receiver, and architectural clearance/accessibility checks. | Persistent topological references across major wall remodels, dimension chains, and terrain profiles are staged in [`docs/ROADMAP.md`](docs/ROADMAP.md). |
-| **3D Viewport, Progressive HD Photo & RCPG (`packages/viewer-runtime`)** | **Verified** | Three.js + React Three Fiber + `three-mesh-bvh` + `three-gpu-pathtracer`, BVH reuse across resolution changes, experimental Radiance Cascades Path Guiding (RCPG) option, first-person walk/orbit/gamepad/keyboard navigation with collision and customizable shortcuts, offline catalog of 109 validated models with provenance & licenses. | Standard path tracing remains the default (RCPG still has higher RMSE on tested Iris Xe scenes). Full Vulkan ray-traced path tracing is planned. |
-| **Vulkan Compute Photo Denoiser (`apps/desktop/src-tauri/src/vulkan_photo.rs`)** | **Verified (Windows)** | Standalone `wgpu` 30.0 Vulkan + WGSL two-pass edge-preserving bilateral post-filter (`photo_filter.wgsl`) invoked optionally on photo save, preserving alpha and tonal transitions. | Post-processing only in 1.3.0; primary rendering remains WebGL2. |
-| **Studio Notebook, Budgets & Exports (`packages/export-core`)** | **Verified** | Private studio notebook, project briefs, itemized room-by-room budgets and proposal diffs, Word (`.docx`) and PDF reports (`pdf-lib`), technical CAD PDF floor plans, and standalone offline HTML/JS web configurator exports (`apps/viewer`) with automatic private-note & GPS redaction. | UUID-linked revision tracking between notebook paragraphs and CAD dimensions is next in the roadmap. |
-| **Native Video & WebXR (`video_encoder.rs`, `Immersive.tsx`)** | **Verified (Video) / Partial (XR)** | Built-in Windows Media Foundation H.264/AAC video encoder (`atelier-video.exe`) plus external FFmpeg support, 14 camera motions, transitions, and PNG sequence export. WebXR diagnostics and local HTTPS-ready external browser handoff. | Physical VR headset and mobile AR placement sessions remain pending real-hardware validation. |
-| **Optional Project Agent & MCP Companion (`agent_extension.rs`)** | **Verified (Windows)** | Separately installed Rust companion (`atelier-agent.exe`, `--features agent-extension`) supporting Chat Completions providers and MCP tools. Prepares rooms, finishes, lights, cameras, and draft memories as reviewable atomic transactions requiring explicit user approval per batch. | Verified against local mock HTTP/MCP servers in CI; requires user-supplied provider credentials at runtime. |
-| **Desktop Packaging & Signing (`.github/workflows/release.yml`)** | **Verified** | Windows x64 NSIS installer, `atelier-agent.exe` SBOM (`atelier-agent.cdx.json`), SHA-256 manifests, and clean-runner installation/activation verification in CI. | Release binaries are currently unsigned (Authenticode pipeline is wired and awaiting certificate). Linux/macOS native desktop builds are not target platforms yet. |
+<!-- docs-sync:capabilities:start -->
+| Capability | Status | What works | Evidence | Known limit |
+| --- | :---: | --- | --- | --- |
+| **Associative CAD and solar study** | Verified | Connected rooms with shared-wall openings, plan and 3D dimensions that follow their objects, and sun position by coordinates, date and time. | [`cotas-asociativas.test.ts`](tests/cotas-asociativas.test.ts), [`solar-study.test.ts`](tests/solar-study.test.ts), [`walls.test.ts`](tests/walls.test.ts), [`cotas-solares-agente.e2e.ts`](tests/cotas-solares-agente.e2e.ts) | A dimension that loses its reference in a remodel is flagged and must be linked again by hand. The clearance scan is geometric and does not certify building codes. |
+| **Viewport and HD photo** | Verified | WebGL2 viewport with physical glass, water and mirrors, supersampled stills, and a progressive path-traced photo that shares its sky and exterior. | [`visual.e2e.ts`](tests/visual.e2e.ts), [`photo-parity.e2e.ts`](tests/photo-parity.e2e.ts), [`still-quality.e2e.ts`](tests/still-quality.e2e.ts) | Reference images are rendered on a software GPU, so they do not cover driver differences or frame rate. |
+| **Radiance cascades path guiding** | Experimental | Opt-in guiding for the HD photo that keeps the energy of a white furnace scene. | [`guiding-furnace.e2e.ts`](tests/guiding-furnace.e2e.ts), [`radiance-guide.test.ts`](tests/radiance-guide.test.ts), [`README.md`](docs/evidence/1.3.0/README.md) | Its RMSE is higher than standard sampling in both measured scenes, so standard sampling stays the default. |
+| **Vulkan photo filter** | Partial | Optional two-pass bilateral filter in wgpu and WGSL, applied when a photo is saved. | [`vulkan_photo.rs`](apps/desktop/src-tauri/src/vulkan_photo.rs), [`vulkan.json`](docs/evidence/1.3.0/vulkan.json) | CI covers PNG handling but not the GPU pass, which was measured by hand on one NVIDIA GPU. Rendering itself stays on WebGL2. |
+| **Notebook, budgets and client offers** | Verified | Private studio notebook, quantities and budgets, Word and PDF documents, scaled plans, and client offers with an acceptance receipt. | [`notebook.test.ts`](tests/notebook.test.ts), [`delivery-features.test.ts`](tests/delivery-features.test.ts), [`client-offer.test.ts`](tests/client-offer.test.ts), [`cuaderno-estudio.e2e.ts`](tests/cuaderno-estudio.e2e.ts) | Notebook paragraphs are not linked to the revision of the dimensions that they mention. |
+| **Offline web publication** | Verified | Standalone HTML and JS viewer with materials, HDR, audio, baked light and scenarios, without the private notebook. | [`delivery.e2e.ts`](tests/delivery.e2e.ts), [`publicacion-huecos.e2e.ts`](tests/publicacion-huecos.e2e.ts), [`presentation-resources.test.ts`](tests/presentation-resources.test.ts) | A publication carries no catalog: visitors can only swap furniture for the variants that the author prepared. |
+| **Video export** | Verified | Camera shots, transitions and a render queue, encoded to H.264 and AAC with Windows Media Foundation. | [`cinema.test.ts`](tests/cinema.test.ts), [`video-queue.test.ts`](tests/video-queue.test.ts), [`check-native-video.mjs`](scripts/check-native-video.mjs) | The built-in encoder is Windows only. CI encodes and decodes a short clip, not a long production. |
+| **VR and live editing** | Partial | Move, rotate, refinish and swap furniture in VR and walk mode, with undo, saved cameras and guided tours. | [`xr-live.e2e.ts`](tests/xr-live.e2e.ts), [`live-editing.test.ts`](tests/live-editing.test.ts), [`EXPERIENCIA_1_5_ES.md`](docs/EXPERIENCIA_1_5_ES.md) | Tested with an emulated headset only. Comfort, frame rate and real hand tracking are pending on physical devices, and there is no AR session. |
+| **Optional project agent** | Verified | Separate Windows companion for chat providers and MCP tools. Its edits are reviewable batches that the user approves and can undo. | [`agente.e2e.ts`](tests/agente.e2e.ts), [`agent-turn.test.ts`](tests/agent-turn.test.ts), [`check-agent-plugin.mjs`](scripts/check-agent-plugin.mjs) | Tested against local mock servers. It needs the credentials of a provider that the user chooses. |
+| **Windows distribution** | Verified | x64 installer with checksums, installed and activated on a clean runner by the release workflow. | [`release.yml`](.github/workflows/release.yml), [`check-installer.mjs`](scripts/check-installer.mjs) | Binaries carry no Authenticode signature yet. There are no Linux or macOS builds. |
+<!-- docs-sync:capabilities:end -->
+
+### Offline Catalog
+
+Models bundled with the editor, from [`manifest.json`](public/catalog/manifest.json). The size excludes previews. Authors and sources are in [`docs/ASSET_LICENSES.md`](docs/ASSET_LICENSES.md).
+
+<!-- docs-sync:catalog:start -->
+| Model license | Models | Size |
+| --- | ---: | ---: |
+| CC-BY-4.0 | 1 | 7.5 MB |
+| CC0-1.0 | 108 | 68.2 MB |
+| **Total** | 109 | 75.7 MB |
+<!-- docs-sync:catalog:end -->
 
 ---
 
@@ -95,6 +118,7 @@ npm ci
 npm run typecheck
 npm run lint
 npm run context:check
+node scripts/docs-sync.mjs --check
 npm run test:tooling
 npm test
 node scripts/validate-catalog.mjs

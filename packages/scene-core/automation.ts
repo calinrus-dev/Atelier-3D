@@ -32,6 +32,7 @@ export const poseSchema = z.object({
   yaw: z.number().min(-360).max(360).optional(),
   scale: z.number().min(0.01).max(100).optional(),
 });
+/** Pose in the units and axes of the parent. See worldPoseMatrix for metres. */
 export function localPoseMatrix(
   matrix: number[],
   pose: z.infer<typeof poseSchema>,
@@ -59,6 +60,45 @@ export function localPoseMatrix(
   }
   if (pose.scale !== undefined) scale.setScalar(pose.scale);
   return source.compose(position, rotation, scale).toArray();
+}
+export function worldMatrix(nodes: SceneNode[], id: string | null): Matrix4 {
+  const node = nodes.find((n) => n.id === id);
+  return node
+    ? worldMatrix(nodes, node.parentId).multiply(
+        new Matrix4().fromArray(node.matrix),
+      )
+    : new Matrix4();
+}
+/** Heading about world up, in degrees. It grows by exactly the angle a matrix is
+ * turned about +Y, also when the matrix is mirrored, sheared or Z-up. */
+export function headingDegrees(world: Matrix4) {
+  const x = new Vector3().setFromMatrixColumn(world, 0).normalize(),
+    z = new Vector3().setFromMatrixColumn(world, 2).normalize();
+  return MathUtils.radToDeg(
+    // A Z-up piece points its Z axis at the ceiling: read its X axis instead.
+    Math.hypot(z.x, z.z) > 1e-3 ? Math.atan2(z.x, z.z) : Math.atan2(-x.z, x.x),
+  );
+}
+/** Pose in world metres and degrees about world up (+Y), as a local matrix.
+ * The piece only turns and moves: tilt, size and mirroring are kept. */
+export function worldPoseMatrix(
+  matrix: number[],
+  parent: Matrix4,
+  pose: Pick<z.infer<typeof poseSchema>, "position" | "yaw">,
+) {
+  const world = parent.clone().multiply(new Matrix4().fromArray(matrix)),
+    position = new Vector3().setFromMatrixPosition(world);
+  if (pose.position) position.fromArray(pose.position);
+  if (pose.yaw !== undefined)
+    world.premultiply(
+      new Matrix4().makeRotationY(
+        MathUtils.degToRad(pose.yaw - headingDegrees(world)),
+      ),
+    );
+  return world
+    .setPosition(position)
+    .premultiply(parent.clone().invert())
+    .toArray();
 }
 
 export function applyNodeMaterial(
@@ -111,7 +151,19 @@ export const transactionSchema = z
               replace: z.boolean().optional(),
             })
             .strict(),
-          poseSchema.extend({ type: z.literal("transform"), id }).strict(),
+          poseSchema
+            .extend({
+              type: z.literal("transform"),
+              id,
+              /** "world": metres and world up. "parent", the default: the units
+               * and axes of the parent. */
+              space: z.enum(["world", "parent"]).optional(),
+            })
+            .strict()
+            .refine((op) => op.space !== "world" || op.scale === undefined, {
+              path: ["scale"],
+              message: "La escala solo se admite en el espacio del padre",
+            }),
         ]),
       )
       .min(1)
@@ -128,12 +180,6 @@ export function applyEditorTransaction(
     next = cloneData(doc),
     changed = new Set<string>(),
     moved = new Set<string>();
-  const world = (id: string | null): Matrix4 => {
-    const n = next.nodes.find((n) => n.id === id);
-    return n
-      ? world(n.parentId).multiply(new Matrix4().fromArray(n.matrix))
-      : new Matrix4();
-  };
   for (const op of transaction.operations) {
     const node = next.nodes.find((n) => n.id === op.id);
     if (!node) throw Error(uiText("No existe el nodo {0}", [op.id]));
@@ -161,14 +207,21 @@ export function applyEditorTransaction(
           );
       moved.add(node.id);
       if (op.type === "transform") {
-        node.matrix = localPoseMatrix(node.matrix, op);
+        node.matrix =
+          op.space === "world"
+            ? worldPoseMatrix(
+                node.matrix,
+                worldMatrix(next.nodes, node.parentId),
+                op,
+              )
+            : localPoseMatrix(node.matrix, op);
         continue;
       }
       const multiplier = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254, ft: 0.3048 }[
           op.unit
         ],
         delta = new Vector3(...op.delta).multiplyScalar(multiplier),
-        parent = world(node.parentId),
+        parent = worldMatrix(next.nodes, node.parentId),
         local = new Matrix4().fromArray(node.matrix),
         translation = new Matrix4().makeTranslation(delta);
       node.matrix = (

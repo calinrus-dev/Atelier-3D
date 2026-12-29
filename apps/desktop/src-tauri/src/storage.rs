@@ -3,8 +3,9 @@ use rusqlite::{params, Connection};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     fs,
-    io::{Read, Write},
+    io::{Read, Seek, Write},
     path::{Path, PathBuf},
 };
 pub type Result<T> = std::result::Result<T, String>;
@@ -519,19 +520,21 @@ pub fn write_portable(root: &Path, doc: &Value, dest: &Path) -> Result<()> {
     fs::rename(temp, dest).map_err(err)?;
     Ok(())
 }
-pub fn read_portable(root: &Path, path: &Path) -> Result<Value> {
-    let mut zip = zip::ZipArchive::new(fs::File::open(path).map_err(err)?).map_err(err)?;
+fn read_entries(
+    source: impl Read + Seek,
+    entry_limit: u64,
+    total_limit: u64,
+) -> Result<HashMap<String, Vec<u8>>> {
+    let mut zip = zip::ZipArchive::new(source).map_err(err)?;
     if zip.len() > 1000 {
         return Err("Demasiados archivos".into());
     }
-    let mut total = 0u64;
-    let mut files = std::collections::HashMap::new();
+    let mut remaining = total_limit;
+    let mut files = HashMap::new();
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).map_err(err)?;
-        total = total.checked_add(f.size()).ok_or("Tamaño inválido")?;
         let name = f.name().to_string();
-        if total > 500 * 1024 * 1024
-            || name.contains("..")
+        if name.contains("..")
             || name.contains('\\')
             || name.starts_with('/')
             || f.unix_mode().is_some_and(|m| m & 0o170000 == 0o120000)
@@ -545,15 +548,26 @@ pub fn read_portable(root: &Path, path: &Path) -> Result<Value> {
         {
             return Err("Archivo no permitido en el paquete".into());
         }
+        let limit = entry_limit.min(remaining);
         let mut bytes = vec![];
         f.by_ref()
-            .take(201 * 1024 * 1024)
+            .take(limit + 1)
             .read_to_end(&mut bytes)
             .map_err(err)?;
-        if bytes.len() > 200 * 1024 * 1024 || files.insert(name, bytes).is_some() {
+        let read = bytes.len() as u64;
+        if read > limit || files.insert(name, bytes).is_some() {
             return Err("Archivo duplicado o excesivo".into());
         }
+        remaining -= read;
     }
+    Ok(files)
+}
+pub fn read_portable(root: &Path, path: &Path) -> Result<Value> {
+    let files = read_entries(
+        fs::File::open(path).map_err(err)?,
+        200 * 1024 * 1024,
+        500 * 1024 * 1024,
+    )?;
     let doc: Value = serde_json::from_slice(files.get("project.json").ok_or("Falta project.json")?)
         .map_err(err)?;
     validate(&doc)?;
@@ -834,6 +848,37 @@ mod tests {
         z.finish().unwrap();
         assert!(read_portable(d.path(), &p).is_err());
         assert!(!d.path().parent().unwrap().join("escape.json").exists());
+    }
+    #[test]
+    fn package_limits_count_bytes_read() {
+        let names = ["a", "b"].map(|c| format!("assets/{}.glb", c.repeat(64)));
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for name in &names {
+            z.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            z.write_all(&[7; 4096]).unwrap();
+        }
+        let packed = z.finish().unwrap().into_inner();
+        for declared in [4096u32, 1, u32::MAX - 1] {
+            let mut bytes = packed.clone();
+            // The uncompressed size sits at offset 24 of each central directory header.
+            for at in 0..bytes.len() - 28 {
+                if bytes[at..].starts_with(b"PK\x01\x02") {
+                    bytes[at + 24..at + 28].copy_from_slice(&declared.to_le_bytes());
+                }
+            }
+            let read = |entry, total| read_entries(std::io::Cursor::new(&bytes), entry, total);
+            let files = read(4096, 8192).unwrap();
+            assert!(names.iter().all(|name| files[name] == [7; 4096]));
+            assert!(
+                read(4095, 8192).is_err(),
+                "entry limit, declared {declared}"
+            );
+            assert!(
+                read(4096, 8191).is_err(),
+                "total limit, declared {declared}"
+            );
+        }
     }
     #[test]
     fn malicious_names() {

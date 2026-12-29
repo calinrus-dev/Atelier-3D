@@ -15,6 +15,7 @@ mod license_platform;
 mod license_platform;
 mod license_protocol;
 mod licensing;
+mod local_server;
 mod outputs;
 mod photo_gpu_host;
 mod recovery;
@@ -728,16 +729,12 @@ fn preview_web(s: State<AppState>, id: String) -> Result<String> {
             if let Ok(Some(request)) = server.recv_timeout(std::time::Duration::from_millis(200)) {
                 let target = request.url().split('?').next().unwrap_or("");
                 let prefix = format!("/{token}/");
-                let rel = target.strip_prefix(&prefix).unwrap_or("INVALID");
-                let rel = if rel.is_empty() { "index.html" } else { rel };
-                let safe = !rel.contains("..")
-                    && !rel.contains('%')
-                    && !rel.contains('\\')
-                    && !rel.starts_with('/')
-                    && rel != "INVALID"
-                    && request.method() == &tiny_http::Method::Get;
-                let path = root.join(rel);
-                if safe && path.is_file() {
+                let path = target
+                    .strip_prefix(&prefix)
+                    .filter(|_| request.method() == &tiny_http::Method::Get)
+                    .map(|rel| if rel.is_empty() { "index.html" } else { rel })
+                    .and_then(|rel| local_server::resolve(&root, rel));
+                if let Some(path) = path {
                     let mime = match path.extension().and_then(|s| s.to_str()) {
                         Some("html") => "text/html; charset=utf-8",
                         Some("js") => "text/javascript",

@@ -472,6 +472,9 @@ export function rotateNodeLive(
     const bounds = new Box3().setFromObject(object);
     if (!bounds.isEmpty()) {
       const center = bounds.getCenter(new Vector3());
+      // An animated parent is away from its authored place in the live scene.
+      if (object.parent) object.parent.worldToLocal(center);
+      center.applyMatrix4(parent);
       pivot.set(center.x, pivot.y, center.z);
     }
   }

@@ -16,10 +16,13 @@ import {
   validateProject,
   type Project,
 } from "../packages/document";
+import { defaultBehavior, type Behavior } from "../packages/document/behavior";
 import {
   applyEditorTransaction,
+  headingDegrees,
   localPoseMatrix,
 } from "../packages/scene-core/automation";
+import { applyBehaviors } from "../packages/scene-core/behaviors";
 import {
   applyLiveEdit,
   type LiveEditAction,
@@ -223,6 +226,46 @@ function held(scene: Scene, turn: number) {
 }
 
 describe("world frame details", () => {
+  it.each<Pick<Behavior, "kind" | "axis" | "amount" | "pivot">>([
+    { kind: "slide", axis: "x", amount: 1, pivot: [0, 0, 0] },
+    { kind: "hinge", axis: "y", amount: 90, pivot: [2, 0, 0] },
+    { kind: "spin", axis: "y", amount: 30, pivot: [2, 0, 0] },
+  ])("rotates on the spot under a parent animated by $kind", (behavior) => {
+    const scene = imported(new Matrix4(), { sofa: [0, 0, 0] }),
+      root = scene.map.get("modelo")!;
+    root.userData.atelierBaseMatrix = scene.doc.nodes[0].matrix;
+    root.userData.atelierBehavior = {
+      ...defaultBehavior,
+      ...behavior,
+      active: true,
+    };
+    applyBehaviors(root, 1);
+    expect(root.matrix.equals(scene.parent)).toBe(false);
+    const m = measure(scene, applyLiveEdit(scene.doc, rotate(90), scene.map));
+    upright(m, 90);
+    const center = m.box.getCenter(new Vector3()).toArray();
+    expect(center.map((v) => +v.toFixed(4) + 0)).toEqual([0, 0.4, 0]);
+  });
+
+  it("reads the heading of an exact Z-up matrix from its X axis", () => {
+    // makeRotationX leaves a 6e-17 residue in the Z axis that atan2 can read.
+    const exact = new Matrix4().set(
+      ...([1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1] as const),
+    );
+    expect(headingDegrees(exact)).toBeCloseTo(0, 9);
+    exact.premultiply(new Matrix4().makeRotationY(Math.PI / 4));
+    expect(headingDegrees(exact)).toBeCloseTo(45, 9);
+  });
+
+  it("rejects a place without an explicit space", () => {
+    const { doc, map } = imported(new Matrix4(), { sofa: [0, 0, 0] }),
+      pose = { kind: "place", nodeId: "sofa", position: [1, 0, 0], yaw: 0 };
+    expect(() => applyLiveEdit(doc, pose as never, map)).toThrow(/space/);
+    expect(() =>
+      applyLiveEdit(doc, { ...pose, space: "world" } as never, map),
+    ).not.toThrow();
+  });
+
   it("keeps a mirrored piece mirrored through turns and drops", () => {
     const scene = imported(zUp(), { sofa: [0, 0, 0] }, scaled(-1, 1, 1));
     expect(matrixOf(scene.doc).determinant()).toBeLessThan(0);

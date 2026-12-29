@@ -1,5 +1,4 @@
 import { t as uiText } from "../i18n";
-import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
   ACESFilmicToneMapping,
   Box3,
@@ -12,13 +11,12 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
-  type Texture,
 } from "three";
 import { defaultLighting, type CameraState, type Project } from "../document";
 import {
   studioLighting,
   contrastBackdrop,
-  backdropTexture,
+  applyBackdrop,
   sceneExposure,
 } from "./lighting";
 import { fitDistance } from "../scene-core/camera-math";
@@ -72,7 +70,7 @@ export class ImageRenderer {
   scene: Scene;
   camera: PerspectiveCamera | OrthographicCamera;
   private disposeLighting: () => void;
-  private backdrop: Texture | null;
+  private disposeBackdrop?: () => void;
   private cutaway: boolean;
   cutawayMask?: Set<Object3D>;
   private bounds = new Box3();
@@ -111,22 +109,13 @@ export class ImageRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
     this.scene = new Scene();
-    this.backdrop = transparent
-      ? null
-      : backdropTexture(contrastBackdrop(root, lighting.background), lighting);
-    const custom =
-      !transparent && lighting.environment?.sky
-        ? getEnvironmentTexture(root)
-        : undefined;
-    this.scene.background = custom ?? this.backdrop;
-    this.scene.backgroundRotation.set(
-      0,
-      ((lighting.environment?.hdrRotation ?? 0) * Math.PI) / 180,
-      0,
-    );
-    this.scene.backgroundIntensity = custom
-      ? (lighting.environment?.hdrIntensity ?? 1) * 20
-      : 1;
+    if (!transparent)
+      this.disposeBackdrop = applyBackdrop(
+        this.scene,
+        root,
+        contrastBackdrop(root, lighting.background),
+        lighting,
+      );
     this.disposeLighting = studioLighting(
       this.scene,
       this.renderer,
@@ -276,7 +265,7 @@ export class ImageRenderer {
     disposeSceneShadows(this.root);
     this.scene.remove(this.root);
     this.disposeLighting();
-    this.backdrop?.dispose();
+    this.disposeBackdrop?.();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
   }

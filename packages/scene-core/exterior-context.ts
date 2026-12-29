@@ -7,6 +7,8 @@ import {
   DataTexture,
   Group,
   InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -45,10 +47,11 @@ function groundTexture(kind: Exclude<ExteriorContextKind, "none">): DataTexture 
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      let mix = rand() * 0.45;
+      // Grain is centred so the average stays on the authored colour.
+      let mix = (rand() - 0.5) * 0.45;
       if (kind === "courtyard" && (x % 32 === 0 || y % 32 === 0)) mix = 0.85;
       if (kind === "urban" && (x % 64 < 2 || y % 64 < 2)) mix = 0.7;
-      c.copy(base).lerp(accent, mix);
+      c.copy(base).lerp(accent, mix).convertLinearToSRGB();
       const i = (y * size + x) * 4;
       data[i] = Math.round(c.r * 255);
       data[i + 1] = Math.round(c.g * 255);
@@ -62,6 +65,11 @@ function groundTexture(kind: Exclude<ExteriorContextKind, "none">): DataTexture 
   texture.wrapT = RepeatWrapping;
   texture.colorSpace = SRGBColorSpace;
   texture.repeat.set(18, 18);
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  // Seen at grazing angles through windows; the renderer clamps it to the GPU limit.
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
@@ -160,6 +168,7 @@ export function exteriorContextRig(
   trunks.instanceMatrix.needsUpdate = true;
   crowns.instanceMatrix.needsUpdate = true;
   if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+  disposables.push(trunks, crowns);
   group.add(trunks, crowns);
 
   if (kind === "urban") {
@@ -189,6 +198,7 @@ export function exteriorContextRig(
       blocks.setMatrixAt(i, dummy);
     }
     blocks.instanceMatrix.needsUpdate = true;
+    disposables.push(blocks);
     group.add(blocks);
   }
 

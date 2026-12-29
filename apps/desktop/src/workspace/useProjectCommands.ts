@@ -124,6 +124,10 @@ export function useProjectCommands(props: Input) {
           !automatic ||
           staleThumbnail.current === d.id ||
           contentChanged(useEditor.getState().saved, d);
+        // Until the write settles the disk may hold either version, so nothing
+        // counts as saved: leaving after an undo has to save again.
+        if (useEditor.getState().document?.id === d.id)
+          useEditor.setState({ saved: null });
         await saveProject(frozen);
         if (renderThumbnail) {
           try {

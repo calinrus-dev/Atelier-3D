@@ -60,6 +60,9 @@ const { useProjectCommands } =
   await import("../apps/desktop/src/workspace/useProjectCommands");
 const { useAutosave } =
   await import("../apps/desktop/src/workspace/useAutosave");
+const { TopBar } = await import("../apps/desktop/src/workspace/ui/TopBar");
+const { defaultBindings } =
+  await import("../packages/viewer-runtime/shortcuts");
 
 const PERIOD = 45_000;
 
@@ -103,7 +106,7 @@ function mountEditor(cameraDirty = false) {
     interacting: false,
     cameraDirty,
   } as unknown as Parameters<typeof useAutosave>[0]);
-  return { opened, cameraRef, setBusy, setError, setNotice };
+  return { ...commands, opened, cameraRef, setBusy, setError, setNotice };
 }
 const rename = (name: string) =>
   useEditor.getState().commit((d) => {
@@ -113,16 +116,35 @@ const moved = (camera: CameraState): CameraState => ({
   ...camera,
   position: [9, 9, 9],
 });
-/** Leaves the next write in flight until the returned function is called. */
-function holdNextWrite() {
-  let finish = () => {};
-  spies.saveProject.mockImplementationOnce(
-    () => new Promise<void>((done) => (finish = done)),
+/** Leaves the next write in flight until the returned function settles it. */
+function holdNextWrite(write = spies.saveProject) {
+  let settle = (_error?: Error) => {};
+  write.mockImplementationOnce(
+    () =>
+      new Promise<void>((done, fail) => {
+        settle = (error) => (error ? fail(error) : done());
+      }),
   );
-  return async () => {
-    finish();
+  return async (error?: Error) => {
+    settle(error);
     await vi.advanceTimersByTimeAsync(0);
   };
+}
+/** Clicks the real home button, with `dirty` as useEditorSession derives it. */
+function goHome(save: () => Promise<void>) {
+  const state = useEditor.getState();
+  const bar = TopBar({
+    state,
+    doc: state.document,
+    dirty: state.document !== state.saved,
+    save,
+    run: (_: string, task: () => Promise<void>) => task(),
+    refresh: async () => {},
+    setCameraDirty: vi.fn(),
+    setPage: vi.fn(),
+    shortcuts: defaultBindings,
+  } as unknown as Parameters<typeof TopBar>[0])!;
+  bar.props.children[0].props.onClick();
 }
 const lastWritten = () => spies.saveProject.mock.lastCall![0];
 const input = (type: string, fields: object) =>
@@ -258,6 +280,52 @@ describe("autosave wiring", () => {
     expect(lastWritten().name).toBe(opened.name);
   });
 
+  it.each([
+    ["project", spies.saveProject],
+    ["thumbnail", spies.saveThumbnail],
+  ])(
+    "saves an undo before going home during the %s write",
+    async (_, write) => {
+      const { opened, save } = mountEditor();
+      const finishWrite = holdNextWrite(write);
+      rename("Edited");
+      await vi.advanceTimersByTimeAsync(PERIOD);
+      useEditor.getState().undo();
+      goHome(save);
+      await finishWrite();
+      expect(useEditor.getState().document).toBeNull();
+      expect(lastWritten().name).toBe(opened.name);
+    },
+  );
+
+  it("saves an undo once, a period after the write fails", async () => {
+    const { opened } = mountEditor();
+    const finishWrite = holdNextWrite();
+    rename("Edited");
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    useEditor.getState().undo();
+    await finishWrite(Error("disk full"));
+    await vi.advanceTimersByTimeAsync(PERIOD - 1);
+    expect(spies.saveProject).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(PERIOD * 2);
+    expect(spies.saveProject).toHaveBeenCalledTimes(2);
+    expect(lastWritten().name).toBe(opened.name);
+  });
+
+  it("keeps an edit made during a manual save", async () => {
+    const { save } = mountEditor();
+    const finishWrite = holdNextWrite();
+    rename("First");
+    const saving = save();
+    await vi.advanceTimersByTimeAsync(0);
+    rename("Second");
+    await finishWrite();
+    await saving;
+    const { document, saved } = useEditor.getState();
+    expect(document!.name).toBe("Second");
+    expect(saved!.name).toBe("First");
+  });
+
   it("saves an edit made during the write on the next period", async () => {
     mountEditor();
     const finishWrite = holdNextWrite();
@@ -270,11 +338,12 @@ describe("autosave wiring", () => {
     expect(lastWritten().name).toBe("Second");
   });
 
-  it("leaves a project opened during the write untouched and clean", async () => {
-    const { opened } = mountEditor();
+  it("leaves a project opened during queued writes untouched and clean", async () => {
+    const { opened, save } = mountEditor();
     const finishWrite = holdNextWrite();
     rename("Edited");
     await vi.advanceTimersByTimeAsync(PERIOD);
+    void save();
     useEditor.getState().open(newProject());
     const next = useEditor.getState().document;
     await finishWrite();
@@ -282,7 +351,7 @@ describe("autosave wiring", () => {
     expect(useEditor.getState().document).toBe(next);
     expect(useEditor.getState().saved).toBe(next);
     await vi.advanceTimersByTimeAsync(PERIOD);
-    expect(spies.saveProject).toHaveBeenCalledTimes(1);
+    expect(spies.saveProject).toHaveBeenCalledTimes(2);
   });
 
   it("writes the latest edit and camera when closed during a write", async () => {

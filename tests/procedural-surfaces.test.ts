@@ -1,11 +1,22 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
   MeshStandardMaterial,
   NoColorSpace,
   SRGBColorSpace,
+  Texture,
+  TextureLoader,
   type DataTexture,
-  type Texture,
 } from "three";
+import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
+import { newProject, type Project } from "../packages/document";
+import { exportGLB } from "../packages/scene-core";
+import { applyTextureMaps } from "../packages/scene-core/material-textures";
+import { packMedia } from "../packages/scene-core/media-resource";
+import { sceneLights } from "../packages/scene-core/scene-lights";
 import {
   applySurface,
   surfacePresets,
@@ -264,15 +275,198 @@ it("varies tiles with an authored grout and bounds their size", () => {
   owned.forEach((t) => t.dispose());
 });
 
-it("leaves metalness to the material and to the map it already has", () => {
-  const plain = dressed("oak");
-  expect(plain.metalnessMap).toBe(plain.roughnessMap);
-  const { data } = image(plain.metalnessMap);
+afterEach(() => vi.restoreAllMocks());
+
+describe.each(architectural)("%s normals", (kind) => {
+  it("are unit vectors that face outwards and are not flat", () => {
+    const { data } = image(dressed(kind).normalMap);
+    let error = 0,
+      lowest = 1,
+      tilt = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const [x, y, z] = [0, 1, 2].map((c) => (data[i + c] / 255) * 2 - 1);
+      error = Math.max(error, Math.abs(Math.hypot(x, y, z) - 1));
+      lowest = Math.min(lowest, z);
+      tilt = Math.max(tilt, Math.hypot(x, y));
+    }
+    expect(error).toBeLessThan(0.01);
+    expect(lowest).toBeGreaterThan(0.2);
+    // Polished marble is the flattest: 0.04, five steps of an 8 bit channel.
+    expect(tilt).toBeGreaterThan(0.03);
+  });
+});
+
+it("slopes the edges of a tile down to its joints", () => {
+  const normal = image(dressed("tiles").normalMap);
+  // The first tile spans 341 px and its joint opens the first two.
+  const near = [2, 60, 3, 220] as const,
+    far = [338, 60, 3, 220] as const;
+  const across = ([x, y, w, h]: readonly number[]) =>
+      mean(normal, x, y, w, h)[0],
+    down = ([x, y, w, h]: readonly number[]) => mean(normal, y, x, h, w)[1];
+  for (const slope of [across, down]) {
+    expect(slope(near)).toBeLessThan(118);
+    expect(slope(far)).toBeGreaterThan(138);
+  }
+});
+
+it.each([
+  ["oak", 2],
+  ["parquet", 2],
+  ["marble", 2],
+  ["brick", 2],
+  ["tiles", 3],
+  ["stone", 1],
+] as const)("covers %s with %i pattern sizes per map", (kind, spans) => {
+  const sized = new MeshStandardMaterial();
+  applySurface(sized, kind, { tileSize: 0.7 });
+  for (const channel of channels) {
+    expect(dressed(kind)[channel]!.repeat.x).toBeCloseTo(2 / spans);
+    expect(sized[channel]!.repeat.x).toBeCloseTo(1 / (0.7 * spans));
+  }
+});
+
+it("gives each preset its own maps", () => {
+  const sources = architectural.flatMap((kind) => {
+    const material = dressed(kind);
+    return channels.map((channel) => material[channel]!.source);
+  });
+  expect(new Set(sources).size).toBe(architectural.length * channels.length);
+});
+
+it("disposes the oldest custom grout when a ninth one arrives", () => {
+  const disposed = vi.spyOn(Texture.prototype, "dispose");
+  const grout = (groutMillimetres: number, tileSize?: number) => {
+    const material = new MeshStandardMaterial();
+    applySurface(material, "tiles", { groutMillimetres, tileSize });
+    return channels.map((channel) => material[channel]!.source);
+  };
+  const first = grout(10);
+  // The same joint is a smaller part of a larger tile.
+  const second = grout(10, 1);
+  expect(second[0] === first[0]).toBe(false);
+  for (let i = 1; i <= 6; i++) grout(10 + i);
+  expect(grout(10)[0] === first[0]).toBe(true);
+  disposed.mockClear();
+  grout(17);
+  const released = disposed.mock.contexts.map((t) => (t as Texture).source);
+  expect(released).toHaveLength(3);
+  expect(first.every((source) => released.includes(source))).toBe(true);
+  expect(grout(10, 1)[0] === second[0]).toBe(true);
+});
+
+/** The scene handed to the exporter; encoding its images needs a browser. */
+async function exported(root: Group) {
+  const glb = packMedia(new ArrayBuffer(4), "image/png");
+  const parse = vi
+    .spyOn(GLTFExporter.prototype, "parseAsync")
+    .mockResolvedValue(glb);
+  await exportGLB(root);
+  return (parse.mock.calls[0][0] as Group).children as Mesh<
+    BufferGeometry,
+    MeshStandardMaterial | MeshStandardMaterial[]
+  >[];
+}
+
+it("packs metalness with roughness only in the exported copy", async () => {
+  const material = dressed("oak");
+  expect(material.metalnessMap).toBeNull();
+  const { data } = image(material.roughnessMap);
   for (let i = 2; i < data.length; i += 4)
     if (data[i] !== 255) throw Error(`metalness ${data[i]} at ${i}`);
-  const own = plain.map!.clone();
+
+  const resized = new MeshStandardMaterial();
+  applySurface(resized, "oak", { tileSize: 1.2 });
+  const own = new Texture();
   const imported = new MeshStandardMaterial({ metalnessMap: own });
   applySurface(imported, "oak");
+  const plain = new MeshStandardMaterial({ roughnessMap: new Texture() });
+  const live = [material, [material, resized], imported, plain];
+  const root = new Group();
+  for (const look of live) root.add(new Mesh(new BufferGeometry(), look));
+
+  const [single, several, kept, custom] = (await exported(root)).map(
+    (mesh) => mesh.material,
+  );
+  const copy = single as MeshStandardMaterial;
+  expect(copy.metalnessMap).toBe(material.roughnessMap);
+  expect(copy.roughnessMap).toBe(material.roughnessMap);
+  expect((several as MeshStandardMaterial[])[0]).toBe(copy);
+  expect((several as MeshStandardMaterial[])[1].metalnessMap).toBe(
+    resized.roughnessMap,
+  );
+  expect(kept).toBe(imported);
   expect(imported.metalnessMap).toBe(own);
-  own.dispose();
+  expect(custom).toBe(plain);
+
+  expect(root.children.map((o) => (o as Mesh).material)).toEqual(live);
+  for (const look of [material, resized, plain])
+    expect(look.metalnessMap).toBeNull();
+});
+
+it("publishes an uploaded roughness map at its own scale", async () => {
+  const uploaded = new Texture();
+  vi.spyOn(TextureLoader.prototype, "loadAsync").mockResolvedValue(
+    uploaded as Texture<HTMLImageElement>,
+  );
+  const geometry = new BufferGeometry().setAttribute(
+    "uv",
+    new Float32BufferAttribute([0, 0], 2),
+  );
+  const material = new MeshStandardMaterial(),
+    mesh = new Mesh(geometry, material),
+    edit = {
+      surface: "oak",
+      tileSize: 1.2,
+      maps: { roughness: "png" },
+    } as const;
+  applySurface(material, edit.surface, edit);
+  const png = packMedia(new ArrayBuffer(4), "image/png");
+  await applyTextureMaps(mesh, 0, edit, async () => png, []);
+  expect(material.map!.repeat.x).toBeCloseTo(1 / 2.4);
+
+  const [copy] = await exported(new Group().add(mesh));
+  const look = copy.material as MeshStandardMaterial;
+  expect(look.roughnessMap).toBe(uploaded);
+  // GLTFExporter takes the transform of both channels from the metalness map.
+  expect(look.metalnessMap).toBeNull();
+  expect(uploaded.repeat.x).toBe(1);
+});
+
+it.each([
+  { area: false, bake: false, shadows: 8 },
+  { area: false, bake: true, shadows: 8 },
+  { area: true, bake: false, shadows: 7 },
+  { area: true, bake: true, shadows: 6 },
+])("fits 16 fragment samplers: %o", ({ area, bake, shadows }) => {
+  const doc = newProject();
+  const lamp: NonNullable<Project["lights"]>[number] = {
+    id: "lamp",
+    name: "Lamp",
+    roomId: null,
+    kind: "point",
+    position: [0, 2.4, 0],
+    target: [0, 0, 0],
+    kelvin: 3000,
+    lumens: 900,
+    range: 10,
+    angle: 45,
+    enabled: true,
+    shadow: true,
+  };
+  doc.lights = Array.from({ length: 10 }, (_, i) => ({ ...lamp, id: `${i}` }));
+  // Last and switched off: a behaviour may still turn it on.
+  if (area)
+    doc.lights.push({ ...lamp, id: "panel", kind: "area", enabled: false });
+  if (bake) doc.bake = {} as Project["bake"];
+  const root = new Group();
+  const dispose = sceneLights(doc, root, new Map());
+  const casting = root.children.filter((light) => light.castShadow).length;
+  expect(casting).toBe(shadows);
+  // GLTFLoader assigns the packed image to both channels, so a published finish
+  // has four maps. The rest: environment, DFG table, sun, LTC pair, lightmap.
+  expect(4 + 3 + casting + (area ? 2 : 0) + (bake ? 1 : 0)).toBeLessThanOrEqual(
+    16,
+  );
+  dispose();
 });

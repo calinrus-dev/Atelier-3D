@@ -208,6 +208,10 @@ function tiledTexture(
   texture.needsUpdate = true;
   return texture;
 }
+/** Keyed by source, which the clone of a resized finish still shares. */
+const roughnessSources = new WeakSet<Texture["source"]>();
+export const isProceduralRoughnessMap = (texture: Texture | null) =>
+  texture !== null && roughnessSources.has(texture.source);
 const isArchitectural = (kind: Surface): kind is ArchitecturalSurface =>
   kind in patternSpans;
 function architecturalMaps(
@@ -221,11 +225,13 @@ function architecturalMaps(
       tiledTexture(pixels, side, name + kind, 2 / patternSpans[kind]);
   const map = texture(color, "Atelier procedural ");
   map.colorSpace = SRGBColorSpace;
-  return {
+  const maps = {
     map,
     normal: texture(normal, "Atelier normal "),
     roughness: texture(roughness, "Atelier roughness "),
   };
+  roughnessSources.add(maps.roughness.source);
+  return maps;
 }
 /** Small, deterministic procedural textures. No external assets or network. */
 function makeMaps(kind: Surface): SurfaceMaps {
@@ -351,12 +357,7 @@ export function applySurface(
   }
   material.map = map;
   material.normalMap = normal;
-  if (roughness) {
-    material.roughnessMap = roughness;
-    // glTF packs both channels in one image. Sharing it here publishes that
-    // image once; otherwise the exporter composes another copy per material.
-    material.metalnessMap ??= roughness;
-  }
+  if (roughness) material.roughnessMap = roughness;
   material.normalScale.setScalar(
     kind === "smooth" ? 0 : ["plaster", "velvet"].includes(kind) ? 0.25 : 0.5,
   );

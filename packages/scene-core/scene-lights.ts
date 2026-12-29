@@ -37,6 +37,11 @@ export function sceneLights(
 ) {
   RectAreaLightUniformsLib.init();
   const owned: (PointLight | SpotLight | RectAreaLight)[] = [];
+  // WebGL 2 guarantees 16 fragment samplers: four material maps, environment,
+  // DFG table, sun and eight lamps leave one for the lightmap. An area light
+  // needs two, even when it starts disabled and a switch turns it on later.
+  const area = doc.lights?.some((spec) => spec.kind === "area"),
+    budget = MAX_LIGHT_SHADOWS - (area ? (doc.bake ? 2 : 1) : 0);
   let shadows = 0;
   for (const spec of doc.lights ?? []) {
     const parent = spec.roomId ? map.get(spec.roomId) : root;
@@ -80,8 +85,7 @@ export function sceneLights(
       light.add(light.target);
     }
     if (!(light instanceof RectAreaLight)) {
-      light.castShadow =
-        spec.shadow && spec.enabled && shadows++ < MAX_LIGHT_SHADOWS;
+      light.castShadow = spec.shadow && spec.enabled && shadows++ < budget;
       light.userData.atelierShadow = light.castShadow;
       light.shadow.mapSize.set(512, 512);
       light.shadow.normalBias = 0.015;

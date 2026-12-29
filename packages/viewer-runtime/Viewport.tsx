@@ -8,7 +8,6 @@ import { RenderProfiler } from "./RenderProfiler";
 import { TourHotspots } from "./TourHotspots";
 import { useGraphics } from "./performance";
 import { SpatialAudio } from "./SpatialAudio";
-import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
   PlanNavigator,
   type CameraJump,
@@ -46,7 +45,7 @@ import {
 import {
   studioLighting,
   contrastBackdrop,
-  backdropTexture,
+  applyBackdrop,
   sceneExposure,
 } from "./lighting";
 import {
@@ -400,25 +399,10 @@ function Contents(props: ViewportProps) {
   );
   useEffect(() => {
     if (!built) return;
-    const custom = doc.lighting?.environment?.sky
-      ? getEnvironmentTexture(built.group)
-      : undefined;
-    const texture = custom ?? backdropTexture(backdrop, doc.lighting);
-    scene.background = texture;
-    scene.backgroundRotation.set(
-      0,
-      ((doc.lighting?.environment?.hdrRotation ?? 0) * Math.PI) / 180,
-      0,
-    );
-    scene.backgroundIntensity = custom
-      ? (doc.lighting?.environment?.hdrIntensity ?? 1) * 20
-      : 1;
+    const dispose = applyBackdrop(scene, built.group, backdrop, doc.lighting);
     invalidate();
-    return () => {
-      scene.background = null;
-      if (!custom) texture.dispose();
-    };
-  }, [built, backdrop, doc.lighting, scene, invalidate]);
+    return dispose;
+  }, [built, backdrop, doc.lighting?.environment, scene, invalidate]);
   useEffect(() => {
     let stale = false;
     const buildStarted = performance.now();

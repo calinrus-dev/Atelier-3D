@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   BoxGeometry,
+  DataUtils,
   Group,
   InstancedMesh,
   Matrix4,
@@ -34,7 +35,7 @@ import {
   rotateNodeLive,
   swapFurnitureLive,
 } from "../packages/scene-core/live-edit";
-import { atmosphericSkyTexture } from "../packages/viewer-runtime/lighting";
+import { skyTexture } from "../packages/scene-core/sky-radiance";
 import {
   MAX_PLANAR_MIRRORS,
   mirrorRig,
@@ -167,23 +168,21 @@ describe("Atelier 3D 1.5: óptica, exteriores y espejos", () => {
   });
 
   it("genera cielo atmosférico equirectangular sensible a día, atardecer y noche", () => {
-    const daySky = atmosphericSkyTexture(
-      { ...environments.day, sky: true },
-      64,
-      32,
-    );
-    const nightSky = atmosphericSkyTexture(
-      { ...environments.night, sky: true },
-      64,
-      32,
-    );
+    const daySky = skyTexture(environments.day, { width: 64 });
+    const nightSky = skyTexture(environments.night, { width: 64 });
     expect(daySky.mapping).toBe(EquirectangularReflectionMapping);
-    const dayData = daySky.image.data as Uint8Array;
-    const nightData = nightSky.image.data as Uint8Array;
-    // Zenith row (y = 0) is significantly brighter during daytime than at night.
-    const dayLum = dayData[0] + dayData[1] + dayData[2];
-    const nightLum = nightData[0] + nightData[1] + nightData[2];
-    expect(dayLum).toBeGreaterThan(nightLum + 80);
+    // Rows run top to bottom like an imported HDR; flipY puts the first one overhead.
+    expect(daySky.flipY).toBe(true);
+    const row = (sky: typeof daySky, y: number) =>
+      [0, 1, 2].map((c) =>
+        DataUtils.fromHalfFloat(sky.image.data![y * 64 * 4 + c]),
+      );
+    const [dayZenith, nightZenith] = [row(daySky, 0), row(nightSky, 0)];
+    const sum = (rgb: number[]) => rgb[0] + rgb[1] + rgb[2];
+    expect(sum(dayZenith)).toBeGreaterThan(sum(nightZenith) * 10);
+    expect(dayZenith[2]).toBeGreaterThan(dayZenith[0] * 4);
+    const nadir = row(daySky, 31);
+    expect(nadir[0]).toBeGreaterThan(nadir[2]);
     daySky.dispose();
     nightSky.dispose();
   });

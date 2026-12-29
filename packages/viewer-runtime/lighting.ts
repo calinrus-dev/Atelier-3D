@@ -3,14 +3,10 @@ import {
   Box3,
   Vector3,
   AmbientLight,
-  DataTexture,
   DirectionalLight,
-  EquirectangularReflectionMapping,
   Group,
   HemisphereLight,
   PMREMGenerator,
-  RGBAFormat,
-  UnsignedByteType,
   type Scene,
   type WebGLRenderer,
   CanvasTexture,
@@ -18,6 +14,7 @@ import {
   Mesh,
   SRGBColorSpace,
   type Object3D,
+  type Texture,
 } from "three";
 import type { Project } from "../document";
 import { environments, type Environment } from "../document/environment";
@@ -25,9 +22,13 @@ import { kelvinColor } from "../scene-core/scene-lights";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { studyGround, sunDirection } from "../scene-core/sunlight";
 import { exteriorContextRig } from "../scene-core/exterior-context";
+import { skyTexture } from "../scene-core/sky-radiance";
 
+/** Lights, reflections and linear backgrounds share this gain; exposure undoes it. */
+const sceneGain = (lighting?: Project["lighting"]) =>
+  lighting?.environment ? 20 : 1;
 export const sceneExposure = (lighting?: Project["lighting"]) =>
-  (lighting?.exposure ?? 0.9) * (lighting?.environment ? 0.05 : 1);
+  (lighting?.exposure ?? 0.9) / sceneGain(lighting);
 
 export function contrastBackdrop(root: Object3D, background: string) {
   if (background !== "auto") return background;
@@ -49,73 +50,9 @@ export function contrastBackdrop(root: Object3D, background: string) {
   });
   return count && lightness / count < 0.16 ? "#aab2ac" : "#626f69";
 }
-/** Physically parameterized atmospheric sky equirectangular map synced to sun direction and Kelvin. */
-export function atmosphericSkyTexture(
-  env: Environment,
-  width = 256,
-  height = 128,
-): DataTexture {
-  const data = new Uint8Array(width * height * 4);
-  const sunDir = sunDirection(env).normalize();
-  const sunColor = new Color(kelvinColor(env.sunKelvin));
-  const night = env.preset === "night" || env.sunElevation <= 1;
-  const dusk = !night && (env.sunElevation < 18 || env.sunKelvin < 4300);
-
-  const zenith = new Color(
-    night ? "#081226" : dusk ? "#2b426b" : "#2566a8",
-  );
-  const horizon = new Color(
-    night ? "#1a2840" : dusk ? "#e49d6b" : "#cfe0ea",
-  );
-  const ground = new Color(
-    night ? "#10141c" : dusk ? "#594c42" : "#7c7b72",
-  );
-  const dir = new Vector3();
-  const pixel = new Color();
-
-  for (let y = 0; y < height; y++) {
-    const v = (y + 0.5) / height;
-    const phi = v * Math.PI; // 0 = zenith, PI = nadir
-    const sinPhi = Math.sin(phi);
-    const cosPhi = Math.cos(phi);
-    for (let x = 0; x < width; x++) {
-      const u = (x + 0.5) / width;
-      const theta = u * Math.PI * 2 - Math.PI;
-      dir.set(sinPhi * Math.sin(theta), cosPhi, sinPhi * Math.cos(theta));
-
-      if (dir.y >= 0) {
-        const t = Math.pow(dir.y, 0.45);
-        pixel.copy(horizon).lerp(zenith, t);
-        if (!night && env.sunIntensity > 0) {
-          const sunCos = Math.max(0, dir.dot(sunDir));
-          const mieHalo = Math.pow(sunCos, dusk ? 6 : 14) * (dusk ? 0.55 : 0.35);
-          const sunDisc = Math.pow(sunCos, 900) * 3.5;
-          pixel.r = Math.min(1, pixel.r + sunColor.r * (mieHalo + sunDisc));
-          pixel.g = Math.min(1, pixel.g + sunColor.g * (mieHalo + sunDisc));
-          pixel.b = Math.min(1, pixel.b + sunColor.b * (mieHalo + sunDisc));
-        }
-      } else {
-        const g = Math.min(1, Math.pow(-dir.y, 0.35));
-        pixel.copy(horizon).lerp(ground, g);
-      }
-
-      const idx = (y * width + x) * 4;
-      data[idx] = Math.round(Math.min(1, Math.max(0, pixel.r)) * 255);
-      data[idx + 1] = Math.round(Math.min(1, Math.max(0, pixel.g)) * 255);
-      data[idx + 2] = Math.round(Math.min(1, Math.max(0, pixel.b)) * 255);
-      data[idx + 3] = 255;
-    }
-  }
-  const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
-  texture.mapping = EquirectangularReflectionMapping;
-  texture.colorSpace = SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
-}
-
 export function backdropTexture(color: string, settings?: Project["lighting"]) {
   if (settings?.environment?.sky)
-    return atmosphericSkyTexture(settings.environment);
+    return skyTexture(settings.environment, { width: 512, sunDisc: true });
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 256;
   const context = canvas.getContext("2d")!;
@@ -136,6 +73,34 @@ export function backdropTexture(color: string, settings?: Project["lighting"]) {
   return texture;
 }
 
+/** The procedural sky follows the sun, so only an imported HDR or the studio can turn. */
+const environmentTurn = (settings?: Environment, custom?: Texture) =>
+  settings?.sky && !custom
+    ? 0
+    : ((settings?.hdrRotation ?? 0) * Math.PI) / 180;
+
+/** Visible background on the same linear scale as the lights, also behind glass. */
+export function applyBackdrop(
+  scene: Scene,
+  root: Object3D,
+  color: string,
+  lighting?: Project["lighting"],
+) {
+  const settings = lighting?.environment;
+  const custom = settings?.sky ? getEnvironmentTexture(root) : undefined;
+  const texture = custom ?? backdropTexture(color, lighting);
+  scene.background = texture;
+  scene.backgroundRotation.set(0, environmentTurn(settings, custom), 0);
+  // The plain backdrop is an sRGB picture that bypasses exposure.
+  scene.backgroundIntensity = settings?.sky
+    ? (custom ? (settings.hdrIntensity ?? 1) : 1) * sceneGain(lighting)
+    : 1;
+  return () => {
+    scene.background = null;
+    if (!custom) texture.dispose();
+  };
+}
+
 /** The editor, published viewer and frame renderer share this offline studio. */
 export function studioLighting(
   scene: Scene,
@@ -144,7 +109,7 @@ export function studioLighting(
   root?: Object3D,
 ) {
   const settings = lighting?.environment ?? environments.studio;
-  const gain = lighting?.environment ? 20 : 1;
+  const gain = sceneGain(lighting);
   const rig = new Group();
   const custom = getEnvironmentTexture(root);
   const ambient =
@@ -204,7 +169,7 @@ export function studioLighting(
   if (custom) {
     environment = generator.fromEquirectangular(custom);
   } else if (settings.sky) {
-    const skyMap = atmosphericSkyTexture(settings, 256, 128);
+    const skyMap = skyTexture(settings);
     environment = generator.fromEquirectangular(skyMap);
     skyMap.dispose();
   } else {
@@ -217,11 +182,7 @@ export function studioLighting(
   const previousIntensity = scene.environmentIntensity;
   scene.environment = environment.texture;
   const previousRotation = scene.environmentRotation.clone();
-  scene.environmentRotation.set(
-    0,
-    ((settings.hdrRotation ?? 0) * Math.PI) / 180,
-    0,
-  );
+  scene.environmentRotation.set(0, environmentTurn(settings, custom), 0);
   scene.environmentIntensity =
     (custom ? (settings.hdrIntensity ?? 1) : settings.reflections) * gain;
   return () => {

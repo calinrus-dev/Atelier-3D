@@ -46,8 +46,6 @@ percent-encoding = "=2.3.2"
 zip = { version = "=4.6.1", default-features = false, features = ["deflate"] }
 ed25519-dalek = "=2.2.0"
 getrandom = { version = "=0.3.4", optional = true }
-windows-sys = { version = "=0.61.2", features = ["Win32_System_Registry", "Win32_Security_Cryptography", "Win32_Foundation"] }
-windows = { version = "=0.61.3", features = ["Win32_Media_MediaFoundation", "Win32_System_Com"] }
 png = "=0.18.1"
 url = "=2.5.8"
 reqwest = {version = "=0.13.5", default-features = false, features = ["blocking", "json", "native-tls-no-alpn"], optional = true}
@@ -55,6 +53,10 @@ reqwest = {version = "=0.13.5", default-features = false, features = ["blocking"
 argon2 = { version = "=0.5.3", optional = true, features = ["zeroize"] }
 aes-gcm = { version = "=0.10.3", optional = true, features = ["zeroize"] }
 zeroize = { version = "=1.9.0", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_System_Registry", "Win32_Security_Cryptography", "Win32_Foundation"] }
+windows = { version = "=0.61.3", features = ["Win32_Media_MediaFoundation", "Win32_System_Com"] }
 
 [dev-dependencies]
 tempfile = "=3.27.0"

@@ -72,6 +72,7 @@
     "files": [
       "packages/viewer-runtime/Immersive.tsx",
       "packages/viewer-runtime/xr-capability.ts",
+      "packages/viewer-runtime/xr-input.ts",
       "packages/viewer-runtime/xr-panel.ts",
       "packages/viewer-runtime/xr-carry.ts",
       "packages/viewer-runtime/xr-view.ts",
@@ -82,6 +83,7 @@
     ],
     "tests": [
       "tests/xr-capability.test.ts",
+      "tests/xr-input.test.ts",
       "tests/experience-1.5.test.ts",
       "tests/live-editing.test.ts",
       "tests/xr-live.e2e.ts"

@@ -94,7 +94,7 @@
       "tests/live-editing.test.ts",
       "docs/EXPERIENCIA_1_5_ES.md"
     ],
-    "limit": "Tested with an emulated headset only. Comfort, frame rate and real hand tracking are pending on physical devices, and there is no AR session."
+    "limit": "Tested with an emulated headset only. Comfort, frame rate and real hand tracking are pending on physical devices. Placing published furniture in AR exists but has no automated test and has not been checked on a phone."
   },
   {
     "id": "project-agent",
@@ -112,7 +112,7 @@
     "id": "windows-distribution",
     "name": "Windows distribution",
     "status": "verified",
-    "summary": "x64 installer with checksums, installed and activated on a clean runner by the release workflow.",
+    "summary": "x64 installer with checksums, installed and started on a clean runner up to the license screen by the release workflow.",
     "evidence": [
       ".github/workflows/release.yml",
       "scripts/check-installer.mjs"

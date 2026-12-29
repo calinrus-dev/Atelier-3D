@@ -175,6 +175,19 @@ function candidateOffsets(
   ];
 }
 
+/** The edited opening with the unknown fields of its stored version. The other
+ * face is a copy of the source, so its own fields come from here too. */
+function withStoredFields(stored: Opening | undefined, edited: Opening) {
+  const next = openingSchema.parse(edited);
+  if (!stored) return next;
+  const { leaf, link: _link, owner: _owner, ...fields } = stored;
+  return {
+    ...fields,
+    ...next,
+    ...(next.leaf && { leaf: { ...leaf, ...next.leaf } }),
+  };
+}
+
 /** Edit one physical opening on the draft. A shared wall has one linked pair
  * and one owner for frames, glass and the interactive leaf. */
 export function applyWallOpening(
@@ -320,6 +333,25 @@ export function applyWallOpening(
         ? [...openings, next]
         : openings;
   configureRoom(draft.nodes, roomId, { ...config, openings: result });
+  // Both the edit and configureRoom rebuild openings and wall references.
+  for (const { id, roomConfig: stored } of doc.nodes) {
+    const node = draft.nodes.find((n) => n.id === id);
+    if (!stored || !node?.roomConfig || node.roomConfig === stored) continue;
+    const { openings, wallRefs } = node.roomConfig;
+    node.roomConfig = {
+      ...node.roomConfig,
+      openings: openings?.map((o) =>
+        withStoredFields(
+          stored.openings?.find((v) => v.id === o.id),
+          o,
+        ),
+      ),
+      wallRefs: wallRefs?.map((ref) => ({
+        ...stored.wallRefs?.find((v) => v.id === ref.id),
+        ...ref,
+      })),
+    };
+  }
   syncArchitecture(draft);
   doc.nodes = draft.nodes;
   doc.architecture = draft.architecture;

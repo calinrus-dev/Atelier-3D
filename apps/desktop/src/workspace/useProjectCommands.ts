@@ -9,6 +9,7 @@ import {
   readProject,
 } from "../backend";
 import {
+  type CameraState,
   type Project,
   validateProject,
   newProject,
@@ -48,6 +49,13 @@ type Input = Pick<
     | "setViewMode"
   > &
   Pick<PlacementDraft, "setPending">;
+
+/** The live camera plus the stored fields that this build does not know. The
+ * live one goes first as well, to keep the key order of a parsed camera. */
+function cameraToSave(stored: CameraState, live = stored): CameraState {
+  const { projection: _projection, verticalSpan: _span, ...fields } = stored;
+  return { ...live, ...fields, ...live };
+}
 
 export function useProjectCommands(props: Input) {
   const {
@@ -116,7 +124,7 @@ export function useProjectCommands(props: Input) {
       if (!d) return;
       const frozen = validateProject({
         ...d,
-        camera: cameraRef.current ?? d.camera,
+        camera: cameraToSave(d.camera, cameraRef.current),
         modified: new Date().toISOString(),
       });
       return saveQueue.current.enqueue(async () => {
@@ -149,7 +157,10 @@ export function useProjectCommands(props: Input) {
         // have restored the previously saved one, which would look clean.
         if (open?.id === d.id)
           useEditor.getState().markSaved(automatic ? d : frozen);
-        if (JSON.stringify(cameraRef.current) === JSON.stringify(frozen.camera))
+        if (
+          JSON.stringify(cameraToSave(d.camera, cameraRef.current)) ===
+          JSON.stringify(frozen.camera)
+        )
           setCameraDirty(false);
         await refresh();
         setNotice(

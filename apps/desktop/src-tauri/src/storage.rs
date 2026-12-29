@@ -1384,6 +1384,31 @@ mod tests {
         assert_eq!(ids, ["new", "n0", "n1", "n3", "n2", "n5", "end"]);
     }
     #[test]
+    fn format_v3_restores_and_validates_the_nodes_after_the_last_placed() {
+        let doc = format_v3_doc();
+        let [first, second] = [0, 1].map(|i| &doc["snapshots"][i]);
+        // n0 to n3 come before the last record; n5 is left for the end.
+        let placed = json!([{"at":2,"node":first["nodes"][2]}]);
+        let second = changed(second, &json!({"placed":placed}));
+        let nodes = place_nodes(first, &second).unwrap();
+        let ids: Vec<_> = nodes.iter().map(|n| n["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["n0", "n1", "n2", "n3", "n5"]);
+        let with = |second: &Value| {
+            validate(&changed(&doc, &json!({"snapshots":[first, second]}))).is_ok()
+        };
+        // Only the trailing n5 satisfies this option, and only it is an orphan
+        // once its parent n4 is removed.
+        let option = |node: &str| changed(&first["options"][0], &json!({"nodeId":node}));
+        assert!(with(&changed(&second, &json!({"options":[option("n5")]}))));
+        assert!(!with(&changed(&second, &json!({"options":[option("n4")]}))));
+        let mut orphaned = first.clone();
+        orphaned["nodes"][5]["parentId"] = json!("n4");
+        let snapshots = |second: &Value| json!({"snapshots":[orphaned, second]});
+        assert!(validate(&changed(&doc, &snapshots(&second))).is_err());
+        let kept = changed(&second, &json!({"removed":[]}));
+        assert!(validate(&changed(&doc, &snapshots(&kept))).is_ok());
+    }
+    #[test]
     fn format_v3_refuses_broken_differences() {
         let doc = format_v3_doc();
         let [first, second] = [0, 1].map(|i| &doc["snapshots"][i]);
@@ -1447,7 +1472,15 @@ mod tests {
                 save(root, version).unwrap();
             }
             let archive = root.join(format!("migration-backups/{id}.v{from}.json"));
-            assert_eq!(fs::read_to_string(archive).unwrap(), old.to_string());
+            assert_eq!(fs::read_to_string(&archive).unwrap(), old.to_string());
+            // An older file put back by hand migrates again, but its copy does
+            // not replace the first one.
+            let other = changed(&old, &json!({"name":"Otro"})).to_string();
+            let path = root.join(format!("projects/{id}.json"));
+            fs::write(&path, &other).unwrap();
+            save(root, &doc).unwrap();
+            assert_eq!(fs::read_to_string(&path).unwrap(), doc.to_string());
+            assert_eq!(fs::read_to_string(&archive).unwrap(), old.to_string());
             let key = format!("migration-v{from}");
             let copies = crate::recovery::list(root).unwrap();
             assert!(copies.iter().any(|v| v["id"] == *id && v["key"] == *key));

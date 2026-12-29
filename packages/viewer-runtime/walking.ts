@@ -2,10 +2,10 @@ import { t as uiText } from "../i18n";
 import { Box3, Mesh, Object3D, Vector3 } from "three";
 
 import {
-  capsuleClear,
   physicalVisible,
   inheritedPhysics,
   supportBelow,
+  walkColliders,
 } from "../scene-core/spatial-index";
 export function floorMeshes(root: Object3D) {
   const floors: Mesh[] = [];
@@ -41,8 +41,9 @@ export function walkStart(
 ) {
   const floors = floorMeshes(space),
     bounds = new Box3().setFromObject(space);
+  const colliders = walkColliders(root);
   const clear = (p: Vector3) =>
-    supported(floors, p, floor) && capsuleClear(root, p, floor, height);
+    supported(floors, p, floor) && colliders.capsuleClear(p, floor, height);
   if (clear(preferred)) return preferred;
   const candidates: Vector3[] = [];
   const step = Math.max(
@@ -72,13 +73,16 @@ export function walkStep(
   floor: number,
   eyeHeight: number,
 ) {
-  const floors = floorMeshes(root);
+  const colliders = walkColliders(root);
   let currentFloor = floor;
   const clear = (p: Vector3) => {
+    const floors = colliders.floorsAt(p);
+    // Only a scene without any floor keeps the current height.
+    if (colliders.hasFloor && !floors.length) return false;
     const nextFloor = floorAt(floors, p, currentFloor);
     if (nextFloor === null) return false;
     p.y = nextFloor + eyeHeight;
-    return capsuleClear(root, p, nextFloor, eyeHeight);
+    return colliders.capsuleClear(p, nextFloor, eyeHeight);
   };
   const position = eye.clone(),
     count = Math.max(1, Math.ceil(delta.length() / 0.08)),

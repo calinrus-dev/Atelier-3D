@@ -1,8 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#[cfg(windows)]
 mod agent_host;
+#[cfg(not(windows))]
+#[path = "agent_host_unsupported.rs"]
+mod agent_host;
+#[cfg(windows)]
 mod agent_protocol;
 mod blender;
 mod importer;
+#[cfg(windows)]
+mod license_platform;
+#[cfg(not(windows))]
+#[path = "license_platform_unsupported.rs"]
 mod license_platform;
 mod license_protocol;
 mod licensing;
@@ -10,6 +19,8 @@ mod outputs;
 mod photo_gpu_host;
 mod recovery;
 mod storage;
+// `video::command` only mutates its builder on Windows.
+#[cfg_attr(not(windows), allow(unused_mut))]
 mod video;
 mod vulkan_photo;
 use serde_json::{json, Value};
@@ -773,6 +784,8 @@ fn preview_open_browser(s: State<AppState>) -> Result<()> {
         .arg(url)
         .spawn()
         .map_err(err)?;
+    #[cfg(not(windows))]
+    video::command("xdg-open").arg(url).spawn().map_err(err)?;
     if let Some(old) = s.external_preview.lock().unwrap().replace(flag.clone()) {
         if !Arc::ptr_eq(&old, &flag) {
             old.store(true, Ordering::SeqCst);
@@ -789,6 +802,11 @@ fn reveal_exports(s: State<AppState>) -> Result<()> {
             .spawn()
             .map_err(err)?;
     }
+    #[cfg(not(windows))]
+    video::command("xdg-open")
+        .arg(s.root.join("exports"))
+        .spawn()
+        .map_err(err)?;
     Ok(())
 }
 #[tauri::command]

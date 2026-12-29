@@ -1,17 +1,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 // Kept in a separate process so missing Windows media components cannot prevent the editor opening.
+#[cfg(windows)]
 use serde::Deserialize;
+#[cfg(windows)]
 use serde_json::json;
+#[cfg(windows)]
 use std::{
     fs,
     io::{BufReader, Cursor},
     path::{Path, PathBuf},
 };
+#[cfg(windows)]
 use windows::{
     core::PCWSTR,
     Win32::{Media::MediaFoundation::*, System::Com::*},
 };
+#[cfg(windows)]
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+#[cfg(windows)]
 #[derive(Deserialize)]
 struct Spec {
     width: u32,
@@ -23,9 +29,11 @@ struct Spec {
     soundtrack: bool,
     volume: Option<f64>,
 }
+#[cfg(windows)]
 fn err(message: &str) -> Box<dyn std::error::Error> {
     message.into()
 }
+#[cfg(windows)]
 fn wide(path: &Path) -> Vec<u16> {
     let text = path.to_string_lossy();
     let normalized = if let Some(unc) = text.strip_prefix(r"\\?\UNC\") {
@@ -35,11 +43,13 @@ fn wide(path: &Path) -> Vec<u16> {
     };
     normalized.encode_utf16().chain(Some(0)).collect()
 }
+#[cfg(windows)]
 unsafe fn attributes() -> Result<IMFAttributes> {
     let mut attrs = None;
     MFCreateAttributes(&mut attrs, 4)?;
     attrs.ok_or_else(|| err("No se pudieron preparar atributos de vídeo"))
 }
+#[cfg(windows)]
 unsafe fn video_type(spec: &Spec, output: bool) -> Result<IMFMediaType> {
     let media = MFCreateMediaType()?;
     media.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
@@ -75,6 +85,7 @@ unsafe fn video_type(spec: &Spec, output: bool) -> Result<IMFMediaType> {
     }
     Ok(media)
 }
+#[cfg(windows)]
 unsafe fn audio_type(output: bool) -> Result<IMFMediaType> {
     let media = MFCreateMediaType()?;
     media.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
@@ -101,6 +112,7 @@ unsafe fn audio_type(output: bool) -> Result<IMFMediaType> {
     }
     Ok(media)
 }
+#[cfg(windows)]
 unsafe fn sample(bytes: &[u8], time: i64, duration: i64) -> Result<IMFSample> {
     let buffer = MFCreateMemoryBuffer(bytes.len() as u32)?;
     let mut pointer = std::ptr::null_mut();
@@ -114,6 +126,7 @@ unsafe fn sample(bytes: &[u8], time: i64, duration: i64) -> Result<IMFSample> {
     sample.SetSampleDuration(duration)?;
     Ok(sample)
 }
+#[cfg(windows)]
 fn rgb_from_png(path: &Path, spec: &Spec) -> Result<Vec<u8>> {
     let bytes = fs::read(path)?;
     let mut decoder = png::Decoder::new(BufReader::new(Cursor::new(bytes)));
@@ -140,6 +153,7 @@ fn rgb_from_png(path: &Path, spec: &Spec) -> Result<Vec<u8>> {
     }
     Ok(rgb)
 }
+#[cfg(windows)]
 fn nv12(rgb: &[u8], width: usize, height: usize) -> Vec<u8> {
     let mut output = vec![0; width * height * 3 / 2];
     let clamp = |v: f64| v.round().clamp(0., 255.) as u8;
@@ -171,6 +185,7 @@ fn nv12(rgb: &[u8], width: usize, height: usize) -> Vec<u8> {
     }
     output
 }
+#[cfg(windows)]
 fn soundtrack(spec: &Spec, frame: u32) -> Vec<u8> {
     let per_frame = 48000 / spec.fps;
     let duration = spec.frames as f64 / spec.fps as f64;
@@ -188,6 +203,7 @@ fn soundtrack(spec: &Spec, frame: u32) -> Vec<u8> {
     }
     bytes
 }
+#[cfg(windows)]
 unsafe fn encode(dir: &Path, spec: &Spec, probe: bool) -> Result<serde_json::Value> {
     if spec.width < 64
         || spec.height < 64
@@ -330,6 +346,7 @@ unsafe fn encode(dir: &Path, spec: &Spec, probe: bool) -> Result<serde_json::Val
         json!({"available":true,"encoder":"Windows H.264","version":"Windows Media Foundation · H.264/AAC","codec":"h264","width":spec.width,"height":spec.height,"fps":spec.fps,"frames":count,"duration":spec.frames as f64/spec.fps as f64,"lastTimestamp":last_time,"audio":spec.soundtrack,"path":path}),
     )
 }
+#[cfg(windows)]
 fn run() -> Result<()> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     let probe = args.first().is_some_and(|a| a == "--probe");
@@ -382,9 +399,15 @@ fn run() -> Result<()> {
     }
     Ok(())
 }
+#[cfg(windows)]
 fn main() {
     if let Err(error) = run() {
         eprintln!("No se pudo codificar el vídeo con Windows: {error}");
         std::process::exit(1);
     }
+}
+#[cfg(not(windows))]
+fn main() {
+    eprintln!("El codificador de Windows Media Foundation solo está disponible en Windows");
+    std::process::exit(1);
 }

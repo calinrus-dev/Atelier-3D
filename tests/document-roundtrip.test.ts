@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import type { z } from "zod";
 import {
   defaultRoom,
@@ -13,24 +15,28 @@ import {
 import { bakeRevision } from "../packages/document/bake";
 import { contentHash } from "../packages/document/client-choice";
 import { defaultBudget } from "../packages/document/commercial";
+import { applyMeasurementEdit } from "../packages/document/dimensions";
 import { LIMITS } from "../packages/document/format";
-import { captureScenario } from "../packages/document/scenarios";
+import { captureScenario, encodeProject } from "../packages/document/scenarios";
 import { APP_VERSION } from "../packages/document/version";
 import { publication } from "../packages/export-core";
 import { AssetCache, exportGLB, sha256 } from "../packages/scene-core";
+import { applyWallOpening } from "../packages/scene-core/wall-openings";
 
 /** Stands in for the native store: JSON goes in and the same JSON comes out. */
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock("@tauri-apps/api/core", () => ({
   isTauri: () => true,
-  invoke: async (command: string, args: { id: string; document: Project }) => {
-    if (command === "read_project") return JSON.parse(disk.get(args.id)!);
-    const name = command === "save_project" ? args.document.id : command;
-    disk.set(name, JSON.stringify(args.document));
+  invoke: async (command: string, args?: { id: string; document: Project }) => {
+    if (command === "read_project") return JSON.parse(disk.get(args!.id)!);
+    const name = command === "save_project" ? args!.document.id : command;
+    disk.set(name, JSON.stringify(args?.document));
   },
 }));
 import { invoke, readProject, saveProject } from "../apps/desktop/src/backend";
 import { editDocument } from "../apps/desktop/src/document-edit";
+import { useEditor } from "../apps/desktop/src/store";
+import { useProjectCommands } from "../apps/desktop/src/workspace/useProjectCommands";
 
 const json = <T>(value: T): T => JSON.parse(JSON.stringify(value));
 const asset = "a".repeat(64);
@@ -123,7 +129,9 @@ function complete(hash = asset): Project {
               },
             },
           ],
-          wallRefs: [{ id: "wall-north", side: "north", x: -2.5, z: -2, length: 5 }],
+          wallRefs: [
+            { id: "wall-north", side: "north", x: -2.5, z: -2, length: 5 },
+          ],
           slabOpenings: [
             { id: "hole", x: 0, z: 0, width: 1, depth: 1, surface: "floor" },
           ],
@@ -478,6 +486,185 @@ describe("unknown fields survive open, edit, save, reopen and portable", () => {
     expect(() => validateProject(doc)).not.toThrow();
     Object.assign(doc.lighting!.solarStudy, { future: 1 });
     expect(() => validateProject(doc)).toThrow();
+  });
+});
+
+describe("unknown fields survive edits that rebuild their object", () => {
+  /** A distinct value in each object, so that a copy from another one shows. */
+  const mark = (object: object, future: string) =>
+    Object.assign(object, { future });
+
+  it("keeps those of a measurement and its anchors", () => {
+    const { doc } = fromTheFuture(complete());
+    const [m] = doc.measurements!;
+    mark(m, "measurement");
+    mark(m.anchorA!, "a");
+    mark(m.anchorB!, "b");
+    const opened = validateProject(doc);
+    const before = futures(opened);
+    const edited = editDocument(opened, (d) => {
+      applyMeasurementEdit(d, { action: "update", id: "m", name: "Ancho" });
+      applyMeasurementEdit(d, {
+        action: "update",
+        id: "m",
+        projection: "plan",
+        a: { nodeId: "room", point: [0.5, 0, 0] },
+      });
+    });
+    expect(futures(edited)).toEqual(before);
+    expect(edited.measurements![0]).toMatchObject({
+      name: "Ancho",
+      projection: "plan",
+      anchorA: { nodeId: "room", point: [0.5, 0, 0] },
+    });
+    const free = editDocument(edited, (d) => {
+      applyMeasurementEdit(d, {
+        action: "update",
+        id: "m",
+        a: { point: [0, 0, 0] },
+      });
+    });
+    expect(json(free.measurements![0])).not.toHaveProperty("anchorA");
+    expect(free.measurements![0]).toHaveProperty("future", "measurement");
+  });
+
+  /** Two rooms that share a wall with two linked openings. */
+  function linkedRooms() {
+    const doc = complete();
+    const matrix = identity();
+    matrix[14] = -4.15;
+    doc.nodes.push(node("next", { matrix, roomConfig: json(defaultRoom) }));
+    applyWallOpening(doc, "room", { action: "update", id: "door", width: 1 });
+    applyWallOpening(doc, "room", {
+      action: "insert",
+      kind: "window",
+      wall: "north",
+      offset: 3,
+      width: 1,
+    });
+    return doc;
+  }
+  function sharedWall() {
+    const { doc: marked } = fromTheFuture(json(linkedRooms()));
+    for (const { id, roomConfig } of marked.nodes) {
+      for (const o of roomConfig?.openings ?? []) {
+        mark(o, `${id} ${o.kind}`);
+        if (o.leaf) mark(o.leaf, `${id} leaf`);
+      }
+      for (const ref of roomConfig?.wallRefs ?? [])
+        mark(ref, `${id} ${ref.id}`);
+    }
+    const opened = validateProject(marked);
+    const openings = (d: Project, id: string) =>
+      d.nodes.find((n) => n.id === id)!.roomConfig!.openings!;
+    expect(openings(opened, "next")).toHaveLength(2);
+    return { opened, openings };
+  }
+  it.each(["room", "next"])(
+    "keeps those of both faces of an opening edited from %s",
+    (room) => {
+      const { opened, openings } = sharedWall();
+      const { id, leaf } = openings(opened, room)[0];
+      const edited = editDocument(opened, (d) => {
+        applyWallOpening(d, room, {
+          action: "update",
+          id,
+          width: 1.1,
+          leaf: { ...leaf!, angle: 30 },
+        });
+      });
+      expect(futures(edited)).toEqual(futures(opened));
+      for (const face of ["room", "next"])
+        expect(openings(edited, face)[0]).toMatchObject({
+          width: 1.1,
+          leaf: { angle: 30 },
+        });
+    },
+  );
+  it.each(["room", "next"])(
+    "keeps the bake revision of a linked opening edited from %s",
+    async (room) => {
+      const reopen = (d: Project) => validateProject(json(encodeProject(d)));
+      const linked = reopen(linkedRooms());
+      const { id, width } = linked.nodes.find((n) => n.id === room)!.roomConfig!
+        .openings![0];
+      const resize = (d: Project, width: number) =>
+        editDocument(d, (draft) => {
+          applyWallOpening(draft, room, { action: "update", id, width });
+        });
+      // The first edit from a room also gives ids to its walls.
+      const opened = reopen(resize(linked, width));
+      const before = await bakeRevision(opened);
+      const wider = resize(opened, width + 0.1);
+      const revision = await bakeRevision(wider);
+      expect(revision).not.toBe(before);
+      expect.soft(await bakeRevision(reopen(wider))).toBe(revision);
+      expect.soft(await bakeRevision(resize(wider, width))).toBe(before);
+    },
+  );
+  it("drops the leaf and the link that an opening no longer has", () => {
+    const { opened, openings } = sharedWall();
+    const edited = editDocument(opened, (d) => {
+      applyWallOpening(d, "room", {
+        action: "update",
+        id: "door",
+        kind: "passage",
+      });
+    });
+    for (const face of ["room", "next"]) {
+      const [opening] = json(openings(edited, face));
+      expect(opening).toHaveProperty("future", `${face} door`);
+      expect(opening).not.toHaveProperty("leaf");
+    }
+    const apart = editDocument(edited, (d) => {
+      applyWallOpening(d, "room", {
+        action: "update",
+        id: "door",
+        wall: "south",
+      });
+    });
+    const [opening] = json(openings(apart, "room"));
+    expect(opening).toHaveProperty("future", "room door");
+    expect(opening).not.toHaveProperty("link");
+    expect(opening).not.toHaveProperty("owner");
+    expect(openings(apart, "next")).toHaveLength(1);
+  });
+
+  it("keeps those of the camera when the view has moved", async () => {
+    const { doc } = fromTheFuture(complete());
+    Object.assign(doc.camera, { projection: "orthographic", verticalSpan: 6 });
+    const opened = validateProject(doc);
+    const { target, fov } = opened.camera;
+    const plan = { projection: "orthographic" as const, verticalSpan: 9 };
+    for (const mode of [{}, plan]) {
+      const live: Project["camera"] = {
+        position: [1, 2, 3],
+        target,
+        fov,
+        ...mode,
+      };
+      const setCameraDirty = vi.fn();
+      const props = {
+        cameraRef: { current: live },
+        saveQueue: { current: { enqueue: (run: () => unknown) => run() } },
+        setCameraDirty,
+        setRecents: vi.fn(),
+        setLibrary: vi.fn(),
+        setNotice: vi.fn(),
+      } as unknown as Parameters<typeof useProjectCommands>[0];
+      let commands!: ReturnType<typeof useProjectCommands>;
+      renderToString(
+        createElement(() => {
+          commands = useProjectCommands(props);
+          return null;
+        }),
+      );
+      useEditor.setState({ document: opened, saved: opened });
+      await commands.autosave();
+      expect(stored(doc.id).camera).toEqual({ ...live, future: unknown });
+      expect(setCameraDirty).toHaveBeenCalledWith(false);
+    }
+    useEditor.setState({ document: null, saved: null });
   });
 });
 

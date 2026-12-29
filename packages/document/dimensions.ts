@@ -1,5 +1,6 @@
 import { Matrix4, Vector3 } from "three";
 import { z } from "zod";
+import { withUnknownFields } from "./format";
 import type { Project, SceneNode } from "./index";
 import { projectLevels } from "./levels";
 import {
@@ -45,6 +46,8 @@ export const measurementEditSchema = z.discriminatedUnion("action", [
     .object({ action: z.literal("remove"), id: measurementSchema.shape.id })
     .strict(),
 ]);
+/** An edit parses the stored measurement, so this keeps its unknown fields. */
+const storedMeasurement = withUnknownFields(measurementSchema, "keep");
 export type MeasurementEdit = z.infer<typeof measurementEditSchema>;
 export type ResolvedMeasurement = Measurement & {
   length: number;
@@ -203,13 +206,15 @@ export function applyMeasurementEdit(
   ) => {
     if (!p) return { anchor: oldRef, point: oldWorld! };
     return {
-      anchor: p.nodeId ? { nodeId: p.nodeId, point: p.point } : undefined,
+      anchor: p.nodeId
+        ? { ...oldRef, nodeId: p.nodeId, point: p.point }
+        : undefined,
       point: coords.position(p),
     };
   };
   const start = fields(a, prior?.anchorA, prior?.a),
     end = fields(b, prior?.anchorB, prior?.b);
-  const next = measurementSchema.parse({
+  const next = storedMeasurement.parse({
     name: t("Medida {0}", [current.length + 1]),
     visible: true,
     ...prior,

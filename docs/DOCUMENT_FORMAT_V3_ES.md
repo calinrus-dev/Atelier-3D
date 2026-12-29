@@ -76,7 +76,7 @@ Los rechazos son `DocumentFormatError`, con `code` y `details`. El mensaje reuti
 
 ### Modo protegido
 
-Lo implementa `q1:document-format-guard`:
+Lo implementa `q1:document-protected-mode`. Hasta entonces, un documento así se rechaza con el código `unknown-fields`:
 
 - El proyecto se ve y se recorre. Los comandos que lo cambian no están disponibles, y un aviso enumera los campos y `writerVersion`.
 - El bloqueo vive en `apps/desktop/src/backend.ts`: `saveProject` y `saveThumbnail` se niegan a escribir un identificador abierto como protegido. Deshabilitar botones no basta, porque también guardan el autoguardado, el cierre de la ventana, un simple movimiento de cámara (`cameraDirty`), el tutorial y el cambio de nombre.
@@ -151,7 +151,8 @@ La ausencia también se hereda. Si la base no tiene `lighting` y la diferencia n
 - `base` nombra un escenario completo anterior en la lista. Nunca otra diferencia, así que no hay cadenas ni ciclos.
 - Cada identificador de `removed` está en la base y aparece una vez.
 - Al llegar a cada registro de `placed`, el resultado tiene exactamente `at` elementos. Una posición desordenada o inalcanzable es un error.
-- `omitted` solo nombra secciones que la base tiene y la diferencia no trae.
+- `omitted` solo nombra secciones que la base tiene y la diferencia no trae, una vez cada una. Nunca `nodes` ni `selections`, que todo escenario tiene.
+- Una diferencia no lleva `nodes`, y un escenario completo no puede llevar `base`, `omitted`, `removed` ni `placed`.
 - `removed` y `placed` tienen hasta 10.000 entradas, y `omitted` hasta 32.
 - El escenario resultante pasa la misma validación que uno completo: nodos, jerarquía, opciones, recursos y límites. Un archivo se expande como mucho a 130.000 nodos: 12 escenarios y la escena.
 
@@ -248,15 +249,15 @@ La tolerancia es 1e-10 por componente, la de Rust. Medido:
 
 `loadGLB` copia la matriz de un GLB externo sin tocarla. Con un residuo entre 1e-10 y 1e-7 se podía importar y editar el modelo, y después el proyecto no se guardaba. Ahora `matrixSchema` acepta hasta `affineRepair`, como antes, y reescribe la fila como 0, 0, 0, 1 si pasa de `affineTolerance`. Las matrices que ya cumplen 1e-10 no se tocan ni en el último bit: la iluminación calculada y las propuestas se identifican por el hash de ese contenido.
 
-Queda fuera el residuo de 1e-7 o más, que se rechaza igual que antes. Le corresponde al importador corregirlo.
+`affineRepair` limita el mayor error de los cuatro componentes, no su suma: una fila con 6e-8 en dos de ellos se repara. Queda fuera el residuo de 1e-7 o más, que se rechaza igual que antes. Le corresponde al importador corregirlo.
 
 ### Determinante
 
-El valor absoluto tiene que llegar a 1e-12 y ser finito. Es justo el de un modelo en décimas de milímetro, con escala 1e-4: Rust lo admitía y TypeScript no, por comparar con `>`. Rust acepta hoy un determinante NaN, que aparece con elementos del orden de 1e200; TypeScript no.
+El valor absoluto tiene que llegar a 1e-12 y ser finito. Es justo el de un modelo en décimas de milímetro, con escala 1e-4: Rust lo admitía y TypeScript no, por comparar con `>`. Con elementos del orden de 1e200 sale infinito o NaN, y los dos lenguajes lo rechazan.
 
 ### Bytes
 
-`documentBytes` se mide sobre lo que se escribe: JSON compacto en UTF-8, con los escenarios ya codificados. El almacén tiene la última palabra. En la versión 2, donde lo que hay en memoria es lo que se escribe, `validateProject` lo comprueba antes, de modo que un escenario que no cabe se rechaza al capturarlo y el proyecto se puede seguir guardando. Solo mide cuando la escena y sus escenarios suman más de 40.960 nodos, porque serializar cuesta en torno a la cuarta parte de la validación.
+`documentBytes` se mide sobre lo que se escribe: JSON compacto en UTF-8, con los escenarios ya codificados. El almacén tiene la última palabra. `encodeProject` lo comprueba en cada guardado y también al capturar un escenario, de modo que el que no cabe se rechaza entero y el proyecto se puede seguir guardando. `validateProject` no mide.
 
 `assetBytes` limita cada GLB guardado y el tamaño que declara `resources`. Un paquete portable admite además 999 recursos y 500 MiB en total; solo lo comprueba Rust.
 
@@ -356,7 +357,7 @@ Comprobado con 80.000 documentos generados a propósito cerca de los límites y 
 - Antes, Rust rechazaba 7.135 de los 29.946 que aceptaba TypeScript. Ahora, ninguno de 27.033.
 - De los 22.811 que se podían guardar, 21.648 se abren igual, byte a byte. Los otros 1.163 usan un identificador reservado o declaran un recurso de más de 200 MiB. La app no produce ninguno de los dos.
 
-Falta en Rust, para el guard: rechazar un determinante no finito y los identificadores reservados. Falta en `q4:storage-validator-scale`: escribir y medir JSON compacto. Hasta entonces, a partir de unos 10 MiB en compacto, TypeScript acepta documentos que Rust rechaza por la sangría, como ahora.
+Desde `q1:document-format-guard`, Rust rechaza además el determinante no finito y los identificadores reservados, y los dos lenguajes miden el mismo JSON compacto.
 
 ## 7. Migración
 

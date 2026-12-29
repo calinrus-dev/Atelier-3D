@@ -78,14 +78,16 @@ pub fn list(root: &Path) -> Result<Vec<Value>> {
     if migrations.is_dir() {
         for entry in fs::read_dir(migrations).map_err(err)? {
             let path = entry.map_err(err)?.path();
-            if let Some(id) = path
-                .file_name()
-                .and_then(|v| v.to_str())
-                .and_then(|v| v.strip_suffix(".v1.json"))
-                .filter(|v| storage::valid_id(v))
-            {
+            let name = path.file_name().unwrap_or_default().to_string_lossy();
+            for version in ["v1", "v2"] {
+                let Some(id) = name
+                    .strip_suffix(&format!(".{version}.json"))
+                    .filter(|v| storage::valid_id(v))
+                else {
+                    continue;
+                };
                 if let Ok(doc) = read_checked(&path) {
-                    out.push(json!({"id":id,"key":"migration-v1","name":format!("{} · Antes de actualizar", doc["name"].as_str().unwrap_or("Proyecto")),"modified":doc["modified"],"time":0}));
+                    out.push(json!({"id":id,"key":format!("migration-{version}"),"name":format!("{} · Antes de actualizar", doc["name"].as_str().unwrap_or("Proyecto")),"modified":doc["modified"],"time":0}));
                 }
             }
         }
@@ -106,8 +108,9 @@ pub fn restore_copy(root: &Path, id: &str, key: &str) -> Result<Value> {
     if !storage::valid_id(id) {
         return Err("ID inválido".into());
     }
-    let path = if key == "migration-v1" {
-        root.join("migration-backups").join(format!("{id}.v1.json"))
+    let path = if let Some(version @ ("v1" | "v2")) = key.strip_prefix("migration-") {
+        root.join("migration-backups")
+            .join(format!("{id}.{version}.json"))
     } else if key == "backup" {
         root.join("projects").join(format!("{id}.json.bak"))
     } else {

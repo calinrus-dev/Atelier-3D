@@ -1,9 +1,10 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use rusqlite::{params, Connection};
+use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     io::{Read, Seek, Write},
     path::{Path, PathBuf},
@@ -18,6 +19,7 @@ pub fn hash(bytes: &[u8]) -> String {
 pub fn valid_id(s: &str) -> bool {
     !s.is_empty()
         && s.len() < 180
+        && !["__proto__", "constructor", "prototype"].contains(&s)
         && s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
@@ -262,11 +264,103 @@ pub fn asset_path(root: &Path, h: &str) -> Result<PathBuf> {
     }
     Ok(root.join("assets").join(format!("{h}.glb")))
 }
+/// Entries of `requires` that this build can open.
+const FEATURES: [&str; 1] = ["scenario-deltas"];
+/// What a file declares before anything else in it is interpreted.
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct Envelope {
+    version: Value,
+    requires: Value,
+}
+fn only(s: &str, valid: fn(&u8) -> bool) -> bool {
+    !s.is_empty() && s.as_bytes().iter().all(valid)
+}
+fn valid_writer(s: &str) -> bool {
+    let (rest, build) = s.split_once('+').unwrap_or((s, "0"));
+    let (core, tag) = rest.split_once('-').unwrap_or((rest, "0"));
+    let label = |s| only(s, |b| b.is_ascii_alphanumeric() || b".-".contains(b));
+    let number = |s: &str| only(s, u8::is_ascii_digit) && (s == "0" || !s.starts_with('0'));
+    let core = core.split('.').map(number);
+    s.len() <= 64 && label(build) && label(tag) && core.eq([true; 3])
+}
+fn valid_requires(value: &Value) -> bool {
+    let part = |s| only(s, |b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    let mut seen = HashSet::new();
+    let mut name = |s| {
+        str::len(s) <= 64
+            && !s.starts_with(|c: char| c.is_ascii_digit())
+            && s.split('-').all(part)
+            && seen.insert(s)
+    };
+    value
+        .as_array()
+        .is_some_and(|v| v.len() <= 64 && v.iter().all(|v| v.as_str().is_some_and(&mut name)))
+}
+fn understood(requires: &Value) -> bool {
+    let known = |name: &Value| FEATURES.iter().any(|feature| name == feature);
+    requires.as_array().is_none_or(|v| v.iter().all(known))
+}
+/// Optional before version 3, but checked and honoured whenever it is present.
+fn readable(doc: &Value) -> bool {
+    let present = |key, valid: &dyn Fn(&Value) -> bool| match doc.get(key) {
+        Some(value) => valid(value),
+        None => doc["version"] != 3,
+    };
+    doc["format"] == "atelier-project"
+        && [1, 2, 3].iter().any(|version| doc["version"] == *version)
+        && present("writerVersion", &|v| v.as_str().is_some_and(valid_writer))
+        && present("requires", &|v| valid_requires(v) && understood(v))
+}
+/// Nodes of a scenario stored as its difference from `base`: the base without
+/// `removed`, plus each record of `placed` at its final position.
+fn place_nodes<'a>(base: &'a Value, delta: &'a Value) -> Option<Vec<&'a Value>> {
+    let list = |key| delta[key].as_array().filter(|v| v.len() <= 10000);
+    let (removed, placed) = (list("removed")?, list("placed")?);
+    let base = base["nodes"].as_array()?;
+    let mut kept: HashSet<&str> = base.iter().filter_map(|n| n["id"].as_str()).collect();
+    let mut remove = |id: &'a Value| id.as_str().is_some_and(|id| kept.remove(id));
+    if !removed.iter().all(&mut remove) {
+        return None;
+    }
+    for record in placed {
+        kept.remove(record["node"]["id"].as_str()?);
+    }
+    let mut rest = base
+        .iter()
+        .filter(|n| n["id"].as_str().is_some_and(|id| kept.contains(id)));
+    let mut nodes = Vec::with_capacity(kept.len() + placed.len());
+    for record in placed {
+        let at = record["at"].as_u64()?;
+        while (nodes.len() as u64) < at {
+            nodes.push(rest.next()?);
+        }
+        if nodes.len() as u64 != at {
+            return None;
+        }
+        nodes.push(&record["node"]);
+    }
+    nodes.extend(rest);
+    Some(nodes)
+}
+/// Sections that the base has and its difference neither replaces nor inherits.
+fn omitted_sections<'a>(base: &Value, delta: &'a Value) -> Option<HashSet<&'a str>> {
+    let names = delta["omitted"].as_array().filter(|v| v.len() <= 32)?;
+    let mut omitted = HashSet::new();
+    for name in names {
+        let name = name.as_str()?;
+        if ["nodes", "selections"].contains(&name)
+            || base.get(name).is_none()
+            || delta.get(name).is_some()
+            || !omitted.insert(name)
+        {
+            return None;
+        }
+    }
+    Some(omitted)
+}
 pub fn validate(doc: &Value) -> Result<()> {
-    if doc["format"] != "atelier-project"
-        || (doc["version"] != 1 && doc["version"] != 2)
-        || !valid_id(doc["id"].as_str().unwrap_or(""))
-    {
+    if !readable(doc) || !valid_id(doc["id"].as_str().unwrap_or("")) {
         return Err("Proyecto o versión no compatible".into());
     }
     let nodes = doc["nodes"].as_array().ok_or("Faltan nodos")?;
@@ -274,24 +368,56 @@ pub fn validate(doc: &Value) -> Result<()> {
         if snapshots.len() > 12 {
             return Err("Demasiados escenarios".into());
         }
-        let mut seen = std::collections::HashSet::new();
+        let announced = |v: &Vec<Value>| v.contains(&json!("scenario-deltas"));
+        let deltas = doc["version"] == 3 && doc["requires"].as_array().is_some_and(announced);
+        let mut seen = HashSet::new();
+        let mut complete = HashMap::new();
         for snapshot in snapshots {
             let id = snapshot["id"].as_str().ok_or("Escenario sin ID")?;
             if !valid_id(id) || !seen.insert(id) {
                 return Err("Escenario inválido o duplicado".into());
             }
-            let resources = snapshot.get("resources").unwrap_or(&doc["resources"]);
+            let (nodes, base, omitted) = match snapshot.get("base") {
+                None => {
+                    complete.insert(id, snapshot);
+                    let nodes = snapshot["nodes"].as_array().ok_or("Faltan nodos")?;
+                    (nodes.iter().collect(), &Value::Null, HashSet::new())
+                }
+                Some(base) => base
+                    .as_str()
+                    .filter(|_| deltas && snapshot.get("nodes").is_none())
+                    .and_then(|base| complete.get(base).copied())
+                    .and_then(|base| {
+                        let nodes = place_nodes(base, snapshot)?;
+                        Some((nodes, base, omitted_sections(base, snapshot)?))
+                    })
+                    .ok_or("Escenario inválido o duplicado")?,
+            };
+            let section = |key| {
+                let inherited = || base.get(key).filter(|_| !omitted.contains(key));
+                snapshot.get(key).or_else(inherited)
+            };
+            let resources = section("resources").unwrap_or(&doc["resources"]);
             if resources
                 .as_object()
                 .is_none_or(|r| r.keys().any(|h| doc["resources"].get(h).is_none()))
             {
                 return Err("Faltan recursos de escenario en el proyecto".into());
             }
-            validate(
-                &json!({"format":"atelier-project","version":1,"id":doc["id"],"nodes":snapshot["nodes"],"resources":resources,"options":snapshot.get("options").unwrap_or(&json!([])),"selections":snapshot["selections"]}),
+            validate_scene(
+                &nodes,
+                resources,
+                section("options").unwrap_or(&Value::Null),
             )?;
         }
     }
+    validate_scene(
+        &nodes.iter().collect::<Vec<_>>(),
+        &doc["resources"],
+        &doc["options"],
+    )
+}
+fn validate_scene(nodes: &[&Value], resources: &Value, options: &Value) -> Result<()> {
     if nodes.len() > 10000 {
         return Err("Demasiados nodos".into());
     }
@@ -308,7 +434,8 @@ pub fn validate(doc: &Value) -> Result<()> {
         let v: Vec<f64> = m.iter().map(|v| v.as_f64().unwrap()).collect();
         let det = v[0] * (v[5] * v[10] - v[6] * v[9]) - v[4] * (v[1] * v[10] - v[2] * v[9])
             + v[8] * (v[1] * v[6] - v[2] * v[5]);
-        if det.abs() < 1e-12
+        if !det.is_finite()
+            || det.abs() < 1e-12
             || v[3].abs() > 1e-10
             || v[7].abs() > 1e-10
             || v[11].abs() > 1e-10
@@ -317,7 +444,7 @@ pub fn validate(doc: &Value) -> Result<()> {
             return Err("Matriz singular o no afín".into());
         }
         let hash = n["asset"].as_str().ok_or("Recurso ausente")?;
-        if !valid_hash(hash) || doc["resources"].get(hash).is_none() {
+        if !valid_hash(hash) || resources.get(hash).is_none() {
             return Err("Referencia de recurso inválida".into());
         }
         if let Some(materials) = n["materials"].as_object() {
@@ -325,7 +452,7 @@ pub fn validate(doc: &Value) -> Result<()> {
                 if let Some(maps) = material["maps"].as_object() {
                     for value in maps.values() {
                         let hash = value.as_str().ok_or("Textura inválida")?;
-                        if !valid_hash(hash) || doc["resources"].get(hash).is_none() {
+                        if !valid_hash(hash) || resources.get(hash).is_none() {
                             return Err("Falta una textura del material".into());
                         }
                     }
@@ -364,11 +491,11 @@ pub fn validate(doc: &Value) -> Result<()> {
             depths.insert(id, depth);
         }
     }
-    if let Some(options) = doc["options"].as_array() {
+    if let Some(options) = options.as_array() {
         if options.len() > 1000 {
             return Err("Demasiadas opciones".into());
         }
-        let mut option_ids = std::collections::HashSet::new();
+        let mut option_ids = HashSet::new();
         for o in options {
             let oid = o["id"].as_str().ok_or("Opción sin ID")?;
             if !valid_id(oid)
@@ -416,12 +543,19 @@ pub fn save(root: &Path, doc: &Value) -> Result<()> {
         return Err("Documento demasiado grande".into());
     }
     let project_path = root.join("projects").join(format!("{id}.json"));
-    if doc["version"] == 2 && project_path.is_file() {
+    if project_path.is_file() {
         let previous = fs::read(&project_path).map_err(err)?;
-        if serde_json::from_slice::<Value>(&previous).is_ok_and(|d| d["version"] == 1) {
+        let replaced: Envelope = serde_json::from_slice(&previous).unwrap_or_default();
+        let number = |version: &Value| version.as_f64().unwrap_or(0.0);
+        let (from, to) = (number(&replaced.version), number(&doc["version"]));
+        // Another build saved something that this one would destroy.
+        if from > to || !understood(&replaced.requires) {
+            return Err("Proyecto o versión no compatible".into());
+        }
+        if from < to && [1.0, 2.0].contains(&from) {
             let dir = root.join("migration-backups");
             fs::create_dir_all(&dir).map_err(err)?;
-            let archive = dir.join(format!("{id}.v1.json"));
+            let archive = dir.join(format!("{id}.v{from}.json"));
             if !archive.exists() {
                 atomic(&archive, &previous)?;
             }
@@ -571,7 +705,8 @@ pub fn remove_project(root: &Path, id: &str) -> Result<()> {
 pub fn write_portable(root: &Path, doc: &Value, dest: &Path) -> Result<()> {
     validate(doc)?;
     let resources = doc["resources"].as_object().ok_or("Faltan recursos")?;
-    let mut total = serde_json::to_vec(doc).map_err(err)?.len() as u64;
+    let document = serde_json::to_vec(doc).map_err(err)?;
+    let mut total = document.len() as u64;
     if resources.len() > 999 || total > 20 * 1024 * 1024 {
         return Err("El paquete supera el límite de archivos o metadatos".into());
     }
@@ -587,8 +722,7 @@ pub fn write_portable(root: &Path, doc: &Value, dest: &Path) -> Result<()> {
     let opt = zip::write::SimpleFileOptions::default()
         .compression_method(zip::CompressionMethod::Deflated);
     zip.start_file("project.json", opt).map_err(err)?;
-    zip.write_all(&serde_json::to_vec_pretty(doc).map_err(err)?)
-        .map_err(err)?;
+    zip.write_all(&document).map_err(err)?;
     for h in doc["resources"]
         .as_object()
         .ok_or("Faltan recursos")?
@@ -1153,5 +1287,190 @@ mod tests {
         assert_eq!(names(), ["a"]);
         init(root).unwrap();
         assert_eq!(rows("id = 'a'"), 1);
+    }
+    /// A JSON block that the contract shares with the TypeScript tests.
+    fn published(name: &str) -> Value {
+        let contract = include_str!("../../../../docs/DOCUMENT_FORMAT_V3_ES.md");
+        let block = contract.split(&format!("<!-- {name} -->")).nth(1).unwrap();
+        let json = block.split("```").nth(1).unwrap();
+        serde_json::from_str(json.trim_start_matches("json")).unwrap()
+    }
+    /// The first scenario complete and the second as its difference.
+    fn format_v3_doc() -> Value {
+        let node = |id: &str| json!({"id":id,"name":id,"parentId":null,"asset":"a".repeat(64),"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]});
+        let nodes = ["n0", "n1", "n2", "n3", "n4", "n5"].map(node);
+        json!({
+            "format":"atelier-project","version":3,"writerVersion":"1.6.0","requires":["scenario-deltas"],
+            "id":"v3","name":"Contrato","modified":"2026-12-29","weather":{"wind":3},
+            "nodes":[nodes[0]],"resources":{"a".repeat(64):{}},"options":[],"selections":{},
+            "snapshots":[
+                {"id":"first","nodes":nodes,"selections":{},"lighting":{},"lights":[],
+                 "options":[{"id":"o","nodeId":"n0","kind":"color","initial":"v0","values":[{"id":"v0"},{"id":"v1"}]}]},
+                {"id":"second","base":"first","omitted":["lighting","lights"],"removed":["n4"],"selections":{"o":"v1"},
+                 "placed":[{"at":0,"node":node("new")},{"at":4,"node":node("n2")},{"at":6,"node":node("end")}]}
+            ]
+        })
+    }
+    /// Replace the given fields of an object; null removes one.
+    fn changed(value: &Value, change: &Value) -> Value {
+        let mut value = value.clone();
+        for (key, new) in change.as_object().unwrap() {
+            value[key] = new.clone();
+            if new.is_null() {
+                value.as_object_mut().unwrap().remove(key);
+            }
+        }
+        value
+    }
+    #[test]
+    fn format_v3_reaches_the_published_verdicts() {
+        let vectors = published("format-vectors");
+        let check = |name: &str, accepts: &dyn Fn(&Value) -> bool| {
+            for verdict in ["valid", "kept", "invalid", "repaired"] {
+                let expected = ["valid", "kept"].contains(&verdict);
+                for value in vectors[name][verdict].as_array().into_iter().flatten() {
+                    assert_eq!(accepts(value), expected, "{name} {value}");
+                }
+            }
+        };
+        let matrix = |cells: &[(usize, &Value)]| {
+            let mut doc = format_v3_doc();
+            for (at, value) in cells {
+                doc["nodes"][0]["matrix"][*at] = (*value).clone();
+            }
+            validate(&doc).is_ok()
+        };
+        check("fileId", &|v| valid_id(v.as_str().unwrap()));
+        check("hash", &|v| valid_hash(v.as_str().unwrap()));
+        check("writerVersion", &|v| {
+            validate(&changed(&format_v3_doc(), &json!({"writerVersion":v}))).is_ok()
+        });
+        check("requires", &valid_requires);
+        check("determinant", &|v| matrix(&[(0, v)]));
+        check("affineRow", &|v| {
+            matrix(&[(3, &v[0]), (7, &v[1]), (11, &v[2]), (15, &v[3])])
+        });
+        // Finite elements with an infinite and an undefined determinant.
+        let huge = json!(1e200);
+        assert!(!matrix(&[0, 5, 10].map(|at| (at, &huge))));
+        assert!(!matrix(&[0, 1, 2, 4, 5, 6, 8, 9, 10].map(|at| (at, &huge))));
+        let table = published("format-table");
+        assert_eq!(table["features"], json!(FEATURES));
+        let mut reserved = table["reservedKeys"].as_array().unwrap().iter();
+        assert!(reserved.all(|key| !valid_id(key.as_str().unwrap())));
+        let names = |n| json!((0..n).map(|i| format!("f{i}")).collect::<Vec<_>>());
+        assert!(valid_requires(&names(64)) && !valid_requires(&names(65)));
+    }
+    #[test]
+    fn format_v3_envelope_decides_what_opens() {
+        let cases = json!([
+            [true, {}], [false, {"version":4}], [false, {"version":1e300}], [false, {"version":2.5}],
+            [false, {"writerVersion":null}], [false, {"requires":null}], [false, {"requires":[]}],
+            [false, {"requires":["scenario-deltas","wall-graph"]}],
+            [false, {"version":2}], [true, {"version":2,"snapshots":[]}],
+            [true, {"version":2,"snapshots":[],"requires":null,"writerVersion":null}],
+            [false, {"version":2,"snapshots":[],"requires":["wall-graph"]}]
+        ]);
+        for case in cases.as_array().unwrap() {
+            let doc = changed(&format_v3_doc(), &case[1]);
+            assert_eq!(validate(&doc).is_ok(), case[0] == true, "{case}");
+        }
+    }
+    #[test]
+    fn format_v3_restores_differences_in_order() {
+        let doc = format_v3_doc();
+        let nodes = place_nodes(&doc["snapshots"][0], &doc["snapshots"][1]).unwrap();
+        let ids: Vec<_> = nodes.iter().map(|n| n["id"].as_str().unwrap()).collect();
+        assert_eq!(ids, ["new", "n0", "n1", "n3", "n2", "n5", "end"]);
+    }
+    #[test]
+    fn format_v3_refuses_broken_differences() {
+        let doc = format_v3_doc();
+        let [first, second] = [0, 1].map(|i| &doc["snapshots"][i]);
+        let [new, moved, end] = [0, 1, 2].map(|i| &second["placed"][i]);
+        let orphan = changed(&end["node"], &json!({"parentId":"n4"}));
+        let cases = json!([
+            {"base":"ghost"}, {"base":"second"}, {"base":null}, {"nodes":[]}, {"placed":null},
+            {"removed":["n4","ghost"]}, {"removed":["n4","n4"]}, {"removed":["n0","n4"],"placed":[]},
+            {"placed":[new,moved,{"at":40,"node":end["node"]}]},
+            {"placed":[end,moved,new]},
+            {"placed":[new,{"at":0,"node":moved["node"]}]},
+            {"placed":[{"at":-1,"node":new["node"]}]},
+            {"placed":[new,moved,{"at":6,"node":new["node"]}]},
+            {"placed":[new,moved,{"at":6,"node":orphan}]},
+            {"omitted":["bake"]}, {"omitted":["lights","lights"]}, {"omitted":["nodes"]},
+            {"omitted":["selections"]}, {"omitted":["selections"],"selections":null}
+        ]);
+        let with = |snapshots: Value| validate(&changed(&doc, &json!({"snapshots":snapshots})));
+        for case in cases.as_array().unwrap() {
+            let broken = json!([first, changed(second, case)]);
+            assert!(with(broken).is_err(), "{case}");
+        }
+        assert!(with(json!([second, first])).is_err(), "base stored later");
+        let chained = changed(second, &json!({"id":"third","base":"second"}));
+        assert!(with(json!([first, second, chained])).is_err(), "chained");
+    }
+    #[test]
+    fn format_v3_save_never_replaces_a_newer_document() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        init(root).unwrap();
+        let path = root.join("projects/v3.json");
+        let empty = json!({"nodes":[],"resources":{},"snapshots":[]});
+        let doc = changed(&format_v3_doc(), &empty);
+        let newer = json!([{"version":4}, {"version":1e300}, {"requires":["wall-graph"]}]);
+        for newer in newer.as_array().unwrap() {
+            let newer = changed(&doc, newer).to_string();
+            fs::write(&path, &newer).unwrap();
+            assert!(save(root, &doc).is_err(), "{newer}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), newer);
+        }
+        // An unreadable file has nothing to protect; `atomic` keeps its copy.
+        fs::write(&path, b"{invalid").unwrap();
+        save(root, &doc).unwrap();
+        save(root, &doc).unwrap();
+        assert!(save(root, &changed(&doc, &json!({"version":2}))).is_err());
+        assert_eq!(fs::read(&path).unwrap(), serde_json::to_vec(&doc).unwrap());
+        assert!(!root.join("migration-backups").exists());
+    }
+    #[test]
+    fn format_v3_migration_keeps_the_first_original_of_each_version() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        init(root).unwrap();
+        for from in [1, 2] {
+            let id = format!("from{from}");
+            let empty = json!({"id":id,"nodes":[],"resources":{},"snapshots":[]});
+            let doc = changed(&format_v3_doc(), &empty);
+            let old = changed(&doc, &json!({"version":from,"name":"Original"}));
+            for version in [&old, &doc, &doc] {
+                save(root, version).unwrap();
+            }
+            let archive = root.join(format!("migration-backups/{id}.v{from}.json"));
+            assert_eq!(fs::read_to_string(archive).unwrap(), old.to_string());
+            let key = format!("migration-v{from}");
+            let copies = crate::recovery::list(root).unwrap();
+            assert!(copies.iter().any(|v| v["id"] == *id && v["key"] == *key));
+            let restored = crate::recovery::restore_copy(root, &id, &key).unwrap();
+            assert_eq!(restored["version"], from);
+        }
+        assert!(crate::recovery::restore_copy(root, "from1", "migration-v3").is_err());
+    }
+    #[test]
+    fn format_v3_portable_is_compact_and_keeps_unknown_fields() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        init(root).unwrap();
+        let hash = put_asset(root, b"glTF fixture with padding").unwrap();
+        let text = format_v3_doc().to_string().replace(&"a".repeat(64), &hash);
+        let doc: Value = serde_json::from_str(&text).unwrap();
+        save(root, &doc).unwrap();
+        let path = root.join("package.atelierproj");
+        write_portable(root, &doc, &path).unwrap();
+        let files = read_entries(fs::File::open(&path).unwrap(), 1 << 20, 1 << 20).unwrap();
+        let project = fs::read(root.join("projects/v3.json")).unwrap();
+        assert_eq!(files["project.json"], project);
+        assert_eq!(read_portable(root, &path).unwrap(), doc);
+        assert_eq!(doc["weather"]["wind"], 3);
     }
 }

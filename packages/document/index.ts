@@ -25,6 +25,7 @@ import {
 } from "./spatial";
 import { lightSchema, environmentSchema } from "./environment";
 import { solarStudySchema } from "./solar-study";
+import { APP_VERSION } from "./version";
 import {
   DocumentFormatError,
   LIMITS,
@@ -36,6 +37,8 @@ import {
   placeNodes,
   readableVersion,
   requiresSchema,
+  withUnknownFields,
+  withoutReservedKeys,
   writerVersionSchema,
 } from "./format";
 
@@ -57,7 +60,7 @@ export const surfaceSchema = z.enum([
   "velvet",
   "smooth",
 ]);
-export const roomConfigSchema = z.object({
+const roomFields = z.object({
   width: z.number().min(1).max(60),
   depth: z.number().min(1).max(60),
   height: z.number().min(1.8).max(8),
@@ -81,6 +84,8 @@ export const roomConfigSchema = z.object({
     .max(32)
     .optional(),
 });
+/** Editing a room parses the stored one, so this schema keeps unknown fields. */
+export const roomConfigSchema = withUnknownFields(roomFields, "keep");
 export type RoomConfig = z.infer<typeof roomConfigSchema>;
 export const defaultRoom: RoomConfig = {
   width: 5,
@@ -151,7 +156,7 @@ export const materialSchema = z.object({
   roughness: z.number().min(0).max(1).optional(),
   metalness: z.number().min(0).max(1).optional(),
 });
-export const nodeSchema = z.object({
+const nodeFields = z.object({
   audio: audioSchema.optional(),
   collisionMode: z.enum(["solid", "surface", "none"]).optional(),
   walkable: z.boolean().optional(),
@@ -192,7 +197,7 @@ export const nodeSchema = z.object({
   published: z.boolean(),
   locked: z.boolean(),
   materials: z.record(z.string().regex(/^\d+$/), materialSchema),
-  roomConfig: roomConfigSchema.optional(),
+  roomConfig: roomFields.optional(),
   geometryBaked: z.boolean().optional(),
   surfaceRole: z
     .enum([
@@ -228,6 +233,7 @@ export const nodeSchema = z.object({
     })
     .optional(),
 });
+export const nodeSchema = withUnknownFields(nodeFields, "keep");
 const valueSchema = z.object({
   id,
   label: z.string().min(1).max(80),
@@ -272,7 +278,13 @@ const zoneSchema = z.object({
   name: z.string().min(1).max(100),
   roomIds: z.array(id).min(1).max(100),
 });
+const absent = z.never().optional();
 const snapshotSchema = z.object({
+  // Reserved for differences, which are the only entries that have a base.
+  base: absent,
+  omitted: absent,
+  removed: absent,
+  placed: absent,
   budget: budgetSchema.optional(),
   bake: bakeSchema.optional(),
   zones: z.array(zoneSchema).max(LIMITS.zones).optional(),
@@ -301,9 +313,9 @@ const snapshotSchema = z.object({
 /** A scenario stored as what differs from `base`, a complete one earlier in the
  * list. A section that is absent equals the base, unless `omitted` names it. */
 export const scenarioDeltaSchema = snapshotSchema
-  .omit({ nodes: true })
   .partial({ selections: true })
   .extend({
+    nodes: absent,
     base: fileId,
     omitted: z.array(z.string().max(80)).max(32),
     removed: z.array(fileId).max(LIMITS.nodes),
@@ -319,7 +331,7 @@ export const catalogCollectionSchema = z.object({
 });
 export type CatalogCollection = z.infer<typeof catalogCollectionSchema>;
 export const photoSamplingSchema = z.enum(["off", "radiance-cache"]);
-export const projectSchema = z.object({
+const projectFields = z.object({
   photoSampling: photoSamplingSchema.optional(),
   notebook: notebookSchema.optional(),
   issuedProposals: z.array(clientOfferSchema).max(2000).optional(),
@@ -406,13 +418,21 @@ export const projectSchema = z.object({
     })
     .optional(),
 });
+export const projectSchema = withUnknownFields(projectFields, "keep");
 export type Project = z.infer<typeof projectSchema>;
 /** Version 3 on disk. In memory every scenario is complete. */
-const storedProjectSchema = projectSchema.extend({
-  snapshots: z
-    .array(z.union([snapshotSchema, scenarioDeltaSchema]))
-    .max(LIMITS.scenarios),
-});
+const storedProjectSchema = withUnknownFields(
+  projectFields.extend({
+    snapshots: z
+      .array(z.union([snapshotSchema, scenarioDeltaSchema]))
+      .max(LIMITS.scenarios),
+  }),
+  "keep",
+);
+const knownProjectSchema = withUnknownFields(projectFields, "drop");
+/** A field that this build does not know can be private: never publish it. */
+export const knownFields = (doc: Project): Project =>
+  knownProjectSchema.parse(doc);
 
 export function setPhotoSampling(doc: Project, method: z.infer<typeof photoSamplingSchema>) {
   doc.photoSampling = photoSamplingSchema.parse(method);
@@ -425,7 +445,9 @@ export const identity = () => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 export function newProject(name = "Mi proyecto"): Project {
   return {
     format: "atelier-project",
-    version: 2,
+    version: 3,
+    writerVersion: APP_VERSION,
+    requires: [],
     id: crypto.randomUUID(),
     name,
     nodes: [],
@@ -441,17 +463,20 @@ export function newProject(name = "Mi proyecto"): Project {
 function completeScenarios(stored: z.infer<typeof storedProjectSchema>) {
   const complete = new Map<string, Project["snapshots"][number]>();
   return stored.snapshots.map((entry) => {
-    if (!("base" in entry)) {
+    if (entry.base === undefined) {
       complete.set(entry.id, entry);
       return entry;
     }
     const { base: baseId, omitted, removed, placed, ...own } = entry;
     const base = complete.get(baseId);
     const nodes = base && placeNodes(base.nodes, removed, placed);
+    const inherited = new Set(Object.keys(base ?? {}));
+    for (const key of ["nodes", "selections", ...Object.keys(own)])
+      inherited.delete(key);
     if (
       !nodes ||
       !stored.requires?.includes("scenario-deltas") ||
-      omitted.some((key) => !Object.hasOwn(base, key) || key in own)
+      !omitted.every((key) => inherited.delete(key))
     )
       throw new DocumentFormatError("invalid", [`snapshots.${entry.id}`]);
     const scenario = { ...base, ...own, nodes };
@@ -459,36 +484,30 @@ function completeScenarios(stored: z.infer<typeof storedProjectSchema>) {
     return scenario;
   });
 }
-/** Versions 1 and 2 drop unknown fields, as the released builds do. Version 3
- * is refused if anything would be dropped. Nothing writes it yet. */
+/** Open a document from outside: migrate it to version 3, complete its
+ * scenarios and refuse it if saving would lose any of its fields. */
 export function validateProject(input: unknown): Project {
-  if (readableVersion(input) < 3) return checkProject(input);
+  if (readableVersion(input) < 3)
+    return withoutReservedKeys(checkProject(input));
   const stored = storedProjectSchema.parse(input);
-  const snapshots = completeScenarios(stored);
-  const doc = checkProject({ ...stored, requires: [], snapshots });
+  const doc = checkProject({ ...stored, snapshots: completeScenarios(stored) });
   const lost = lostFields(input as object, stored);
   if (lost.length) throw new DocumentFormatError("unknown-fields", lost);
   return doc;
 }
-function checkProject(input: unknown): Project {
+/** Check a document already in memory, such as the result of an edit. */
+export function checkProject(input: unknown): Project {
   const doc = projectSchema.parse(input);
   if (doc.film?.audio && !doc.resources[doc.film.audio.asset])
     throw Error(uiText("Falta la pista de audio del vídeo"));
-  if (doc.version === 1) doc.version = 2;
+  doc.version = 3;
+  doc.writerVersion ??= APP_VERSION;
+  doc.requires = [];
   if (
     doc.lighting?.environment?.hdrAsset &&
     !doc.resources[doc.lighting.environment.hdrAsset]
   )
     throw Error(uiText("Falta el entorno HDR del proyecto"));
-  // Serializing costs a quarter of the validation: only for documents that can
-  // reach the cap. Version 3 stores differences, so its writer measures those.
-  const copies = [doc, ...doc.snapshots].reduce((n, s) => n + s.nodes.length, 0);
-  if (
-    doc.version === 2 &&
-    copies * 512 > LIMITS.documentBytes &&
-    new TextEncoder().encode(JSON.stringify(doc)).length > LIMITS.documentBytes
-  )
-    throw Error(uiText("Documento demasiado grande"));
   const snapshotIds = new Set<string>();
   if (doc.bake && !doc.resources[doc.bake.asset])
     throw Error(uiText("Falta el recurso de iluminación calculada"));
@@ -501,10 +520,11 @@ function checkProject(input: unknown): Project {
     const ids = new Set(snapshot.nodes.map((n) => n.id));
     checkProject({
       ...doc,
-      ...snapshot,
+      nodes: snapshot.nodes,
+      selections: snapshot.selections,
       bake: snapshot.bake,
-      id: doc.id,
-      name: doc.name,
+      levels: snapshot.levels ?? doc.levels,
+      lighting: snapshot.lighting ?? doc.lighting,
       snapshots: [],
       resources: snapshot.resources ?? doc.resources,
       options:
@@ -578,10 +598,7 @@ function checkProject(input: unknown): Project {
       throw Error(uiText("Falta un recurso de audio"));
     if (!doc.resources[n.asset])
       throw Error(uiText("Falta un recurso del proyecto"));
-    for (const material of Object.values(n.materials))
-      for (const hash of Object.values(material.maps ?? {}))
-        if (!doc.resources[hash])
-          throw Error(uiText("Falta una textura del material"));
+    checkTextures(n, doc.resources);
     if (n.sourceBinding && !doc.resources[n.sourceBinding.revision])
       throw Error(uiText("Falta la revisión del archivo de origen"));
     let cursor: SceneNode | undefined = n;
@@ -613,7 +630,7 @@ function checkProject(input: unknown): Project {
         if (!nodes.has(target))
           throw Error(uiText("Una variante referencia un nodo ausente"));
     if (
-      doc.selections[o.id] &&
+      Object.hasOwn(doc.selections, o.id) &&
       !o.values.some((v) => v.id === doc.selections[o.id])
     )
       throw Error(uiText("Selección inválida"));
@@ -621,6 +638,13 @@ function checkProject(input: unknown): Project {
   syncArchitecture(doc, true);
   refreshMeasurementPoints(doc);
   return doc;
+}
+/** Maps can hold unknown fields, but the store demands a resource in each. */
+export function checkTextures(node: SceneNode, resources: Project["resources"]) {
+  for (const material of Object.values(node.materials))
+    for (const hash of Object.values(material.maps ?? {}))
+      if (typeof hash !== "string" || !Object.hasOwn(resources, hash))
+        throw Error(uiText("Falta una textura del material"));
 }
 export function descendants(nodes: SceneNode[], root: string): Set<string> {
   const ids = new Set([root]);

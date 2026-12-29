@@ -13,7 +13,10 @@ export interface AutosaveConditions {
   blocked: boolean;
 }
 
-/** Input goes first: walking publishes its camera, and so `dirty`, on release. */
+/**
+ * Input goes first: walking publishes its camera, and so `dirty`, every 100 ms
+ * while rendering and on release, so a held key can precede the change.
+ */
 export function decideAutosave(c: AutosaveConditions) {
   if (c.blocked || c.inputActive) return "defer";
   return c.dirty ? "save" : "skip";

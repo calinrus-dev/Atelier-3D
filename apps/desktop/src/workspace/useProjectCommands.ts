@@ -137,12 +137,14 @@ export function useProjectCommands(props: Input) {
             staleThumbnail.current = d.id;
           }
         }
-        if (useEditor.getState().document === d) {
-          // Replacing the document moves the viewport to the saved camera, so
-          // an autosave leaves it in place: the user may be moving again.
-          if (!automatic) useEditor.setState({ document: frozen });
+        const open = useEditor.getState().document;
+        // Replacing the document moves the viewport to the saved camera, so
+        // an autosave leaves it in place: the user may be moving again.
+        if (!automatic && open === d) useEditor.setState({ document: frozen });
+        // Record the write even if the document changed meanwhile: an undo may
+        // have restored the previously saved one, which would look clean.
+        if (open?.id === d.id)
           useEditor.getState().markSaved(automatic ? d : frozen);
-        }
         if (JSON.stringify(cameraRef.current) === JSON.stringify(frozen.camera))
           setCameraDirty(false);
         await refresh();

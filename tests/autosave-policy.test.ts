@@ -113,6 +113,18 @@ const moved = (camera: CameraState): CameraState => ({
   ...camera,
   position: [9, 9, 9],
 });
+/** Leaves the next write in flight until the returned function is called. */
+function holdNextWrite() {
+  let finish = () => {};
+  spies.saveProject.mockImplementationOnce(
+    () => new Promise<void>((done) => (finish = done)),
+  );
+  return async () => {
+    finish();
+    await vi.advanceTimersByTimeAsync(0);
+  };
+}
+const lastWritten = () => spies.saveProject.mock.lastCall![0];
 const input = (type: string, fields: object) =>
   window.dispatchEvent(Object.assign(new Event(type), fields));
 
@@ -137,7 +149,7 @@ describe("autosave policy", () => {
     expect(decideAutosave(ready)).toBe("save");
     expect(decideAutosave({ ...ready, dirty: false })).toBe("skip");
     expect(decideAutosave({ ...ready, blocked: true })).toBe("defer");
-    // A walk only becomes dirty on release, so it must not be skipped.
+    // A walk may not have published its camera yet, so it must not be skipped.
     expect(
       decideAutosave({ dirty: false, inputActive: true, blocked: false }),
     ).toBe("defer");
@@ -218,6 +230,76 @@ describe("autosave wiring", () => {
     input(up, fields);
     await vi.advanceTimersByTimeAsync(1000);
     expect(spies.saveProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("releases a held key on blur and saves after the idle time", async () => {
+    mountEditor();
+    rename("Edited");
+    input("keydown", { code: "KeyW" });
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    input("blur", {});
+    await vi.advanceTimersByTimeAsync(399);
+    expect(spies.saveProject).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(spies.saveProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves again after an undo during the write", async () => {
+    const { opened } = mountEditor();
+    const finishWrite = holdNextWrite();
+    rename("Edited");
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    useEditor.getState().undo();
+    await finishWrite();
+    expect(lastWritten().name).toBe("Edited");
+    expect(useEditor.getState().document).toBe(opened);
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    expect(spies.saveProject).toHaveBeenCalledTimes(2);
+    expect(lastWritten().name).toBe(opened.name);
+  });
+
+  it("saves an edit made during the write on the next period", async () => {
+    mountEditor();
+    const finishWrite = holdNextWrite();
+    rename("First");
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    rename("Second");
+    await finishWrite();
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    expect(spies.saveProject).toHaveBeenCalledTimes(2);
+    expect(lastWritten().name).toBe("Second");
+  });
+
+  it("leaves a project opened during the write untouched and clean", async () => {
+    const { opened } = mountEditor();
+    const finishWrite = holdNextWrite();
+    rename("Edited");
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    useEditor.getState().open(newProject());
+    const next = useEditor.getState().document;
+    await finishWrite();
+    expect(lastWritten().id).toBe(opened.id);
+    expect(useEditor.getState().document).toBe(next);
+    expect(useEditor.getState().saved).toBe(next);
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    expect(spies.saveProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes the latest edit and camera when closed during a write", async () => {
+    const { opened, cameraRef } = mountEditor();
+    const finishWrite = holdNextWrite();
+    rename("First");
+    await vi.advanceTimersByTimeAsync(PERIOD);
+    rename("Second");
+    cameraRef.current = moved(opened.camera);
+    const closing = spies.closeRequested!({ preventDefault: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spies.invoke).not.toHaveBeenCalled();
+    await finishWrite();
+    await closing;
+    expect(lastWritten().name).toBe("Second");
+    expect(lastWritten().camera.position).toEqual([9, 9, 9]);
+    expect(spies.invoke).toHaveBeenCalledWith("close_app");
   });
 
   it("reports a failed write and retries on the next period", async () => {

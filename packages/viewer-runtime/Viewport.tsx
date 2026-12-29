@@ -19,7 +19,18 @@ import {
   sectionContains,
   sectionPlanes,
 } from "./precision";
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import {
+  createContext,
+  memo,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  useMemo,
+  type ComponentProps,
+} from "react";
+import { createStore, useStore, type StoreApi } from "zustand";
 import {
   Canvas,
   useThree,
@@ -80,7 +91,13 @@ import {
   type NavigationSettings,
 } from "./interaction";
 import { pickSceneNode } from "./picking";
-import { roomCells } from "../document/spatial";
+import {
+  behaviorKey,
+  behaviorNodes,
+  cutawayHides,
+  cutawayWalls,
+  mirrorKey,
+} from "./scene-keys";
 import { furnitureSelection } from "../document/organization";
 import { navigationKey, type CameraNavigation } from "./navigation";
 import { matches, useShortcuts, shortcutLabel } from "./shortcuts";
@@ -166,7 +183,33 @@ export interface ViewportProps {
   onXRLeave?: (camera: CameraState, floor: number) => void;
   onOpenXRBrowser?: () => void;
 }
-function Contents(props: ViewportProps) {
+/** The camera the host asks for. A context reaches the controls in the same
+ * commit as the view mode, without rendering the scene in between. */
+const RequestedCamera = createContext<CameraState | undefined>(undefined);
+function RequestedCameraControls({
+  authored,
+  ...props
+}: Omit<ComponentProps<typeof CameraControls>, "cameraState"> & {
+  authored: CameraState;
+}) {
+  return (
+    <CameraControls
+      {...props}
+      cameraState={useContext(RequestedCamera) ?? authored}
+    />
+  );
+}
+function LivePlanNavigator({
+  live,
+  ...props
+}: Omit<ComponentProps<typeof PlanNavigator>, "camera"> & {
+  live: StoreApi<CameraState>;
+}) {
+  return <PlanNavigator {...props} camera={useStore(live)} />;
+}
+const Contents = memo(function Contents(
+  props: Omit<ViewportProps, "camera" | "children">,
+) {
   const [measureStart, setMeasureStart] = useState<{
     point: Vector3;
     endpoint: MeasurementEndpoint;
@@ -212,14 +255,14 @@ function Contents(props: ViewportProps) {
     JSON.stringify(authoredCamera.current) !== JSON.stringify(doc.camera)
   )
     authoredCamera.current = doc.camera;
-  const desiredCamera = props.camera ?? authoredCamera.current;
   // Lightmaps belong to one exact lighting input. Remember it, so that editing a
   // baked scene rebuilds when the bake stops applying and not on every change.
   const lit = useRef<{ bake: Project["bake"]; input: string } | null>(null);
   if (!doc.bake) lit.current = null;
   else if (lit.current?.bake?.revision !== doc.bake.revision)
     lit.current = { bake: doc.bake, input: bakeInput(doc) };
-  const buildKey = sceneBuildKey(doc, lit.current?.input);
+  const litBy = lit.current?.input;
+  const buildKey = useMemo(() => sceneBuildKey(doc, litBy), [doc, litBy]);
   const [materialRevision, setMaterialRevision] = useState(0);
   const current = useRef({ doc, onReady });
   current.current = { doc, onReady };
@@ -287,7 +330,7 @@ function Contents(props: ViewportProps) {
     )
       invalidate();
     if (
-      doc.nodes.some((n) => n.behavior) &&
+      behaviorNodes(doc.nodes).length &&
       props.gesture?.owner !== "transform"
     ) {
       const animating = behaviorPlayback.current.update(
@@ -298,7 +341,7 @@ function Contents(props: ViewportProps) {
       );
       if (
         animating ||
-        doc.nodes.some(
+        behaviorNodes(doc.nodes).some(
           (n) =>
             n.behavior?.enabled &&
             (n.behavior.loop ||
@@ -311,43 +354,23 @@ function Contents(props: ViewportProps) {
         invalidate();
       }
     }
-    for (const n of doc.nodes.filter(
-      (n) =>
-        n.surfaceRole &&
-        ["ceiling", "north", "south", "east", "west"].includes(n.surfaceRole),
-    )) {
+    const cutaway =
+      props.cutaway !== false && props.viewMode !== "walk" && !props.xrActive;
+    for (const wall of cutawayWalls(doc.nodes)) {
+      const n = wall.node;
       const o = built.map.get(n.id);
       if (!o) continue;
       if (visibleScope && !visibleScope.has(n.id)) {
         o.visible = false;
         continue;
       }
-      const cutaway =
-        props.cutaway !== false && props.viewMode !== "walk" && !props.xrActive;
-      let hidden = false;
-      if (cutaway) {
-        const p =
-          o.parent?.worldToLocal(camera.position.clone()) ?? camera.position;
-        const room = doc.nodes.find((r) => r.id === n.parentId)?.roomConfig;
-        hidden = n.surfaceRole === "ceiling" || props.viewMode === "plan";
-        if (room) {
-          const cells = roomCells(room),
-            minX = Math.min(...cells.map((c) => c.x)),
-            maxX = Math.max(...cells.map((c) => c.x + c.width)),
-            minZ = Math.min(...cells.map((c) => c.z)),
-            maxZ = Math.max(...cells.map((c) => c.z + c.depth));
-          hidden ||=
-            n.surfaceRole === "north"
-              ? p.z < minZ
-              : n.surfaceRole === "south"
-                ? p.z > maxZ
-                : n.surfaceRole === "east"
-                  ? p.x > maxX
-                  : n.surfaceRole === "west"
-                    ? p.x < minX
-                    : false;
-        }
-      }
+      const hidden =
+        cutaway &&
+        cutawayHides(
+          wall,
+          o.parent?.worldToLocal(camera.position.clone()) ?? camera.position,
+          props.viewMode === "plan",
+        );
       o.visible = n.visible && !hidden;
     }
   });
@@ -377,16 +400,14 @@ function Contents(props: ViewportProps) {
   useEffect(() => {
     setMeasureStart(null);
   }, [props.measureMode, props.viewMode, doc.id]);
-  const behaviorKey = JSON.stringify(doc.nodes.map((n) => [n.id, n.behavior]));
-  const mirrorKey = JSON.stringify(
-    doc.nodes.map((n) => [n.id, n.mirror, n.matrix]),
-  );
+  const behaviors = behaviorKey(doc.nodes);
+  const mirrors = mirrorKey(doc.nodes);
   useEffect(() => {
     behaviorOverrides.current.clear();
     behaviorPlayback.current.clear();
     behaviorTime.current = 0;
     invalidate();
-  }, [doc.id, behaviorKey, invalidate]);
+  }, [doc.id, behaviors, invalidate]);
   const backdrop = useMemo(
     () =>
       built
@@ -499,7 +520,7 @@ function Contents(props: ViewportProps) {
     rig.setXR(props.xrActive ?? false);
     invalidate();
     return () => rig.dispose();
-  }, [built, mirrorKey, props.xrActive, invalidate]);
+  }, [built, mirrors, props.xrActive, invalidate]);
   useEffect(() => {
     const lost = (e: Event) => {
       e.preventDefault();
@@ -769,10 +790,10 @@ function Contents(props: ViewportProps) {
           infiniteGrid
         />
       )}
-      <CameraControls
+      <RequestedCameraControls
         /* View targets are handled by the same camera transition as the editor. */
         built={built}
-        cameraState={desiredCamera}
+        authored={authoredCamera.current}
         view={props.viewMode ?? "scene"}
         setView={props.onViewMode}
         selection={props.selection ?? (props.selected ? [props.selected] : [])}
@@ -903,11 +924,11 @@ function Contents(props: ViewportProps) {
       )}
     </>
   );
-}
+});
 export function Viewport(props: ViewportProps) {
   const [mapScene, setMapScene] = useState<BuiltScene | null>(null);
-  const [liveCamera, setLiveCamera] = useState(
-    props.camera ?? props.document.camera,
+  const [liveCamera] = useState(() =>
+    createStore(() => props.camera ?? props.document.camera),
   );
   const padView = useRef(-1);
   const [jump, setJump] = useState<CameraJump | undefined>();
@@ -930,11 +951,14 @@ export function Viewport(props: ViewportProps) {
   const published = useRef<CameraState | undefined>(undefined),
     hostCamera = useRef(props.camera);
   if (props.camera !== published.current) hostCamera.current = props.camera;
-  const publishCamera = useCallback((c: CameraState) => {
-    published.current = c;
-    setLiveCamera(c);
-    callbacks.current.onCamera?.(c);
-  }, []);
+  const publishCamera = useCallback(
+    (c: CameraState) => {
+      published.current = c;
+      liveCamera.setState(c, true);
+      callbacks.current.onCamera?.(c);
+    },
+    [liveCamera],
+  );
   const publishScene = useCallback((b: BuiltScene) => {
     setMapScene(b);
     callbacks.current.onReady?.(b);
@@ -970,6 +994,8 @@ export function Viewport(props: ViewportProps) {
     props.document.camera.projection === "orthographic" ? "plan" : "scene",
   );
   const viewMode = props.viewMode ?? localView;
+  const viewModeRef = useRef(viewMode);
+  viewModeRef.current = viewMode;
   const setView = props.onViewMode ?? setLocalView;
   const [xrApi, setXrApi] = useState<XRAction | null>(null),
     [xrActive, setXrActive] = useState(false),
@@ -1063,6 +1089,52 @@ export function Viewport(props: ViewportProps) {
     },
     [props.onNavigationReady],
   );
+  // Contents is memoized: what it receives must not change with every render.
+  const gamepadView = useCallback((direction: number) => {
+    const p = callbacks.current;
+    const views =
+      p.document.views?.filter(
+        (v) => v.mode === "walk" && (p.onTransforms || v.published),
+      ) ?? [];
+    if (!views.length) {
+      setHint(uiText("Guarda vistas de recorrido para usar LB/RB."));
+      return;
+    }
+    padView.current =
+      (padView.current + direction + views.length) % views.length;
+    const v = views[padView.current];
+    setJump({
+      id: crypto.randomUUID(),
+      camera: v.camera,
+      floor: v.camera.position[1] - (p.eyeHeight ?? eyeHeightRef.current),
+    });
+    setHint(v.name);
+  }, []);
+  const reachXRView = useCallback((v: SavedView) => {
+    setSelectedViewId(v.id);
+    callbacks.current.onXRView?.(v);
+  }, []);
+  const leaveXR = useCallback((camera: CameraState, floor: number) => {
+    // Carry on walking on screen from where the headset came off.
+    if (viewModeRef.current !== "walk") return;
+    const rise =
+      floor +
+      (callbacks.current.eyeHeight ?? eyeHeightRef.current) -
+      camera.position[1];
+    const lift = ([x, y, z]: number[]) =>
+      [x, y + rise, z] as [number, number, number];
+    setJump({
+      id: crypto.randomUUID(),
+      instant: true,
+      floor,
+      camera: {
+        ...camera,
+        position: lift(camera.position),
+        target: lift(camera.target),
+      },
+    });
+  }, []);
+  const { camera: _camera, children, ...hostProps } = props;
   return (
     <div
       className="scene-viewport"
@@ -1157,69 +1229,31 @@ export function Viewport(props: ViewportProps) {
           }
         >
           <RenderProfiler />
-          <Contents
-            onGamepadView={(direction) => {
-              const views =
-                props.document.views?.filter(
-                  (v) =>
-                    v.mode === "walk" && (props.onTransforms || v.published),
-                ) ?? [];
-              if (!views.length) {
-                setHint(uiText("Guarda vistas de recorrido para usar LB/RB."));
-                return;
-              }
-              padView.current =
-                (padView.current + direction + views.length) % views.length;
-              const v = views[padView.current];
-              setJump({
-                id: crypto.randomUUID(),
-                camera: v.camera,
-                floor: v.camera.position[1] - (props.eyeHeight ?? eyeHeight),
-              });
-              setHint(v.name);
-            }}
-            {...props}
-            onReady={publishScene}
-            onCamera={publishCamera}
-            camera={jumpCamera ?? hostCamera.current}
-            cameraJump={jump}
-            navigationSettings={settings}
-            viewMode={sceneMode.current}
-            onViewMode={setView}
-            gesture={gesture}
-            onHint={setHint}
-            cutaway={cutaway}
-            eyeHeight={props.eyeHeight ?? eyeHeight}
-            onXRReady={setXrApi}
-            onXRActive={setXrActive}
-            onXRView={(v) => {
-              setSelectedViewId(v.id);
-              props.onXRView?.(v);
-            }}
-            onXRLeave={(camera, floor) => {
-              // Carry on walking on screen from where the headset came off.
-              if (viewMode !== "walk") return;
-              const rise =
-                floor + (props.eyeHeight ?? eyeHeight) - camera.position[1];
-              const lift = ([x, y, z]: number[]) =>
-                [x, y + rise, z] as [number, number, number];
-              setJump({
-                id: crypto.randomUUID(),
-                instant: true,
-                floor,
-                camera: {
-                  ...camera,
-                  position: lift(camera.position),
-                  target: lift(camera.target),
-                },
-              });
-            }}
-            xrActive={xrActive}
-            navigationMode={mode}
-            onNavigationReady={ready}
-            canSelect={canSelect}
-            onInteractionChange={interaction}
-          />
+          <RequestedCamera.Provider value={jumpCamera ?? hostCamera.current}>
+            <Contents
+              onGamepadView={gamepadView}
+              {...hostProps}
+              onReady={publishScene}
+              onCamera={publishCamera}
+              cameraJump={jump}
+              navigationSettings={settings}
+              viewMode={sceneMode.current}
+              onViewMode={setView}
+              gesture={gesture}
+              onHint={setHint}
+              cutaway={cutaway}
+              eyeHeight={props.eyeHeight ?? eyeHeight}
+              onXRReady={setXrApi}
+              onXRActive={setXrActive}
+              onXRView={reachXRView}
+              onXRLeave={leaveXR}
+              xrActive={xrActive}
+              navigationMode={mode}
+              onNavigationReady={ready}
+              canSelect={canSelect}
+              onInteractionChange={interaction}
+            />
+          </RequestedCamera.Provider>
         </Canvas>
       </GraphicsBoundary>
       <nav
@@ -1388,10 +1422,10 @@ export function Viewport(props: ViewportProps) {
           </button>
         )}
         {!xrActive && (
-          <PlanNavigator
+          <LivePlanNavigator
             doc={props.document}
             built={mapScene}
-            camera={liveCamera}
+            live={liveCamera}
             view={viewMode}
             height={props.eyeHeight ?? eyeHeight}
             disabled={props.inputDisabled}
@@ -1418,9 +1452,7 @@ export function Viewport(props: ViewportProps) {
             onOrder={props.onOrderView}
           />
         )}
-        {props.children && (
-          <div className="camera-extras">{props.children}</div>
-        )}
+        {children && <div className="camera-extras">{children}</div>}
       </nav>
       {/* The upper sheet of a comparison follows the lower one: no rail there. */}
       {!xrActive &&

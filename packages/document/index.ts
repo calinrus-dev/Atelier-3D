@@ -25,31 +25,20 @@ import {
 } from "./spatial";
 import { lightSchema, environmentSchema } from "./environment";
 import { solarStudySchema } from "./solar-study";
+import {
+  DocumentFormatError,
+  LIMITS,
+  fileIdSchema as fileId,
+  hashSchema,
+  localIdSchema as id,
+  lostFields,
+  matrixSchema as matrix,
+  placeNodes,
+  readableVersion,
+  requiresSchema,
+  writerVersionSchema,
+} from "./format";
 
-const id = z
-  .string()
-  .min(1)
-  .max(180)
-  .regex(/^[a-zA-Z0-9_:/.-]+$/);
-export const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const matrix = z
-  .array(z.number().finite())
-  .length(16)
-  .refine(
-    (v) =>
-      Math.abs(v[3]) + Math.abs(v[7]) + Math.abs(v[11]) + Math.abs(v[15] - 1) <
-      1e-7,
-    "La transformación debe ser afín",
-  )
-  .refine(
-    (v) =>
-      Math.abs(
-        v[0] * (v[5] * v[10] - v[6] * v[9]) -
-          v[4] * (v[1] * v[10] - v[2] * v[9]) +
-          v[8] * (v[1] * v[6] - v[2] * v[5]),
-      ) > 1e-12,
-    "Transformación singular",
-  );
 export const surfaceSchema = z.enum([
   "original",
   "oak",
@@ -192,7 +181,7 @@ export const nodeSchema = z.object({
   behavior: behaviorSchema.optional(),
   commercial: commercialSchema.optional(),
   sourceInfo: sourceInfoSchema.optional(),
-  id,
+  id: fileId,
   parentId: id.nullable(),
   name: z.string().min(1).max(180),
   asset: hashSchema,
@@ -253,12 +242,12 @@ const valueSchema = z.object({
   metalness: z.number().min(0).max(1).optional(),
 });
 export const optionSchema = z.object({
-  id,
+  id: fileId,
   label: z.string().min(1).max(80),
   nodeId: id,
   slot: z.number().int().min(0).max(128),
   kind: z.enum(["color", "material", "visibility", "model"]),
-  values: z.array(valueSchema).min(2).max(30),
+  values: z.array(valueSchema).min(LIMITS.minVariants).max(LIMITS.maxVariants),
   initial: id,
   published: z.boolean(),
 });
@@ -286,22 +275,22 @@ const zoneSchema = z.object({
 const snapshotSchema = z.object({
   budget: budgetSchema.optional(),
   bake: bakeSchema.optional(),
-  zones: z.array(zoneSchema).max(100).optional(),
-  levels: z.array(levelSchema).max(32).optional(),
-  id,
+  zones: z.array(zoneSchema).max(LIMITS.zones).optional(),
+  levels: z.array(levelSchema).max(LIMITS.levels).optional(),
+  id: fileId,
   label: z.string().max(80),
   created: z.string(),
   lighting: lightingSchema.optional(),
   lights: z.array(lightSchema).max(32).optional(),
-  nodes: z.array(nodeSchema).max(10000),
+  nodes: z.array(nodeSchema).max(LIMITS.nodes),
   selections: z.record(id, id),
-  options: z.array(optionSchema).max(1000).optional(),
+  options: z.array(optionSchema).max(LIMITS.options).optional(),
   resources: z
     .record(
       hashSchema,
       z.object({
         name: z.string().max(180),
-        bytes: z.number().int().nonnegative(),
+        bytes: z.number().int().nonnegative().max(LIMITS.assetBytes),
         credits: z.array(creditSchema).max(100).optional(),
       }),
     )
@@ -309,6 +298,19 @@ const snapshotSchema = z.object({
   camera: cameraSchema.optional(),
   measurements: z.array(measurementSchema).max(100).optional(),
 });
+/** A scenario stored as what differs from `base`, a complete one earlier in the
+ * list. A section that is absent equals the base, unless `omitted` names it. */
+export const scenarioDeltaSchema = snapshotSchema
+  .omit({ nodes: true })
+  .partial({ selections: true })
+  .extend({
+    base: fileId,
+    omitted: z.array(z.string().max(80)).max(32),
+    removed: z.array(fileId).max(LIMITS.nodes),
+    placed: z
+      .array(z.object({ at: z.number().int().min(0), node: nodeSchema }))
+      .max(LIMITS.nodes),
+  });
 export const defaultLighting = { background: "auto", exposure: 0.9 };
 export const catalogCollectionSchema = z.object({
   id,
@@ -324,7 +326,7 @@ export const projectSchema = z.object({
   clientDecision: clientChoiceSchema.optional(),
   architecture: architectureSchema.optional(),
   bake: bakeSchema.optional(),
-  zones: z.array(zoneSchema).max(100).optional(),
+  zones: z.array(zoneSchema).max(LIMITS.zones).optional(),
   resourcePack: z
     .object({
       version: z.literal(1),
@@ -355,8 +357,10 @@ export const projectSchema = z.object({
   budget: budgetSchema.optional(),
   measurements: z.array(measurementSchema).max(100).optional(),
   format: z.literal("atelier-project"),
-  version: z.union([z.literal(1), z.literal(2)]),
-  levels: z.array(levelSchema).max(32).optional(),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  writerVersion: writerVersionSchema.optional(),
+  requires: requiresSchema.optional(),
+  levels: z.array(levelSchema).max(LIMITS.levels).optional(),
   views: z
     .array(
       z.object({
@@ -373,20 +377,20 @@ export const projectSchema = z.object({
     )
     .max(100)
     .optional(),
-  id,
+  id: fileId,
   name: z.string().min(1).max(180),
-  nodes: z.array(nodeSchema).max(10000),
+  nodes: z.array(nodeSchema).max(LIMITS.nodes),
   resources: z.record(
     hashSchema,
     z.object({
       name: z.string().max(180),
-      bytes: z.number().int().nonnegative(),
+      bytes: z.number().int().nonnegative().max(LIMITS.assetBytes),
       credits: z.array(creditSchema).max(100).optional(),
     }),
   ),
-  options: z.array(optionSchema).max(1000),
+  options: z.array(optionSchema).max(LIMITS.options),
   selections: z.record(id, id),
-  snapshots: z.array(snapshotSchema).max(12),
+  snapshots: z.array(snapshotSchema).max(LIMITS.scenarios),
   camera: cameraSchema,
   modified: z.string(),
   lighting: lightingSchema.optional(),
@@ -403,6 +407,12 @@ export const projectSchema = z.object({
     .optional(),
 });
 export type Project = z.infer<typeof projectSchema>;
+/** Version 3 on disk. In memory every scenario is complete. */
+const storedProjectSchema = projectSchema.extend({
+  snapshots: z
+    .array(z.union([snapshotSchema, scenarioDeltaSchema]))
+    .max(LIMITS.scenarios),
+});
 
 export function setPhotoSampling(doc: Project, method: z.infer<typeof photoSamplingSchema>) {
   doc.photoSampling = photoSamplingSchema.parse(method);
@@ -427,16 +437,58 @@ export function newProject(name = "Mi proyecto"): Project {
     modified: new Date().toISOString(),
   };
 }
+/** Apply each difference to its base, which must be complete and come first. */
+function completeScenarios(stored: z.infer<typeof storedProjectSchema>) {
+  const complete = new Map<string, Project["snapshots"][number]>();
+  return stored.snapshots.map((entry) => {
+    if (!("base" in entry)) {
+      complete.set(entry.id, entry);
+      return entry;
+    }
+    const { base: baseId, omitted, removed, placed, ...own } = entry;
+    const base = complete.get(baseId);
+    const nodes = base && placeNodes(base.nodes, removed, placed);
+    if (
+      !nodes ||
+      !stored.requires?.includes("scenario-deltas") ||
+      omitted.some((key) => !Object.hasOwn(base, key) || key in own)
+    )
+      throw new DocumentFormatError("invalid", [`snapshots.${entry.id}`]);
+    const scenario = { ...base, ...own, nodes };
+    for (const key of omitted) Reflect.deleteProperty(scenario, key);
+    return scenario;
+  });
+}
+/** Versions 1 and 2 drop unknown fields, as the released builds do. Version 3
+ * is refused if anything would be dropped. Nothing writes it yet. */
 export function validateProject(input: unknown): Project {
+  if (readableVersion(input) < 3) return checkProject(input);
+  const stored = storedProjectSchema.parse(input);
+  const snapshots = completeScenarios(stored);
+  const doc = checkProject({ ...stored, requires: [], snapshots });
+  const lost = lostFields(input as object, stored);
+  if (lost.length) throw new DocumentFormatError("unknown-fields", lost);
+  return doc;
+}
+function checkProject(input: unknown): Project {
   const doc = projectSchema.parse(input);
   if (doc.film?.audio && !doc.resources[doc.film.audio.asset])
     throw Error(uiText("Falta la pista de audio del vídeo"));
-  doc.version = 2;
+  if (doc.version === 1) doc.version = 2;
   if (
     doc.lighting?.environment?.hdrAsset &&
     !doc.resources[doc.lighting.environment.hdrAsset]
   )
     throw Error(uiText("Falta el entorno HDR del proyecto"));
+  // Serializing costs a quarter of the validation: only for documents that can
+  // reach the cap. Version 3 stores differences, so its writer measures those.
+  const copies = [doc, ...doc.snapshots].reduce((n, s) => n + s.nodes.length, 0);
+  if (
+    doc.version === 2 &&
+    copies * 512 > LIMITS.documentBytes &&
+    new TextEncoder().encode(JSON.stringify(doc)).length > LIMITS.documentBytes
+  )
+    throw Error(uiText("Documento demasiado grande"));
   const snapshotIds = new Set<string>();
   if (doc.bake && !doc.resources[doc.bake.asset])
     throw Error(uiText("Falta el recurso de iluminación calculada"));
@@ -444,8 +496,10 @@ export function validateProject(input: unknown): Project {
     if (snapshotIds.has(snapshot.id))
       throw Error(uiText("Identificadores de escenario duplicados"));
     snapshotIds.add(snapshot.id);
+    if (Object.keys(snapshot.resources ?? {}).some((h) => !doc.resources[h]))
+      throw Error(uiText("Faltan recursos de escenario en el proyecto"));
     const ids = new Set(snapshot.nodes.map((n) => n.id));
-    validateProject({
+    checkProject({
       ...doc,
       ...snapshot,
       bake: snapshot.bake,
@@ -533,7 +587,7 @@ export function validateProject(input: unknown): Project {
     let cursor: SceneNode | undefined = n;
     const visited = new Set<string>();
     while (cursor) {
-      if (visited.has(cursor.id) || visited.size > 100)
+      if (visited.has(cursor.id) || visited.size > LIMITS.ancestors)
         throw Error(uiText("Jerarquía cíclica o demasiado profunda"));
       visited.add(cursor.id);
       if (cursor.parentId && !nodes.has(cursor.parentId))

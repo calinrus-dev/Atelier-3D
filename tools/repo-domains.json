@@ -151,6 +151,9 @@
       "packages/viewer-runtime/Viewport.tsx",
       "packages/viewer-runtime/performance.ts",
       "packages/viewer-runtime/RenderProfiler.tsx",
+      "packages/viewer-runtime/render.ts",
+      "packages/viewer-runtime/mirrors.ts",
+      "packages/viewer-runtime/still-quality.ts",
       "packages/viewer-runtime/photo.ts",
       "packages/viewer-runtime/guiding-shader.ts",
       "packages/viewer-runtime/radiance-guide.ts",
@@ -166,7 +169,7 @@
       "packages/scene-core/surface-maps.ts",
       "apps/desktop/src/workspace/scene-cache.ts"
     ],
-    "tests": ["tests/material-lighting.test.ts", "tests/solar-study.test.ts", "tests/radiance-guide.test.ts", "tests/guiding-furnace.e2e.ts", "tests/scene.test.ts", "tests/procedural-surfaces.test.ts"],
+    "tests": ["tests/material-lighting.test.ts", "tests/solar-study.test.ts", "tests/radiance-guide.test.ts", "tests/guiding-furnace.e2e.ts", "tests/still-quality.e2e.ts", "tests/scene.test.ts", "tests/procedural-surfaces.test.ts"],
     "query": "Viewport AssetCache sceneLights"
   },
   {

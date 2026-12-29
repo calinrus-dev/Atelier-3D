@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests",
   testMatch: "*.e2e.ts",
+  // One set of goldens: every platform renders them on the same software GPU.
+  snapshotPathTemplate: "{testDir}/visual/{arg}{ext}",
   // The Linux runners render the same scenes on a software GPU.
   timeout: process.env.CI ? 240000 : 120000,
   expect: { timeout: process.env.CI ? 20000 : 5000 },

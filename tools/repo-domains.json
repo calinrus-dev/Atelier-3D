@@ -189,6 +189,7 @@
     "keywords": ["guardar", "publicar", "portable", "exportar", "instalador"],
     "note": "Las capacidades nuevas deben guardar/reabrir y funcionar en el visor publicado. Excluir herramientas de desarrollo y claves del producto.",
     "files": [
+      "packages/document/format.ts",
       "packages/export-core/index.ts",
       "packages/export-core/notebook-docx.ts",
       "apps/desktop/src/workspace/useWebExport.ts",
@@ -198,7 +199,7 @@
       "packages/export-core/notebook-pdf.ts",
       "scripts/check-production.mjs"
     ],
-    "tests": ["tests/document.test.ts", "tests/notebook.test.ts", "tests/presentation-resources.test.ts"],
+    "tests": ["tests/document.test.ts", "tests/document-format.test.ts", "tests/notebook.test.ts", "tests/presentation-resources.test.ts"],
     "query": "publication additionalAssets usePresentation"
   },
   {

@@ -14,7 +14,7 @@ import {
 } from "three";
 import type { Project } from "../document";
 import { createPlacementValidator } from "../scene-core/constraints";
-import { currentNodeYawDegrees } from "../scene-core/live-edit";
+import { headingDegrees, worldMatrix } from "../scene-core/automation";
 
 const UP = new Vector3(0, 1, 0);
 /** Bounds in the object's own axes, so the outline turns with the piece. */
@@ -83,7 +83,9 @@ export class PieceOutline {
 }
 
 /** One piece held at the end of a pointer. The document is untouched until it
- * is dropped; the preview only ever shows poses the drop would accept. */
+ * is dropped; the preview only ever shows poses the drop would accept.
+ * It moves in world metres and turns about world up, whatever its parent is;
+ * only `start` and `accepted` are local matrices. */
 export class Carry {
   readonly object: Object3D;
   blocked = false;
@@ -98,7 +100,10 @@ export class Carry {
   private reach: Vector3;
   private turn = 0;
   private wantedTurn = 0;
-  private yaw: number;
+  /** Directions to slide along: the axes of the parent, usually the walls. */
+  private axes: Vector3[];
+  /** Parent pose in the document, which is where the drop is applied. */
+  private authored: Matrix4;
   private validate: ReturnType<typeof createPlacementValidator>;
   private accepted: Matrix4;
 
@@ -114,18 +119,20 @@ export class Carry {
     object.updateWorldMatrix(true, true);
     this.start = new Matrix4().fromArray(node.matrix);
     this.accepted = this.start.clone();
-    this.shape = this.start.clone().setPosition(0, 0, 0);
     const parent = object.parent?.matrixWorld.clone() ?? new Matrix4();
     this.toParent = parent.clone().invert();
-    this.yaw = currentNodeYawDegrees(node);
+    this.authored = worldMatrix(doc.nodes, node.parentId);
+    this.axes = [0, 2, 1].map((i) =>
+      new Vector3().setFromMatrixColumn(parent, i).normalize(),
+    );
+    const world = parent.clone().multiply(this.start),
+      origin = new Vector3().setFromMatrixPosition(world);
+    this.shape = world.clone().setPosition(0, 0, 0);
     const bounds = ownBounds(object);
     this.center = (
       bounds.isEmpty() ? new Vector3() : bounds.getCenter(new Vector3())
-    )
-      .applyMatrix4(object.matrixWorld)
-      .applyMatrix4(this.toParent);
+    ).applyMatrix4(world);
     this.wanted = this.center.clone();
-    const origin = new Vector3().setFromMatrixPosition(this.start);
     this.reach = this.center.clone().sub(origin);
     this.grab = grabbed?.clone() ?? null;
     const normal =
@@ -134,7 +141,7 @@ export class Carry {
         : UP.clone();
     this.plane = new Plane().setFromNormalAndCoplanarPoint(
       normal,
-      this.grab ?? this.center.clone().applyMatrix4(parent),
+      this.grab ?? this.center,
     );
     this.validate = createPlacementValidator(doc, map);
   }
@@ -148,7 +155,8 @@ export class Carry {
         center.clone().sub(this.reach.clone().applyMatrix4(spin)),
       )
       .multiply(spin)
-      .multiply(this.shape);
+      .multiply(this.shape)
+      .premultiply(this.toParent);
   }
   private accept(center: Vector3, turn: number) {
     const matrix = this.pose(center, turn);
@@ -166,13 +174,7 @@ export class Carry {
   update(ray: Ray, seconds: number) {
     const hit = ray.intersectPlane(this.plane, new Vector3());
     if (hit && hit.distanceTo(ray.origin) < 9) {
-      if (this.grab)
-        this.wanted.add(
-          hit
-            .clone()
-            .applyMatrix4(this.toParent)
-            .sub(this.grab.clone().applyMatrix4(this.toParent)),
-        );
+      if (this.grab) this.wanted.add(hit.clone().sub(this.grab));
       this.grab = hit;
     }
     const before = this.blocked;
@@ -200,11 +202,13 @@ export class Carry {
       if (!moved) {
         this.blocked = true;
         // Slide along whatever is in the way.
-        for (const axis of ["x", "z", "y"] as const) {
-          if (Math.abs(step[axis]) < 1e-5) continue;
-          const slide = this.center.clone();
-          slide[axis] += step[axis];
-          this.accept(slide, this.turn);
+        for (const axis of this.axes) {
+          const along = step.dot(axis);
+          if (Math.abs(along) < 1e-5) continue;
+          this.accept(
+            this.center.clone().addScaledVector(axis, along),
+            this.turn,
+          );
         }
       }
     }
@@ -219,18 +223,20 @@ export class Carry {
   cancel() {
     this.show(this.start);
   }
-  /** The accepted pose, or null when the piece never left its place. */
+  /** The accepted world pose, or null when the piece never left its place. */
   result() {
-    const position = new Vector3().setFromMatrixPosition(this.accepted);
+    const world = this.authored.clone().multiply(this.accepted),
+      position = new Vector3().setFromMatrixPosition(world),
+      from = this.authored.clone().multiply(this.start);
     if (
       this.turn === 0 &&
-      position.distanceTo(new Vector3().setFromMatrixPosition(this.start)) <
-        0.004
+      position.distanceTo(new Vector3().setFromMatrixPosition(from)) < 0.004
     )
       return null;
     return {
+      space: "world" as const,
       position: position.toArray(),
-      yaw: ((((this.yaw + this.turn + 180) % 360) + 360) % 360) - 180,
+      yaw: headingDegrees(world),
     };
   }
 }

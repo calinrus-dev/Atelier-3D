@@ -24,7 +24,12 @@ import {
   roomRoots,
 } from "../document/organization";
 import { removeNodes, transformLocked } from "../document/selection";
-import { applyEditorTransaction, type EditorTransaction } from "./automation";
+import {
+  applyEditorTransaction,
+  headingDegrees,
+  worldMatrix,
+  type EditorTransaction,
+} from "./automation";
 import { createPlacementValidator } from "./constraints";
 import { opticalMaterialPresets } from "./physical-material";
 import { surfacePresets } from "./surfaces";
@@ -217,7 +222,8 @@ export const liveEditActionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("place"),
     nodeId: id,
-    /** Metres, in the coordinates of the piece's parent. */
+    /** Always world: position in metres, yaw in degrees about world up. */
+    space: z.literal("world"),
     position: z.tuple([metres, metres, metres]),
     yaw: z.number().finite().min(-360).max(360),
   }),
@@ -387,11 +393,13 @@ function movable(doc: Project, rawId: string, message: string) {
   return doc.nodes.find((n) => n.id === targetId)!;
 }
 /** Turning a sofa against a wall, or swapping it for a deeper one, eases it off
- * the wall instead of refusing. Throws the first reason when nothing fits. */
+ * the wall instead of refusing. Throws the first reason when nothing fits.
+ * `matrix` is local to `parent`; the search runs on the floor, in metres. */
 export function settle(
   validate: (matrices: Record<string, number[]>) => void,
   nodeId: string,
   matrix: Matrix4,
+  parent = new Matrix4(),
   reach = 0.7,
 ) {
   let reason: unknown;
@@ -405,17 +413,22 @@ export function settle(
     }
   };
   if (attempt(matrix)) return matrix;
-  const origin = new Vector3().setFromMatrixPosition(matrix);
+  const world = parent.clone().multiply(matrix),
+    inverse = parent.clone().invert(),
+    // Search along the axes of the room, square to its walls.
+    heading = new Matrix4().makeRotationY(
+      MathUtils.degToRad(headingDegrees(parent)),
+    );
   for (let radius = 0.05; radius <= reach; radius += radius < 0.3 ? 0.05 : 0.1)
     for (let i = 0; i < 8; i++) {
       const angle = (i * Math.PI) / 4,
-        candidate = matrix
-          .clone()
-          .setPosition(
-            origin.x + Math.cos(angle) * radius,
-            origin.y,
-            origin.z + Math.sin(angle) * radius,
-          );
+        offset = new Vector3(Math.cos(angle), 0, Math.sin(angle))
+          .multiplyScalar(radius)
+          .applyMatrix4(heading),
+        candidate = new Matrix4()
+          .makeTranslation(offset)
+          .multiply(world)
+          .premultiply(inverse);
       if (attempt(candidate)) return candidate;
     }
   throw reason;
@@ -430,13 +443,15 @@ const poseTransaction = (
     {
       type: "transform",
       id: nodeId,
+      space: "world",
       position: position.toArray(),
       yaw: wrapDegrees(yaw),
     },
   ],
 });
 
-/** Rotate a furniture piece about its own centre, never about a stray origin. */
+/** Rotate a furniture piece about world up through its own centre, never about a
+ * stray origin or the up axis of an imported parent. */
 export function rotateNodeLive(
   doc: Project,
   rawId: string,
@@ -448,15 +463,18 @@ export function rotateNodeLive(
     rawId,
     uiText("El elemento seleccionado no se puede girar."),
   );
-  const matrix = new Matrix4().fromArray(node.matrix),
-    pivot = new Vector3().setFromMatrixPosition(matrix),
+  const parent = worldMatrix(doc.nodes, node.parentId),
+    world = parent.clone().multiply(new Matrix4().fromArray(node.matrix)),
+    pivot = new Vector3().setFromMatrixPosition(world),
     object = map.get(node.id);
   if (object) {
     object.updateWorldMatrix(true, true);
     const bounds = new Box3().setFromObject(object);
     if (!bounds.isEmpty()) {
       const center = bounds.getCenter(new Vector3());
+      // An animated parent is away from its authored place in the live scene.
       if (object.parent) object.parent.worldToLocal(center);
+      center.applyMatrix4(parent);
       pivot.set(center.x, pivot.y, center.z);
     }
   }
@@ -464,14 +482,19 @@ export function rotateNodeLive(
     .makeTranslation(pivot)
     .multiply(new Matrix4().makeRotationY(MathUtils.degToRad(deltaDegrees)))
     .multiply(new Matrix4().makeTranslation(pivot.clone().negate()))
-    .multiply(matrix);
-  const settled = settle(createPlacementValidator(doc, map), node.id, turned);
+    .multiply(world);
+  const settled = settle(
+    createPlacementValidator(doc, map),
+    node.id,
+    turned.clone().premultiply(parent.clone().invert()),
+    parent,
+  ).premultiply(parent);
   return applyEditorTransaction(
     doc,
     poseTransaction(
       node.id,
       new Vector3().setFromMatrixPosition(settled),
-      currentNodeYawDegrees(node) + deltaDegrees,
+      headingDegrees(turned),
     ),
     map,
   ).document;
@@ -508,7 +531,7 @@ export function nudgeNodeLive(
   ).document;
 }
 
-/** Drop a dragged piece at an exact pose, validated like any other edit. */
+/** Drop a dragged piece at an exact world pose, validated like any other edit. */
 export function placeNodeLive(
   doc: Project,
   rawId: string,

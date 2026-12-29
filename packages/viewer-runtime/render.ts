@@ -27,6 +27,14 @@ import { measurementGraphics, sectionPlanes } from "./precision";
 import { applyBehaviors } from "../scene-core/behaviors";
 import { mirrorRig } from "./mirrors";
 import { sectionCaps } from "../scene-core/section";
+import {
+  CaptureShadows,
+  mirrorSize,
+  outputTiers,
+  renderScale,
+  supportedSamples,
+  type OutputQuality,
+} from "./still-quality";
 export function fitCamera(root: Object3D, aspect = 1.4): CameraState {
   root.updateMatrixWorld(true);
   const bounds = new Box3().setFromObject(root);
@@ -80,6 +88,11 @@ export class ImageRenderer {
   private annotations: ReturnType<typeof measurementGraphics>;
   private mirrors: ReturnType<typeof mirrorRig>;
   private caps: ReturnType<typeof sectionCaps>;
+  private shadows = new CaptureShadows();
+  /** The browser may grant a smaller drawing buffer than the one requested. */
+  private clamped = false;
+  /** Holds the reduced frame when the drawing buffer is larger than the output. */
+  private output?: CanvasRenderingContext2D;
   constructor(
     public root: Object3D,
     width: number,
@@ -221,32 +234,100 @@ export class ImageRenderer {
     });
     this.caps.update();
   }
-  draw(c: CameraState, only?: Object3D | Object3D[], cutaway = this.cutaway) {
+  private resize(wanted: number): number {
+    const { renderer } = this,
+      scale = this.clamped ? 1 : wanted;
+    if (renderer.getPixelRatio() === scale) return scale;
+    renderer.setPixelRatio(scale);
+    const gl = renderer.getContext(),
+      { width, height } = renderer.domElement;
+    if (
+      scale === 1 ||
+      (gl.drawingBufferWidth >= width && gl.drawingBufferHeight >= height)
+    )
+      return scale;
+    this.clamped = true;
+    return this.resize(1);
+  }
+  /** The frame at the requested size. Video quality by default, since films draw every frame. */
+  draw(
+    c: CameraState,
+    only?: Object3D | Object3D[],
+    cutaway = this.cutaway,
+    quality: OutputQuality = "video",
+  ) {
     applyBehaviors(
       this.root,
       this.time,
       this.behaviorOverrides,
       this.behaviorProgress,
     );
-    if (this.renderer.getContext().isContextLost())
+    const { renderer, annotations, mirrors } = this;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    if (gl.isContextLost())
       throw Error(uiText("El contexto gráfico del render no está disponible."));
+    const profile =
+        typeof quality === "string" ? outputTiers[quality] : quality,
+      { x: width, y: height } = renderer.getSize(new Vector2()),
+      { maxTextureSize } = renderer.capabilities;
+    const scale = this.resize(
+      renderScale(profile, width, height, maxTextureSize),
+    );
     this.setCamera(c, cutaway);
     const restore = only ? isolateScene(this.root, only) : () => {};
+    const restoreShadows = this.shadows.raise(
+      this.scene,
+      profile,
+      Math.max(width, height),
+      maxTextureSize,
+    );
+    // Lines are one device pixel wide: they are drawn over the reduced frame.
+    const overlay = scale > 1 && annotations.group.children.length > 0;
     try {
       this.caps.update();
-      this.renderer.render(this.scene, this.camera);
+      mirrors.update(
+        this.camera,
+        mirrorSize(profile, width, height, mirrors.count, maxTextureSize),
+        mirrors.count && supportedSamples(gl, profile.mirrorSamples),
+      );
+      // Rough glass blurs by texels, so its buffer keeps the output size.
+      renderer.transmissionResolutionScale = 1 / scale;
+      annotations.group.visible = !overlay;
+      renderer.render(this.scene, this.camera);
     } finally {
+      annotations.group.visible = true;
+      renderer.transmissionResolutionScale = 1;
+      restoreShadows();
       restore();
       this.caps.update();
     }
-    return this.renderer.domElement;
+    return scale > 1 ? this.reduce(scale, overlay) : renderer.domElement;
   }
-  async png(c: CameraState) {
-    this.draw(c);
+  private reduce(scale: number, overlay: boolean) {
+    const { renderer } = this,
+      { x: width, y: height } = renderer.getSize(new Vector2());
+    this.output ??= document.createElement("canvas").getContext("2d")!;
+    const context = this.output,
+      { canvas } = context;
+    // Assigning the size also clears the previous frame.
+    canvas.width = width;
+    canvas.height = height;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(renderer.domElement, 0, 0, width, height);
+    if (overlay) {
+      renderer.setPixelRatio(1);
+      renderer.render(this.annotations.group, this.camera);
+      context.drawImage(renderer.domElement, 0, 0);
+      renderer.setPixelRatio(scale);
+    }
+    return canvas;
+  }
+  async png(c: CameraState, quality: OutputQuality = "still") {
+    const frame = this.draw(c, undefined, undefined, quality);
     const blob = await this.guard(
       () =>
         new Promise<Blob>((resolve, reject) =>
-          this.renderer.domElement.toBlob(
+          frame.toBlob(
             (b) =>
               b
                 ? resolve(b)
@@ -262,6 +343,8 @@ export class ImageRenderer {
     this.mirrors.dispose();
     this.scene.remove(this.annotations.group);
     this.annotations.dispose();
+    this.shadows.dispose();
+    if (this.output) this.output.canvas.width = this.output.canvas.height = 1;
     disposeSceneShadows(this.root);
     this.scene.remove(this.root);
     this.disposeLighting();

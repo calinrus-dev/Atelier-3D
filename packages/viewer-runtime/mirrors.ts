@@ -3,23 +3,52 @@ import {
   PlaneGeometry,
   Vector3,
   Quaternion,
+  type Camera,
   type Object3D,
   type ShaderMaterial,
 } from "three";
 import { Reflector } from "three/addons/objects/Reflector.js";
 import type { SceneNode } from "../document";
+import { visibleArea } from "./still-quality";
 export const MAX_PLANAR_MIRRORS = 4;
 
-/** Up to four budgeted planar reflection passes per view; additional mirrors keep their PBR material. */
+/** Part of the frame where a reflector shows its front side. */
+function reflectionArea(
+  target: Object3D,
+  reflector: Reflector,
+  camera: Camera,
+) {
+  for (let o: Object3D | null = target; o; o = o.parent)
+    if (!o.visible) return 0;
+  reflector.updateMatrix();
+  target.updateWorldMatrix(true, false);
+  const world = target.matrixWorld.clone().multiply(reflector.matrix),
+    normal = new Vector3().setFromMatrixColumn(world, 2);
+  const toMirror = new Vector3()
+    .setFromMatrixPosition(world)
+    .sub(new Vector3().setFromMatrixPosition(camera.matrixWorld));
+  if (toMirror.dot(normal) > 0) return 0;
+  const { position } = reflector.geometry.attributes;
+  // PlaneGeometry stores its corners by rows.
+  const corners = [0, 1, 3, 2].map((i) =>
+    new Vector3().fromBufferAttribute(position, i).applyMatrix4(world),
+  );
+  return visibleArea(corners, camera);
+}
+
+/**
+ * Up to four budgeted planar reflection passes per view; additional mirrors keep their PBR material.
+ * The first ones of the document start active; `update` gives the passes to the most visible ones.
+ */
 export function mirrorRig(root: Object3D, maxMirrors = MAX_PLANAR_MIRRORS) {
   const targets: Object3D[] = [];
   root.traverse((o) => {
     if (o.userData.atelierMirror?.enabled) targets.push(o);
   });
-  const active = targets.slice(0, Math.max(0, maxMirrors));
-  const resolution = active.length > 1 ? 512 : 768;
-  const mirrors: Reflector[] = [];
-  for (const target of active) {
+  const limit = Math.max(0, maxMirrors);
+  const resolution = Math.min(targets.length, limit) > 1 ? 512 : 768;
+  const mirrors: { target: Object3D; reflector: Reflector }[] = [];
+  for (const target of targets) {
     const setting = target.userData.atelierMirror as NonNullable<
       SceneNode["mirror"]
     >;
@@ -95,21 +124,60 @@ export function mirrorRig(root: Object3D, maxMirrors = MAX_PLANAR_MIRRORS) {
       group,
     ) => {
       if (renderer.xr.isPresenting) return;
+      // The reduced glass buffer of a supersampled frame is too small for a reflection.
+      const scale = renderer.transmissionResolutionScale;
+      renderer.transmissionResolutionScale = 1;
       draw.call(reflector, renderer, scene, camera, geo, material, group);
+      renderer.transmissionResolutionScale = scale;
     };
-    target.add(reflector);
-    mirrors.push(reflector);
+    mirrors.push({ target, reflector });
   }
+  let active = mirrors.slice(0, limit);
+  for (const { target, reflector } of active) target.add(reflector);
   return {
+    get count() {
+      return active.length;
+    },
+    /** Ranks the mirrors for this camera; a null size keeps the fixed viewport targets. */
+    update(camera: Camera, size: [number, number] | null, samples: number) {
+      if (mirrors.length > limit) {
+        const areas = new Map(
+          mirrors.map((m) => [
+            m,
+            reflectionArea(m.target, m.reflector, camera),
+          ]),
+        );
+        const next = [...mirrors]
+          .sort((a, b) => areas.get(b)! - areas.get(a)!)
+          .slice(0, limit);
+        for (const mirror of active)
+          if (!next.includes(mirror)) {
+            mirror.reflector.removeFromParent();
+            mirror.reflector.getRenderTarget().dispose();
+          }
+        for (const mirror of next)
+          if (!mirror.reflector.parent) mirror.target.add(mirror.reflector);
+        active = next;
+      }
+      const [width, height] = size ?? [resolution, resolution];
+      for (const { reflector } of active) {
+        const target = reflector.getRenderTarget();
+        if (target.samples !== samples) {
+          target.samples = samples;
+          target.dispose();
+        }
+        target.setSize(width, height);
+      }
+    },
     dispose: () =>
-      mirrors.forEach((m) => {
-        m.removeFromParent();
-        m.geometry.dispose();
-        m.dispose();
+      mirrors.forEach(({ reflector }) => {
+        reflector.removeFromParent();
+        reflector.geometry.dispose();
+        reflector.dispose();
       }),
     setXR: (active: boolean) =>
-      mirrors.forEach((m) => {
-        m.visible = !active;
+      mirrors.forEach(({ reflector }) => {
+        reflector.visible = !active;
       }),
   };
 }

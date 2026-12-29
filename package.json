@@ -35,7 +35,7 @@
     "@react-three/fiber": "9.8.2",
     "@tauri-apps/api": "2.11.1",
     "fflate": "0.8.3",
-    "immer": "11.1.18",
+    "immer": "11.2.15",
     "lightmap-baker": "1.0.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "6.3.289",

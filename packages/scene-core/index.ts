@@ -36,12 +36,15 @@ import { applySurface } from "./surfaces";
 import { roomGeometry } from "./room-geometry";
 import { accelerateScene } from "./spatial-index";
 import { sceneLights, disposeSceneShadows } from "./scene-lights";
+import {
+  AssetCache,
+  disposeSource,
+  type LoadedAsset,
+  type Resolver,
+} from "./asset-cache";
 
-export type Resolver = (hash: string) => Promise<ArrayBuffer>;
-export interface LoadedAsset {
-  root: Group;
-  warnings: string[];
-}
+export { AssetCache, disposeSource };
+export type { LoadedAsset, Resolver };
 const supported = new Set([
   "KHR_materials_unlit",
   "KHR_materials_clearcoat",
@@ -192,49 +195,6 @@ export async function sha256(buffer: ArrayBuffer) {
     .map((n) => n.toString(16).padStart(2, "0"))
     .join("");
 }
-export class AssetCache {
-  private entries = new Map<string, Promise<LoadedAsset>>();
-  constructor(public resolve: Resolver) {}
-  get(hash: string) {
-    let p = this.entries.get(hash);
-    if (!p) {
-      p = this.resolve(hash).then(loadGLB);
-      this.entries.set(hash, p);
-    }
-    return p;
-  }
-  async dispose() {
-    for (const p of this.entries.values()) {
-      try {
-        disposeSource((await p).root);
-      } catch {
-        /* failed loads own no GPU resources */
-      }
-    }
-    this.entries.clear();
-  }
-}
-export function disposeSource(root: Object3D) {
-  const textures = new Set<Texture>();
-  const geometries = new Set<Mesh["geometry"]>();
-  const materials = new Set<
-    Mesh["material"] extends infer _T ? import("three").Material : never
-  >();
-  root.traverse((n) => {
-    if (n instanceof Mesh) {
-      geometries.add(n.geometry);
-      for (const m of Array.isArray(n.material) ? n.material : [n.material]) {
-        materials.add(m);
-        Object.values(m).forEach((t) => {
-          if (t instanceof Texture) textures.add(t);
-        });
-      }
-    }
-  });
-  geometries.forEach((g) => g.dispose());
-  materials.forEach((m) => m.dispose());
-  textures.forEach((t) => t.dispose());
-}
 export function applyMaterial(
   mesh: Mesh,
   slot: number,
@@ -307,6 +267,7 @@ export async function buildScene(
       textures: Texture[];
     }
   >();
+  const lease = cache.lease();
   let disposeLights = () => {},
     disposed = false;
   const dispose = () => {
@@ -321,6 +282,7 @@ export async function buildScene(
     owned.forEach((m) => m.dispose());
     ownedTextures.forEach((t) => t.dispose());
     ownedGeometry.forEach((g) => g.dispose());
+    lease.release();
   };
   try {
     const hdrAsset = doc.lighting?.environment?.hdrAsset;
@@ -331,8 +293,11 @@ export async function buildScene(
       setEnvironmentTexture(group, texture);
       ownedTextures.push(texture);
     }
-    for (const hash of new Set(doc.nodes.map((n) => n.asset)))
-      await cache.get(hash);
+    const assets = new Set(doc.nodes.map((n) => n.asset));
+    // Held before the first load, so none leaves while the others arrive.
+    assets.forEach(lease.hold);
+    if (doc.bake) lease.hold(doc.bake.asset);
+    for (const hash of assets) await cache.get(hash);
     for (const n of doc.nodes) {
       const source = nodeAt((await cache.get(n.asset)).root, n.path);
       if (!source) throw Error(uiText("No se encuentra el nodo {0}", [n.name]));
@@ -555,6 +520,7 @@ export async function buildScene(
           if (!(mesh instanceof Mesh) || !look) continue;
           const signature = materialSignature(next, n, applyOptions);
           if (signature === look.signature) continue;
+          lease.hold(n.asset);
           const source = nodeAt((await cache.get(n.asset)).root, n.path);
           if (!(source instanceof Mesh)) continue;
           const edits = Object.entries(n.materials);

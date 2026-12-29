@@ -218,5 +218,18 @@
     ],
     "tests": ["tests/automation.test.ts", "tests/agent-turn.test.ts", "tests/proposal-analysis.test.ts"],
     "query": "prepareSceneEdits runTurn agent_request"
+  },
+  {
+    "id": "tooling",
+    "title": "Mapa del repositorio y puertas de PR",
+    "keywords": ["ci", "pr", "puertas", "workflow", "grafo"],
+    "note": "pr-gates.mjs exige registrar aquí cada módulo nuevo de producto. Las reglas de texto y sus excepciones están documentadas en el propio script.",
+    "files": [
+      "scripts/pr-gates.mjs",
+      "scripts/repo-context.mjs",
+      "scripts/repo-graph.mjs"
+    ],
+    "tests": ["tests/pr-gates.test.mjs", "tests/repo-graph.test.mjs"],
+    "query": "runGates unregisteredPaths sourceFingerprint"
   }
 ]

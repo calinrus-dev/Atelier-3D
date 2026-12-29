@@ -11,6 +11,11 @@ import {
   type Texture,
 } from "three";
 import type { MaterialEdit } from "../document";
+import {
+  patternSpans,
+  surfacePixels,
+  type ArchitecturalSurface,
+} from "./surface-maps";
 export type Surface = NonNullable<MaterialEdit["surface"]>;
 export const surfacePresets: {
   id: Surface;
@@ -141,7 +146,7 @@ export const surfacePresets: {
     use: "Laca y metal",
   },
 ];
-type SurfaceMaps = { map: Texture; normal: Texture };
+type SurfaceMaps = { map: Texture; normal: Texture; roughness?: Texture };
 const textures = new Map<Surface, SurfaceMaps>();
 const tileTextures = new Map<number, SurfaceMaps>();
 function pixelTexture(pixels: Uint8Array, size: number): Texture {
@@ -153,7 +158,7 @@ function pixelTexture(pixels: Uint8Array, size: number): Texture {
   canvas
     .getContext("2d")!
     .putImageData(
-      new ImageData(new Uint8ClampedArray(pixels), size, size),
+      new ImageData(new Uint8ClampedArray(pixels.buffer as ArrayBuffer), size),
       0,
       0,
     );
@@ -186,14 +191,55 @@ function leatherGrain(x: number, y: number, size: number) {
   const crease = Math.min(1, (second - first) / 3.5);
   return crease * crease * (3 - 2 * crease);
 }
+function tiledTexture(
+  pixels: Uint8Array,
+  size: number,
+  name: string,
+  repeat: number,
+) {
+  const texture = pixelTexture(pixels, size);
+  texture.name = name;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.repeat.set(repeat, repeat);
+  texture.generateMipmaps = true;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.anisotropy = 4;
+  texture.needsUpdate = true;
+  return texture;
+}
+/** Keyed by source, which the clone of a resized finish still shares. */
+const roughnessSources = new WeakSet<Texture["source"]>();
+export const isProceduralRoughnessMap = (texture: Texture | null) =>
+  texture !== null && roughnessSources.has(texture.source);
+const isArchitectural = (kind: Surface): kind is ArchitecturalSurface =>
+  kind in patternSpans;
+function architecturalMaps(
+  kind: ArchitecturalSurface,
+  size?: number,
+  grout?: number,
+): SurfaceMaps {
+  const { color, normal, roughness } = surfacePixels(kind, size, grout),
+    side = Math.sqrt(color.length / 4),
+    texture = (pixels: Uint8Array, name: string) =>
+      tiledTexture(pixels, side, name + kind, 2 / patternSpans[kind]);
+  const map = texture(color, "Atelier procedural ");
+  map.colorSpace = SRGBColorSpace;
+  const maps = {
+    map,
+    normal: texture(normal, "Atelier normal "),
+    roughness: texture(roughness, "Atelier roughness "),
+  };
+  roughnessSources.add(maps.roughness.source);
+  return maps;
+}
 /** Small, deterministic procedural textures. No external assets or network. */
-function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
+function makeMaps(kind: Surface): SurfaceMaps {
+  if (isArchitectural(kind)) return architecturalMaps(kind);
   const size =
       kind === "smooth"
         ? 4
-        : ["oak", "linen", "plaster", "stone", "leather", "velvet"].includes(
-              kind,
-            )
+        : ["linen", "leather", "velvet"].includes(kind)
           ? 256
           : 512,
     pixels = new Uint8Array(size * size * 4);
@@ -206,72 +252,18 @@ function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
     for (let x = 0; x < size; x++) {
       const random = noise();
       let v = 1;
-      if (kind === "oak") {
-        const wave = Math.sin(
-          x * 0.58 + Math.sin(y * 0.037) * 1.6 + Math.sin(x * 0.041) * 3,
-        );
-        const seam = x % 64 < 2 ? 0.65 : 1;
-        v = (0.88 + wave * 0.055 + random * 0.07) * seam;
-      } else if (kind === "parquet") {
-        const block = 128,
-          horizontal =
-            (Math.floor(x / block) + Math.floor(y / block)) % 2 === 0;
-        const u = horizontal ? x : y,
-          vv = horizontal ? y : x;
-        v =
-          (0.86 +
-            Math.sin(u * 0.4 + Math.sin(vv * 0.05)) * 0.045 +
-            random * 0.065) *
-          (vv % 32 < 1 || u % 128 < 1 ? 0.65 : 1);
-      } else if (kind === "tiles") {
-        const face = 0.93 + random * 0.018;
-        const grout = Math.max(0, Math.min(1, groutPixels - Math.min(x, y)));
-        v = face + (0.52 - face) * grout;
-      } else if (kind === "marble")
-        v =
-          0.96 -
-          Math.pow(
-            (Math.sin(x * 0.043 + Math.sin(y * 0.026) * 4) + 1) / 2,
-            22,
-          ) *
-            0.28 +
-          random * 0.018;
-      else if (kind === "concrete")
-        v =
-          0.89 +
-          Math.sin(x * 0.031) * Math.cos(y * 0.027) * 0.025 +
-          random * 0.08;
-      else if (kind === "paint") v = 0.99 + random * 0.01;
+      if (kind === "paint") v = 0.99 + random * 0.01;
       else if (kind === "carpet") v = 0.77 + random * 0.2;
-      else if (kind === "brick") {
-        const shift = Math.floor(y / 86) % 2 ? 64 : 0;
-        v = y % 86 < 6 || (x + shift) % 128 < 5 ? 0.56 : 0.87 + random * 0.12;
-      } else if (kind === "terrazzo") {
-        const cx = Math.floor(x / 21),
-          cy = Math.floor(y / 21),
-          hash = (Math.imul(cx + 37, 15731) ^ Math.imul(cy + 17, 789221)) >>> 0;
-        const dx = (x % 21) - 5 - (hash % 10),
-          dy = (y % 21) - 5 - ((hash >>> 5) % 10);
-        v =
-          Math.abs(dx) * 0.8 + Math.abs(dy) * 1.1 < (hash % 5) + 3
-            ? 0.48 + (hash % 40) / 100
-            : 0.94 + random * 0.035;
-      } else if (kind === "linen")
+      else if (kind === "linen")
         v =
           0.81 +
           (x % 4 < 2 ? 0.07 : 0) +
           (y % 4 < 2 ? 0.07 : 0) +
           random * 0.04;
-      else if (kind === "plaster") v = 0.93 + random * 0.07;
       else if (kind === "smooth") v = 1;
       else if (kind === "velvet") v = 0.94 + random * 0.055;
       else if (kind === "leather")
         v = 0.93 + leatherGrain(x, y, size) * 0.06 + random * 0.01;
-      else
-        v =
-          0.83 +
-          random * 0.12 +
-          Math.sin(x * 0.06 + Math.sin(y * 0.032) * 3) * 0.04;
       const i = (y * size + x) * 4;
       pixels[i] =
         pixels[i + 1] =
@@ -279,16 +271,9 @@ function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
           Math.round(Math.max(0, Math.min(1, v)) * 255);
       pixels[i + 3] = 255;
     }
-  const map = pixelTexture(pixels, size);
-  map.name = "Atelier procedural " + kind;
+  const repeat = kind === "linen" ? 6 : 2;
+  const map = tiledTexture(pixels, size, "Atelier procedural " + kind, repeat);
   map.colorSpace = SRGBColorSpace;
-  map.wrapS = map.wrapT = RepeatWrapping;
-  map.repeat.set(kind === "linen" ? 6 : 2, kind === "linen" ? 6 : 2);
-  map.generateMipmaps = true;
-  map.minFilter = LinearMipmapLinearFilter;
-  map.magFilter = LinearFilter;
-  map.anisotropy = 4;
-  map.needsUpdate = true;
   const normalPixels = new Uint8Array(pixels.length);
   const at = (x: number, y: number) =>
     pixels[(((y + size) % size) * size + ((x + size) % size)) * 4] / 255;
@@ -303,33 +288,26 @@ function makeMaps(kind: Surface, groutPixels = 3): SurfaceMaps {
       normalPixels[i + 2] = Math.round(((1 / length) * 0.5 + 0.5) * 255);
       normalPixels[i + 3] = 255;
     }
-  const normal = pixelTexture(normalPixels, size);
-  normal.name = "Atelier normal " + kind;
-  normal.wrapS = normal.wrapT = RepeatWrapping;
-  normal.repeat.copy(map.repeat);
-  normal.generateMipmaps = true;
-  normal.minFilter = LinearMipmapLinearFilter;
-  normal.magFilter = LinearFilter;
-  normal.anisotropy = 4;
-  normal.needsUpdate = true;
-  return { map, normal };
+  return {
+    map,
+    normal: tiledTexture(normalPixels, size, "Atelier normal " + kind, repeat),
+  };
 }
 function surfaceMaps(kind: Surface, edit?: MaterialEdit) {
   if (kind === "tiles" && edit?.groutMillimetres !== undefined) {
-    // At default repeat 2 the tile pitch is half a metre. Custom maps are
-    // always cloned by the caller so cache eviction cannot affect a scene.
-    const pixels =
-      (512 * edit.groutMillimetres) / (1000 * (edit.tileSize ?? 0.5));
-    let maps = tileTextures.get(pixels);
+    // At default repeat the tile pitch is half a metre. Custom maps are always
+    // cloned by the caller so cache eviction cannot affect a scene. They stay
+    // at 512 px: eight sets are kept and each step of the field makes one.
+    const grout = edit.groutMillimetres / (1000 * (edit.tileSize ?? 0.5));
+    let maps = tileTextures.get(grout);
     if (!maps) {
-      maps = makeMaps(kind, pixels);
+      maps = architecturalMaps(kind, 512, grout);
       if (tileTextures.size >= 8) {
-        const [old, pair] = tileTextures.entries().next().value!;
+        const [old, set] = tileTextures.entries().next().value!;
         tileTextures.delete(old);
-        pair.map.dispose();
-        pair.normal.dispose();
+        for (const texture of Object.values(set)) texture.dispose();
       }
-      tileTextures.set(pixels, maps);
+      tileTextures.set(grout, maps);
     }
     return maps;
   }
@@ -348,30 +326,38 @@ export function applySurface(
 ) {
   if (!kind || kind === "original") return;
   material.userData.atelierSurface = kind;
-  const maps = surfaceMaps(kind, edit);
-  material.map = maps.map;
-  material.normalMap = maps.normal;
+  let { map, normal, roughness } = surfaceMaps(kind, edit);
   if (
     edit &&
     (edit.tileSize !== undefined ||
       edit.rotation !== undefined ||
       edit.groutMillimetres !== undefined)
   ) {
-    material.map = material.map.clone();
-    material.normalMap = material.normalMap.clone();
-    for (const map of [material.map, material.normalMap]) {
-      if (edit.tileSize !== undefined) map.repeat.setScalar(1 / edit.tileSize);
-      map.center.set(0.5, 0.5);
+    map = map.clone();
+    normal = normal.clone();
+    roughness = roughness?.clone();
+    const span = isArchitectural(kind) ? patternSpans[kind] : 1;
+    for (const texture of [map, normal, roughness]) {
+      if (!texture) continue;
+      if (edit.tileSize !== undefined)
+        texture.repeat.setScalar(1 / (edit.tileSize * span));
+      texture.center.set(0.5, 0.5);
       if (edit.rotation !== undefined)
-        map.rotation = (edit.rotation * Math.PI) / 180;
+        texture.rotation = (edit.rotation * Math.PI) / 180;
       // KHR_texture_transform has no pivot. Store the equivalent translation
       // so the published pattern lands on the same spot as the editor.
-      map.updateMatrix();
-      map.offset.set(map.matrix.elements[6], map.matrix.elements[7]);
-      map.center.set(0, 0);
-      owned?.push(map);
+      texture.updateMatrix();
+      texture.offset.set(
+        texture.matrix.elements[6],
+        texture.matrix.elements[7],
+      );
+      texture.center.set(0, 0);
+      owned?.push(texture);
     }
   }
+  material.map = map;
+  material.normalMap = normal;
+  if (roughness) material.roughnessMap = roughness;
   material.normalScale.setScalar(
     kind === "smooth" ? 0 : ["plaster", "velvet"].includes(kind) ? 0.25 : 0.5,
   );

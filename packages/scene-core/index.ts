@@ -32,7 +32,7 @@ import type { Project, SceneNode, MaterialEdit } from "../document";
 import { commercialSchema, sourceInfoSchema } from "../document/commercial";
 import { behaviorSchema } from "../document/behavior";
 import { mirrorSchema } from "../document/mirror";
-import { applySurface } from "./surfaces";
+import { applySurface, isProceduralRoughnessMap } from "./surfaces";
 import { roomGeometry } from "./room-geometry";
 import { accelerateScene } from "./spatial-index";
 import { sceneLights, disposeSceneShadows } from "./scene-lights";
@@ -770,6 +770,30 @@ export function extractWorld(root: Group, ids: Set<string>) {
 }
 export async function exportGLB(root: Object3D, onlyVisible = false) {
   const clone = cloneWithoutRuntime(root);
+  // glTF packs metalness and roughness in one image. Sharing the map publishes
+  // that image once, but in a live material it would take another sampler.
+  const packed = new Map<MeshStandardMaterial, MeshStandardMaterial>();
+  const pack = (material: import("three").Material) => {
+    if (
+      !(material instanceof MeshStandardMaterial) ||
+      material.metalnessMap ||
+      !isProceduralRoughnessMap(material.roughnessMap)
+    )
+      return material;
+    let copy = packed.get(material);
+    if (!copy) {
+      copy = material.clone();
+      copy.metalnessMap = material.roughnessMap;
+      packed.set(material, copy);
+    }
+    return copy;
+  };
+  clone.traverse((o) => {
+    if (o instanceof Mesh)
+      o.material = Array.isArray(o.material)
+        ? o.material.map(pack)
+        : pack(o.material);
+  });
   const result = await new GLTFExporter().parseAsync(clone, {
     binary: true,
     onlyVisible,

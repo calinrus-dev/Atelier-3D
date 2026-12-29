@@ -1,14 +1,11 @@
 import { t as uiText } from "../i18n";
-import { getEnvironmentTexture } from "../scene-core/environment-texture";
 import {
   ACESFilmicToneMapping,
   Box3,
-  Color,
   DirectionalLight,
   InstancedMesh,
   InterleavedBufferAttribute,
   Float32BufferAttribute,
-  Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -23,9 +20,8 @@ import {
   WebGLRenderer,
   type Object3D,
   type Material,
-  type Texture,
 } from "three";
-import { WebGLPathTracer, GradientEquirectTexture } from "three-gpu-pathtracer";
+import { WebGLPathTracer } from "three-gpu-pathtracer";
 import { GenerateMeshBVHWorker } from "three-mesh-bvh/worker";
 import { type CameraState, type Project, type SceneNode } from "../document";
 import { environments } from "../document/environment";
@@ -33,7 +29,8 @@ import { studyGround, sunDirection } from "../scene-core/sunlight";
 import { kelvinColor } from "../scene-core/scene-lights";
 import { applyBehaviors } from "../scene-core/behaviors";
 import { architectureCutaway } from "../scene-core/architecture";
-import { contrastBackdrop, sceneExposure } from "./lighting";
+import { sceneExposure } from "./lighting";
+import { expandInstances, photoEnvironment } from "./photo-environment";
 import { clippedGeometry, cutPlane, sectionCaps } from "../scene-core/section";
 import {
   buildRadianceGuide,
@@ -74,7 +71,6 @@ export class PhotoRenderer {
   readonly warnings: string[] = [];
   private tracer!: WebGLPathTracer;
   private worker?: GenerateMeshBVHWorker;
-  private environment!: Texture;
   private releases: (() => void)[] = [];
   private disposed = false;
   private lost = false;
@@ -176,37 +172,13 @@ export class PhotoRenderer {
       this.camera.position.fromArray(camera.position);
       this.camera.lookAt(...camera.target);
       this.camera.updateMatrixWorld(true);
-      const settings = lighting?.environment ?? environments.studio,
-        gain = lighting?.environment ? 20 : 1;
-      const gradient = new GradientEquirectTexture(256);
-      this.environment = gradient;
-      gradient.topColor.set(
-        settings.preset === "night" ? "#182943" : "#d8e7f3",
+      const settings = lighting?.environment ?? environments.studio;
+      const { gain, exterior } = photoEnvironment(
+        this.scene,
+        root,
+        lighting,
+        this.releases,
       );
-      gradient.bottomColor.set(
-        settings.preset === "night" ? "#111620" : "#96958a",
-      );
-      gradient.update();
-      const custom = getEnvironmentTexture(root);
-      if (custom) {
-        gradient.dispose();
-        this.environment = custom.clone();
-      }
-      this.scene.environment = this.environment;
-      this.scene.environmentIntensity =
-        (custom ? (settings.hdrIntensity ?? 1) : settings.ambient) * gain;
-      this.scene.environmentRotation.set(
-        0,
-        ((settings.hdrRotation ?? 0) * Math.PI) / 180,
-        0,
-      );
-      this.scene.backgroundRotation.copy(this.scene.environmentRotation);
-      this.scene.backgroundIntensity = custom
-        ? (settings.hdrIntensity ?? 1) * gain
-        : 1;
-      this.scene.background = settings.sky
-        ? this.environment
-        : new Color(contrastBackdrop(root, lighting?.background ?? "auto"));
       const sun = new DirectionalLight(
         kelvinColor(settings.sunKelvin),
         settings.sunIntensity * gain,
@@ -234,7 +206,7 @@ export class PhotoRenderer {
         this.scene.add(caps.group);
         this.releases.push(caps.dispose);
         root.updateMatrixWorld(true);
-        root.traverse((o) => {
+        const clip = (o: Object3D) => {
           if (!(o instanceof Mesh)) return;
           const geometry = clippedGeometry(
             o.geometry,
@@ -242,7 +214,9 @@ export class PhotoRenderer {
           );
           o.geometry = geometry;
           this.releases.push(() => geometry.dispose());
-        });
+        };
+        root.traverse(clip);
+        exterior?.traverse(clip);
       }
       this.tracer = new WebGLPathTracer(this.renderer);
       this.tracer.bounces = Math.min(16, Math.max(2, options.bounces));
@@ -398,36 +372,9 @@ export class PhotoRenderer {
           [[...unsupported].join(", ")],
         ),
       );
-    for (const instance of instances) {
-      if (instance.count > 10000)
-        throw Error(
-          uiText("Demasiadas instancias para preparar esta captura."),
-        );
-      for (let i = 0; i < instance.count; i++) {
-        const mesh = new Mesh(instance.geometry, instance.material),
-          matrix = new Matrix4();
-        if (instance.instanceColor) {
-          const tint = new Color();
-          instance.getColorAt(i, tint);
-          const tinted = (source: Material) => {
-            const material = source.clone() as MeshStandardMaterial;
-            material.color.multiply(tint);
-            this.releases.push(() => material.dispose());
-            return material;
-          };
-          mesh.material = Array.isArray(instance.material)
-            ? instance.material.map(tinted)
-            : tinted(instance.material);
-        }
-        instance.getMatrixAt(i, matrix);
-        mesh.matrix.copy(instance.matrix).multiply(matrix);
-        mesh.matrixAutoUpdate = false;
-        mesh.visible = instance.visible;
-        instance.parent?.add(mesh);
-        this.releases.push(() => mesh.removeFromParent());
-      }
-      instance.visible = false;
-    }
+    if (instances.some((instance) => instance.count > 10000))
+      throw Error(uiText("Demasiadas instancias para preparar esta captura."));
+    expandInstances(instances, this.releases);
     this.root.updateMatrixWorld(true);
   }
   private addMirrors() {
@@ -721,7 +668,6 @@ export class PhotoRenderer {
     this.disposed = true;
     this.releaseWorker();
     this.tracer?.dispose();
-    this.environment?.dispose();
     this.releases.forEach((fn) => fn());
     this.scene.remove(this.root);
     this.renderer.domElement.removeEventListener(

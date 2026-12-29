@@ -40,6 +40,7 @@ import type { BuiltScene } from "./Viewport";
 import { diagnoseXR, type XRDiagnosis } from "./xr-capability";
 import type { NavigationSettings } from "./interaction";
 import { dampVelocity, teleportArc } from "./locomotion";
+import { readsButtons, xrShortcut } from "./xr-input";
 import { originForHead, standForView } from "./xr-view";
 import { Carry, PieceOutline } from "./xr-carry";
 export interface XRAction {
@@ -53,8 +54,6 @@ export interface XRAction {
 const TOUR_SECONDS = 7,
   FADE_OUT = 0.14,
   FADE_IN = 0.24;
-const isController = (source: XRInputSource) =>
-  source.gamepad?.mapping === "xr-standard";
 const pulse = (
   source: XRInputSource | undefined,
   strength: number,
@@ -572,34 +571,29 @@ export function Immersive({
     let leftPresent = false,
       rightPresent = false;
     for (const source of s.inputSources) {
-      if (!isController(source)) continue;
+      if (!readsButtons(source)) continue;
       const buttons = source.gamepad!.buttons;
       const [x, z] = xrAxes(source);
       // A / X opens the menu anywhere, B / Y takes the last change back.
-      for (const [index, action] of [
-        [
-          4,
-          () => {
-            tour.current = null;
-            if (panel?.group.visible) panel.close();
-            else panel?.open(null, eye, headRotation);
-          },
-        ],
-        [
-          5,
-          () => {
-            const history = live.current.history;
-            if (carry.current) dropCarry(false);
-            else if (history?.canUndo) history.undo();
-            else return;
-            pulse(source, 0.3, 40);
-          },
-        ],
-      ] as const) {
+      for (const index of [4, 5]) {
         const key = `${source.handedness}:${index}`,
-          pressed = buttons[index]?.pressed === true;
-        if (pressed && menuHeld.current[key] === false) action();
+          pressed = buttons[index]?.pressed === true,
+          shortcut =
+            pressed && menuHeld.current[key] === false
+              ? xrShortcut(source, index)
+              : null;
         menuHeld.current[key] = pressed;
+        if (shortcut === "menu") {
+          tour.current = null;
+          if (panel?.group.visible) panel.close();
+          else panel?.open(null, eye, headRotation);
+        } else if (shortcut === "undo") {
+          const history = live.current.history;
+          if (carry.current) dropCarry(false);
+          else if (history?.canUndo) history.undo();
+          else continue;
+          pulse(source, 0.3, 40);
+        }
       }
       if (source.handedness === "left") leftPresent = true;
       if (source.handedness === "left" && settings.xrMove === "teleport") {
@@ -704,18 +698,18 @@ export function Immersive({
         }
       }
     }
-    // The right controller points; bare hands and simpler devices do too.
+    // The right controller or hand points; simpler devices do too.
     const sources = [...s.inputSources];
     const pointing =
-      sources.find((i) => isController(i) && i.handedness === "right") ??
+      sources.find((i) => readsButtons(i) && i.handedness === "right") ??
       sources.find(
         (i) =>
-          !isController(i) &&
+          !readsButtons(i) &&
           i.targetRayMode === "tracked-pointer" &&
           i.handedness !== "left",
       ) ??
       sources.find(
-        (i) => !isController(i) && i.targetRayMode === "tracked-pointer",
+        (i) => !readsButtons(i) && i.targetRayMode === "tracked-pointer",
       );
     // The reference space changes for the next frame: do not point with the old one.
     const reference = gl.xr.getReferenceSpace(),
@@ -732,7 +726,7 @@ export function Immersive({
           new Quaternion(q.x, q.y, q.z, q.w),
         );
       const target = aim(origin, direction),
-        controller = isController(pointing);
+        polled = readsButtons(pointing);
       const holding = carry.current;
       if (holding) {
         if (holding.piece.update(target.ray.ray, delta))
@@ -781,7 +775,7 @@ export function Immersive({
           show.dot.scale.setScalar(Math.max(0.6, end.distanceTo(eye) * 0.6));
         }
       }
-      if (controller) {
+      if (polled) {
         const trigger = pointing.gamepad!.buttons[0]?.pressed === true,
           grip = pointing.gamepad!.buttons[1]?.pressed === true;
         if (trigger && !triggerHeld.current)
@@ -976,11 +970,11 @@ export function Immersive({
         await s.end();
         throw error;
       }
-      // Hands and gaze have no buttons to poll; their pinch arrives as an event.
+      // Gaze and hands without a gamepad are not polled; they press through events.
       const select = (event: XRInputSourceEvent) => {
         const source = event.inputSource,
           reference = gl.xr.getReferenceSpace();
-        if (isController(source) || !reference || transit.current) return;
+        if (readsButtons(source) || !reference || transit.current) return;
         const pose = event.frame.getPose(source.targetRaySpace, reference);
         if (!pose) return;
         const p = pose.transform.position,

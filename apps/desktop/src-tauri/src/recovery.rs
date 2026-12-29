@@ -11,11 +11,8 @@ fn now() -> Result<u64> {
         .map_err(err)?
         .as_secs())
 }
-pub fn checkpoint(root: &Path, doc: &Value) -> Result<()> {
-    let id = doc["id"]
-        .as_str()
-        .filter(|v| storage::valid_id(v))
-        .ok_or("ID inválido")?;
+/// Keeps the serialized document of a project that `storage::save` has validated.
+pub fn checkpoint(root: &Path, id: &str, document: &[u8]) -> Result<()> {
     let dir = root.join("recovery").join(id);
     fs::create_dir_all(&dir).map_err(err)?;
     let mut stamps: Vec<u64> = fs::read_dir(&dir)
@@ -31,10 +28,7 @@ pub fn checkpoint(root: &Path, doc: &Value) -> Result<()> {
     {
         return Ok(());
     }
-    storage::atomic(
-        &dir.join(format!("{time}.json")),
-        &serde_json::to_vec(doc).map_err(err)?,
-    )?;
+    storage::atomic(&dir.join(format!("{time}.json")), document)?;
     // Only immutable checkpoints created in this validated project directory rotate.
     let remove = stamps.len().saturating_sub(9);
     for stamp in stamps.into_iter().take(remove) {

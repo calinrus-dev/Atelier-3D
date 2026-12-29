@@ -202,17 +202,15 @@ pub fn init(root: &Path) -> Result<()> {
     transaction
         .execute("DELETE FROM projects", [])
         .map_err(err)?;
-    for item in recent(root)? {
-        transaction
-            .execute(
-                "INSERT INTO projects VALUES (?1,?2,?3)",
-                params![
-                    item["id"].as_str(),
-                    item["name"].as_str(),
-                    item["modified"].as_str()
-                ],
-            )
-            .map_err(err)?;
+    for (id, path) in project_files(root)? {
+        if let Some((name, modified)) = read_listing(&id, &path) {
+            transaction
+                .execute(
+                    "INSERT INTO projects VALUES (?1,?2,?3)",
+                    params![id, name, modified],
+                )
+                .map_err(err)?;
+        }
     }
     transaction.commit().map_err(err)?;
     if !notices.is_empty() {
@@ -297,10 +295,10 @@ pub fn validate(doc: &Value) -> Result<()> {
     if nodes.len() > 10000 {
         return Err("Demasiados nodos".into());
     }
-    let mut ids = std::collections::HashSet::new();
+    let mut parents = HashMap::with_capacity(nodes.len());
     for n in nodes {
         let id = n["id"].as_str().ok_or("Nodo sin ID")?;
-        if !valid_id(id) || !ids.insert(id) {
+        if !valid_id(id) || parents.insert(id, n["parentId"].as_str()).is_some() {
             return Err("ID inválido o duplicado".into());
         }
         let m = n["matrix"].as_array().ok_or("Matriz ausente")?;
@@ -335,17 +333,35 @@ pub fn validate(doc: &Value) -> Result<()> {
             }
         }
     }
+    // Ancestor counts of checked nodes, so shared ancestors are walked once.
+    let mut depths: HashMap<&str, usize> = HashMap::with_capacity(nodes.len());
+    let mut path = Vec::new();
     for n in nodes {
-        let mut cursor = n;
-        let mut seen = std::collections::HashSet::new();
-        while let Some(p) = cursor["parentId"].as_str() {
-            if !seen.insert(p) || seen.len() > 100 {
+        let mut cursor = n["id"].as_str().unwrap();
+        let mut depth = loop {
+            if let Some(depth) = depths.get(cursor) {
+                break *depth;
+            }
+            let Some(parent) = parents[cursor] else {
+                depths.insert(cursor, 0);
+                break 0;
+            };
+            path.push(cursor);
+            // A cycle never reaches a checked node, so it also ends here.
+            if path.len() > 100 {
                 return Err("Ciclo de jerarquía".into());
             }
-            cursor = nodes
-                .iter()
-                .find(|n| n["id"] == p)
-                .ok_or("Padre inexistente")?;
+            if !parents.contains_key(parent) {
+                return Err("Padre inexistente".into());
+            }
+            cursor = parent;
+        };
+        if depth + path.len() > 100 {
+            return Err("Ciclo de jerarquía".into());
+        }
+        while let Some(id) = path.pop() {
+            depth += 1;
+            depths.insert(id, depth);
         }
     }
     if let Some(options) = doc["options"].as_array() {
@@ -357,7 +373,7 @@ pub fn validate(doc: &Value) -> Result<()> {
             let oid = o["id"].as_str().ok_or("Opción sin ID")?;
             if !valid_id(oid)
                 || !option_ids.insert(oid)
-                || !ids.contains(o["nodeId"].as_str().unwrap_or(""))
+                || !parents.contains_key(o["nodeId"].as_str().unwrap_or(""))
                 || !["color", "material", "visibility", "model"]
                     .contains(&o["kind"].as_str().unwrap_or(""))
             {
@@ -375,7 +391,7 @@ pub fn validate(doc: &Value) -> Result<()> {
                     if let Some(targets) = value[key].as_array() {
                         if targets
                             .iter()
-                            .any(|t| !ids.contains(t.as_str().unwrap_or("")))
+                            .any(|t| !parents.contains_key(t.as_str().unwrap_or("")))
                         {
                             return Err("Variante con referencia ausente".into());
                         }
@@ -395,7 +411,7 @@ pub fn save(root: &Path, doc: &Value) -> Result<()> {
         }
     }
     let id = doc["id"].as_str().unwrap();
-    let bytes = serde_json::to_vec_pretty(doc).map_err(err)?;
+    let bytes = serde_json::to_vec(doc).map_err(err)?;
     if bytes.len() > 20 * 1024 * 1024 {
         return Err("Documento demasiado grande".into());
     }
@@ -412,7 +428,8 @@ pub fn save(root: &Path, doc: &Value) -> Result<()> {
         }
     }
     atomic(&project_path, &bytes)?;
-    crate::recovery::checkpoint(root, doc)?;
+    let checkpoint = crate::recovery::checkpoint(root, id, &bytes);
+    // The document is already replaced, so index it even if its checkpoint failed.
     db(root)?
         .execute(
             "INSERT OR REPLACE INTO projects VALUES (?1,?2,?3)",
@@ -423,28 +440,94 @@ pub fn save(root: &Path, doc: &Value) -> Result<()> {
             ],
         )
         .map_err(err)?;
-    Ok(())
+    checkpoint
+}
+fn project_files(root: &Path) -> Result<Vec<(String, PathBuf)>> {
+    let mut files = vec![];
+    for entry in fs::read_dir(root.join("projects")).map_err(err)? {
+        let path = entry.map_err(err)?.path();
+        if let Some(id) = path
+            .file_name()
+            .and_then(|v| v.to_str())
+            .and_then(|v| v.strip_suffix(".json"))
+            .filter(|v| valid_id(v))
+        {
+            files.push((id.to_owned(), path));
+        }
+    }
+    Ok(files)
+}
+/// Name and modification date, as `save` indexes them.
+type Listing = (String, String);
+fn read_listing(id: &str, path: &Path) -> Option<Listing> {
+    let doc: Value = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
+    if doc["id"] != id || validate(&doc).is_err() {
+        return None;
+    }
+    Some((
+        doc["name"].as_str().unwrap_or("Proyecto").to_owned(),
+        doc["modified"].as_str().unwrap_or("").to_owned(),
+    ))
+}
+fn indexed_projects(index: &Connection) -> rusqlite::Result<HashMap<String, Listing>> {
+    index.execute_batch(INDEX_SCHEMA)?;
+    let mut query = index.prepare("SELECT id, name, modified FROM projects")?;
+    let rows = query.query_map([], |row| Ok((row.get(0)?, (row.get(1)?, row.get(2)?))))?;
+    rows.collect()
+}
+fn repair_index(
+    index: &Connection,
+    missing: &[(String, Listing)],
+    stale: &[&String],
+) -> rusqlite::Result<()> {
+    let transaction = index.unchecked_transaction()?;
+    for (id, (name, modified)) in missing {
+        // A concurrent save may have indexed a newer revision.
+        transaction.execute(
+            "INSERT OR IGNORE INTO projects VALUES (?1,?2,?3)",
+            params![id, name, modified],
+        )?;
+    }
+    for id in stale {
+        transaction.execute("DELETE FROM projects WHERE id = ?1", [id])?;
+    }
+    transaction.commit()
 }
 pub fn recent(root: &Path) -> Result<Vec<Value>> {
+    let projects = root.join("projects");
+    let index = db(root).and_then(|index| {
+        let rows = indexed_projects(&index).map_err(err)?;
+        Ok((index, rows))
+    });
+    let (index, mut rows) = match index {
+        Ok((index, rows)) => (Some(index), rows),
+        Err(_) => (None, HashMap::new()),
+    };
     let mut items = vec![];
-    for entry in fs::read_dir(root.join("projects")).map_err(err)? {
-        let p = entry.map_err(err)?.path();
-        if p.extension().is_some_and(|x| x == "json") {
-            if let Ok(doc) = fs::read(&p)
-                .map_err(err)
-                .and_then(|b| serde_json::from_slice::<Value>(&b).map_err(err))
-            {
-                if validate(&doc).is_ok() {
-                    let thumb = root
-                        .join("projects")
-                        .join(format!("{}.png", doc["id"].as_str().unwrap()));
-                    let thumbnail = fs::read(thumb)
-                        .map(|b| format!("data:image/png;base64,{}", STANDARD.encode(b)))
-                        .unwrap_or_default();
-                    items.push(json!({"id":doc["id"],"name":doc["name"],"modified":doc["modified"],"thumbnail":thumbnail}));
-                }
+    let mut missing = vec![];
+    for (id, path) in project_files(root)? {
+        let (name, modified) = match rows.remove(&id) {
+            Some(listing) => listing,
+            None => {
+                let Some(listing) = read_listing(&id, &path) else {
+                    continue;
+                };
+                missing.push((id.clone(), listing.clone()));
+                listing
             }
-        }
+        };
+        let thumbnail = fs::read(projects.join(format!("{id}.png")))
+            .map(|b| format!("data:image/png;base64,{}", STANDARD.encode(b)))
+            .unwrap_or_default();
+        items.push(json!({"id":id,"name":name,"modified":modified,"thumbnail":thumbnail}));
+    }
+    let stale: Vec<_> = rows
+        .keys()
+        .filter(|id| !projects.join(format!("{id}.json")).is_file())
+        .collect();
+    if let Some(index) = index.filter(|_| !missing.is_empty() || !stale.is_empty()) {
+        // The listing is complete without the repair; the next call retries it.
+        let _ = repair_index(&index, &missing, &stale);
     }
     items.sort_by(|a, b| b["modified"].as_str().cmp(&a["modified"].as_str()));
     Ok(items)
@@ -921,5 +1004,154 @@ mod tests {
     fn rejects_cycle() {
         let doc = json!({"format":"atelier-project","version":1,"id":"ok","nodes":[{"id":"a","parentId":"a","matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"asset":"a".repeat(64)}],"resources":{"a".repeat(64):{}}});
         assert!(validate(&doc).is_err());
+    }
+    fn scale_doc(parents: impl Iterator<Item = Option<String>>) -> Value {
+        let asset = "a".repeat(64);
+        let nodes: Vec<Value> = parents
+            .enumerate()
+            .map(|(i, parent)| json!({"id":format!("n{i}"),"name":format!("Nodo {i}"),"parentId":parent,"asset":asset,"matrix":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]}))
+            .collect();
+        json!({"format":"atelier-project","version":2,"id":"scale","name":"Escala","modified":"2026-12-29","nodes":nodes,"resources":{asset:{}}})
+    }
+    fn scale_chains(nodes: usize, length: usize) -> Value {
+        scale_doc((0..nodes).map(|i| (i % length != 0).then(|| format!("n{}", i - 1))))
+    }
+    #[test]
+    fn scale_validates_ten_thousand_nodes_in_linear_time() {
+        let limit = if cfg!(debug_assertions) { 500 } else { 50 };
+        for length in [4, 100] {
+            let doc = scale_chains(10_000, length);
+            let best = (0..3)
+                .map(|_| {
+                    let start = std::time::Instant::now();
+                    validate(&doc).unwrap();
+                    start.elapsed()
+                })
+                .min()
+                .unwrap();
+            println!("10000 nodes, chains of {length}: {best:?}");
+            assert!(best.as_millis() <= limit, "chains of {length}: {best:?}");
+        }
+    }
+    #[test]
+    fn scale_hierarchy_verdicts() {
+        let doc = |parents: &[Option<usize>]| {
+            scale_doc(parents.iter().map(|p| p.map(|p| format!("n{p}"))))
+        };
+        // Root first and leaf first, so ancestors are visited in both orders.
+        let down = |n: usize| (0..n).map(|i| i.checked_sub(1)).collect::<Vec<_>>();
+        let up = |n: usize| (1..=n).map(|i| (i < n).then_some(i)).collect::<Vec<_>>();
+        let orphan = |n: usize| (1..=n).map(Some).collect::<Vec<_>>();
+        let (cycle, missing) = ("Ciclo de jerarquía", "Padre inexistente");
+        for (name, parents, error) in [
+            ("100 ancestors", down(101), None),
+            ("100 ancestors, leaf first", up(101), None),
+            ("101 ancestors", down(102), Some(cycle)),
+            ("101 ancestors, leaf first", up(102), Some(cycle)),
+            ("missing parent", vec![None, Some(9)], Some(missing)),
+            ("missing 100th ancestor", orphan(100), Some(missing)),
+            ("missing 101st ancestor", orphan(101), Some(cycle)),
+            ("self parent", vec![None, Some(1)], Some(cycle)),
+            ("cycle", vec![Some(2), Some(0), Some(1)], Some(cycle)),
+            (
+                "branch into cycle",
+                vec![Some(1), Some(2), Some(1)],
+                Some(cycle),
+            ),
+        ] {
+            let mut doc = doc(&parents);
+            assert_eq!(validate(&doc).err().as_deref(), error, "{name}");
+            doc["snapshots"] = json!([{"id":"s","nodes":doc["nodes"],"selections":{}}]);
+            doc["nodes"] = json!([]);
+            assert_eq!(validate(&doc).err().as_deref(), error, "snapshot: {name}");
+        }
+        let mut duplicate = doc(&[None, None]);
+        duplicate["nodes"][1]["id"] = json!("n0");
+        assert_eq!(validate(&duplicate).unwrap_err(), "ID inválido o duplicado");
+    }
+    #[test]
+    fn scale_saves_compact_json_with_twelve_snapshots() {
+        let root = tempfile::tempdir().unwrap();
+        init(root.path()).unwrap();
+        let mut doc = scale_chains(5000, 4);
+        doc["resources"] = json!({});
+        for node in doc["nodes"].as_array_mut().unwrap() {
+            node["materials"] = json!({"0":{"color":"#ffffff","roughness":0.5}});
+        }
+        let hash = put_asset(root.path(), b"glTF fixture with padding").unwrap();
+        for node in doc["nodes"].as_array_mut().unwrap() {
+            node["asset"] = json!(hash);
+        }
+        doc["resources"][&hash] = json!({});
+        let nodes = doc["nodes"].clone();
+        doc["snapshots"] = (0..12)
+            .map(|i| json!({"id":format!("s{i}"),"nodes":nodes,"selections":{}}))
+            .collect();
+        let pretty = serde_json::to_vec_pretty(&doc).unwrap().len();
+        let compact = serde_json::to_vec(&doc).unwrap().len();
+        println!(
+            "bytes per node: pretty {}, compact {}; total {pretty} and {compact}",
+            pretty / 65_000,
+            compact / 65_000
+        );
+        assert!(pretty > 20 * 1024 * 1024);
+        save(root.path(), &doc).unwrap();
+        let path = root.path().join("projects/scale.json");
+        assert_eq!(fs::metadata(&path).unwrap().len(), compact as u64);
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap(),
+            doc
+        );
+    }
+    #[test]
+    fn scale_recent_serves_the_index_and_repairs_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        init(root).unwrap();
+        let project = |id: &str| json!({"format":"atelier-project","version":2,"id":id,"name":id,"modified":"2026-12-29","nodes":[],"resources":{}});
+        let names = || -> Vec<String> {
+            let mut names: Vec<_> = recent(root)
+                .unwrap()
+                .iter()
+                .map(|v| v["name"].as_str().unwrap().to_owned())
+                .collect();
+            names.sort();
+            names
+        };
+        let sql = |sql: &str| db(root).unwrap().execute_batch(sql).unwrap();
+        for id in ["a", "b", "c"] {
+            save(root, &project(id)).unwrap();
+        }
+        // A name that only the index holds shows that the document was not parsed.
+        sql("UPDATE projects SET name = 'indexed' WHERE id = 'a'");
+        assert_eq!(names(), ["b", "c", "indexed"]);
+
+        // Deleted, unindexed and unreadable files.
+        fs::remove_file(root.join("projects/b.json")).unwrap();
+        sql("DELETE FROM projects WHERE id = 'c'");
+        fs::write(root.join("projects/broken.json"), b"{invalid").unwrap();
+        assert_eq!(names(), ["c", "indexed"]);
+        let rows = |filter: &str| -> u32 {
+            db(root)
+                .unwrap()
+                .query_row(
+                    &format!("SELECT count(*) FROM projects WHERE {filter}"),
+                    [],
+                    |row| row.get(0),
+                )
+                .unwrap()
+        };
+        assert_eq!((rows("id = 'b'"), rows("id = 'c'")), (0, 1));
+
+        remove_project(root, "c").unwrap();
+        assert_eq!(names(), ["indexed"]);
+        sql("DROP TABLE projects");
+        assert_eq!(names(), ["a"]);
+        assert_eq!(rows("id = 'a'"), 1);
+
+        fs::write(root.join("catalog.sqlite"), b"not a database").unwrap();
+        assert_eq!(names(), ["a"]);
+        init(root).unwrap();
+        assert_eq!(rows("id = 'a'"), 1);
     }
 }

@@ -22,6 +22,7 @@
     "keywords": ["ia", "copiloto", "api", "atomic", "transacciones"],
     "note": "Reutilizar validación, revisión y commit único. automation-api.ts solo se expone en desarrollo; no es una extensión IA instalada.",
     "files": [
+      "packages/scene-core/commands.ts",
       "packages/scene-core/automation.ts",
       "apps/desktop/src/automation-api.ts",
       "apps/desktop/src/store.ts",
@@ -29,7 +30,7 @@
       "apps/desktop/src/workspace/useObjectCommands.ts",
       "apps/desktop/src/workspace/useArchitectureCommands.ts"
     ],
-    "tests": ["tests/automation.test.ts", "tests/editor-history.test.ts"],
+    "tests": ["tests/command-contract.test.ts", "tests/automation.test.ts", "tests/editor-history.test.ts"],
     "query": "applyEditorTransaction transactionSchema commit"
   },
   {

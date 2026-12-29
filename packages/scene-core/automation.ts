@@ -12,13 +12,20 @@ import {
 } from "three";
 import {
   materialSchema,
-  validateProject,
   type MaterialEdit,
   type Project,
   type SceneNode,
 } from "../document";
 import { descendants } from "../document";
 import { transformLocked } from "../document/selection";
+import {
+  CommandError,
+  createRegistry,
+  defineCommand,
+  refusing,
+  targetNode,
+  type Caller,
+} from "./commands";
 import { validatePlacement } from "./constraints";
 import { hasShear } from "./index";
 const id = z.string().min(1).max(180),
@@ -119,6 +126,17 @@ export function applyNodeMaterial(
     ? cloneData(patch)
     : { ...node.materials[slot], ...patch };
 }
+const transformInput = poseSchema
+  .extend({
+    id,
+    /** "world": metres and world up. By default, the parent's units and axes. */
+    space: z.enum(["world", "parent"]).optional(),
+  })
+  .strict()
+  .refine((op) => op.space !== "world" || op.scale === undefined, {
+    path: ["scale"],
+    message: "La escala solo se admite en el espacio del padre",
+  });
 export const transactionSchema = z
   .object({
     version: z.literal(1),
@@ -151,19 +169,7 @@ export const transactionSchema = z
               replace: z.boolean().optional(),
             })
             .strict(),
-          poseSchema
-            .extend({
-              type: z.literal("transform"),
-              id,
-              /** "world": metres and world up. "parent", the default: the units
-               * and axes of the parent. */
-              space: z.enum(["world", "parent"]).optional(),
-            })
-            .strict()
-            .refine((op) => op.space !== "world" || op.scale === undefined, {
-              path: ["scale"],
-              message: "La escala solo se admite en el espacio del padre",
-            }),
+          transformInput.extend({ type: z.literal("transform") }),
         ]),
       )
       .min(1)
@@ -175,48 +181,97 @@ export function applyEditorTransaction(
   doc: Project,
   input: unknown,
   map: Map<string, Object3D>,
+  caller: Caller = { scope: "author" },
 ) {
-  const transaction = transactionSchema.parse(input),
-    next = cloneData(doc),
-    changed = new Set<string>(),
-    moved = new Set<string>();
-  for (const op of transaction.operations) {
-    const node = next.nodes.find((n) => n.id === op.id);
-    if (!node) throw Error(uiText("No existe el nodo {0}", [op.id]));
-    changed.add(node.id);
-    if (op.type === "rename") node.name = op.name;
-    else if (op.type === "material") {
-      applyNodeMaterial(node, map.get(node.id), op.slot, op.value, op.replace);
-    } else {
-      if (transformLocked(next.nodes, node.id))
-        throw Error(uiText("El nodo está bloqueado"));
-      if (node.roomConfig)
-        throw Error(
-          uiText("Mueve las estancias desde las herramientas de arquitectura."),
-        );
-      for (const id of moved)
-        if (
-          id !== node.id &&
-          (descendants(next.nodes, id).has(node.id) ||
-            descendants(next.nodes, node.id).has(id))
-        )
-          throw Error(
-            uiText(
-              "Mueve el conjunto o sus partes en transacciones separadas.",
-            ),
-          );
-      moved.add(node.id);
-      if (op.type === "transform") {
-        node.matrix =
-          op.space === "world"
-            ? worldPoseMatrix(
-                node.matrix,
-                worldMatrix(next.nodes, node.parentId),
-                op,
-              )
-            : localPoseMatrix(node.matrix, op);
-        continue;
-      }
+  const transaction = refusing(() => transactionSchema.parse(input));
+  const calls = transaction.operations.map(({ type, ...input }) => ({
+    command: type === "material" ? "material.set" : `object.${type}`,
+    version: transaction.version,
+    input,
+  }));
+  const plan = editorCommands.prepare(doc, calls, {
+    ...caller,
+    scene: map,
+    checkPlacement: (matrices) => validatePlacement(doc, map, matrices),
+  });
+  return editorCommands.commit(plan, doc);
+}
+const [renameOp, moveOp, materialOp] =
+  transactionSchema.shape.operations.element.options;
+const fixedInPlace = (doc: Project, { id }: { id: string }) =>
+  transformLocked(doc.nodes, id)
+    ? uiText("El nodo está bloqueado")
+    : targetNode(doc, id).roomConfig
+      ? uiText("Mueve las estancias desde las herramientas de arquitectura.")
+      : undefined;
+/** The node to move. A batch cannot move a set and one of its parts. */
+function claim(next: Project, id: string, moved: Set<string>) {
+  const holds = (set: string, part: string) =>
+    set !== part && descendants(next.nodes, set).has(part);
+  const other = [...moved].find((m) => holds(m, id) || holds(id, m));
+  if (other)
+    throw new CommandError(
+      "conflict",
+      [other, id],
+      uiText("Mueve el conjunto o sus partes en transacciones separadas."),
+    );
+  moved.add(id);
+  return targetNode(next, id);
+}
+export const editorCommands = createRegistry([
+  defineCommand({
+    id: "object.rename",
+    version: 1,
+    scope: "author",
+    effect: "document",
+    input: renameOp.omit({ type: true }),
+    units: {},
+    edit(next, { id, name }) {
+      targetNode(next, id).name = name;
+      return [id];
+    },
+  }),
+  defineCommand({
+    id: "material.set",
+    version: 1,
+    scope: "visitor",
+    effect: "document",
+    input: materialOp.omit({ type: true }),
+    units: { value: "document" },
+    edit(next, { id, slot, value, replace }, { scene }) {
+      const node = targetNode(next, id);
+      applyNodeMaterial(node, scene.get(id), slot, value, replace);
+      return [id];
+    },
+  }),
+  defineCommand({
+    id: "object.transform",
+    version: 1,
+    scope: "visitor",
+    effect: "document",
+    input: transformInput,
+    units: { position: "space", yaw: "deg" },
+    unavailable: fixedInPlace,
+    edit(next, { id, space, ...pose }, { moved }) {
+      const node = claim(next, id, moved);
+      const parent = worldMatrix(next.nodes, node.parentId);
+      node.matrix =
+        space === "world"
+          ? worldPoseMatrix(node.matrix, parent, pose)
+          : localPoseMatrix(node.matrix, pose);
+      return [id];
+    },
+  }),
+  defineCommand({
+    id: "object.move",
+    version: 1,
+    scope: "visitor",
+    effect: "document",
+    input: moveOp.omit({ type: true }),
+    units: { delta: "unit" },
+    unavailable: fixedInPlace,
+    edit(next, op, { moved }) {
+      const node = claim(next, op.id, moved);
       const multiplier = { m: 1, cm: 0.01, mm: 0.001, in: 0.0254, ft: 0.3048 }[
           op.unit
         ],
@@ -234,11 +289,7 @@ export function applyEditorTransaction(
               .multiply(local)
           : translation.multiply(local)
       ).toArray();
-    }
-  }
-  const matrices = Object.fromEntries(
-    [...moved].map((id) => [id, next.nodes.find((n) => n.id === id)!.matrix]),
-  );
-  if (moved.size) validatePlacement(doc, map, matrices);
-  return { document: validateProject(next), changed: [...changed] };
-}
+      return [node.id];
+    },
+  }),
+]);

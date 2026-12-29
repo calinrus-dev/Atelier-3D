@@ -92,11 +92,34 @@ export function wearer(device: XRDevice) {
     hand.quaternion.set(turn.x, turn.y, turn.z, turn.w);
     await frames(3);
   };
+  /** Real session frames on a fixed 72 Hz clock. Only the draw calls are left
+   * out, since a software GPU spends nearly the whole frame on pixels nobody
+   * reads; frames between actions still draw. */
   const frames = async (count: number) => {
-    for (let i = 0; i < count; i++)
-      await new Promise((done) =>
-        three().gl.xr.getSession()!.requestAnimationFrame(done),
-      );
+    const { gl, clock } = three(),
+      session = gl.xr.getSession()!,
+      context = gl.getContext(),
+      skipped = {
+        drawArrays() {},
+        drawElements() {},
+        drawArraysInstanced() {},
+        drawElementsInstanced() {},
+      };
+    // Own properties shadow the prototype until they are deleted.
+    Object.assign(context, skipped);
+    clock.getDelta = () => {
+      clock.oldTime = performance.now();
+      clock.elapsedTime += 1 / 72;
+      return 1 / 72;
+    };
+    try {
+      for (let i = 0; i < count; i++)
+        await new Promise((done) => session.requestAnimationFrame(done));
+    } finally {
+      for (const name of Object.keys(skipped))
+        Reflect.deleteProperty(context, name);
+      Reflect.deleteProperty(clock, "getDelta");
+    }
   };
   const button = async (id: string, value: number) => {
     device.controllers.right!.updateButtonValue(id, value);

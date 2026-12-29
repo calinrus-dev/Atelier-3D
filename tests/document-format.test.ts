@@ -14,8 +14,8 @@ import {
 } from "../packages/document/format";
 import {
   identity,
+  knownFields,
   newProject,
-  projectSchema,
   scenarioDeltaSchema,
   validateProject,
   type Option,
@@ -24,7 +24,12 @@ import {
 } from "../packages/document";
 import { bakeRevision } from "../packages/document/bake";
 import { contentHash } from "../packages/document/client-choice";
-import { captureScenario, type Scenario } from "../packages/document/scenarios";
+import {
+  captureScenario,
+  encodeProject,
+  type Scenario,
+} from "../packages/document/scenarios";
+import { APP_VERSION } from "../packages/document/version";
 
 const contract = readFileSync("docs/DOCUMENT_FORMAT_V3_ES.md", "utf8");
 /** The JSON blocks that the TypeScript and Rust tests share. */
@@ -83,6 +88,13 @@ const stored = (doc: Project, extra: object = {}) => ({
   writerVersion: "1.6.0",
   requires: [] as string[],
   ...extra,
+});
+/** What the released builds wrote. */
+const released = (doc: Project, version = 2) => ({
+  ...json(doc),
+  version,
+  writerVersion: undefined,
+  requires: undefined,
 });
 function refusal(input: unknown) {
   try {
@@ -203,8 +215,11 @@ describe("contract table shared with Rust", () => {
     for (const x of determinant.valid) expect(accepts(scaled(x)), x).toBe(true);
     for (const x of determinant.invalid)
       expect(accepts(scaled(x)), x).toBe(false);
-    // Finite elements whose determinant is NaN.
+    // Finite elements whose determinant is NaN, and infinite.
     expect(accepts(identity().map((v, i) => (i % 4 === 3 ? v : 1e200)))).toBe(
+      false,
+    );
+    expect(accepts(identity().map((v, i) => (i < 15 ? v * 1e200 : v)))).toBe(
       false,
     );
   });
@@ -302,20 +317,70 @@ describe("limits applied by validateProject", () => {
     scenario.resources!["b".repeat(64)] = { name: "gone.glb", bytes: 1 };
     doc.snapshots = [scenario];
     expect(() => validateProject(doc)).toThrow(/recursos de escenario/);
+    scenario.resources = {
+      [hash]: { name: "piece.glb", bytes: LIMITS.assetBytes + 1 },
+    };
+    expect(() => validateProject(doc)).toThrow(/assetBytes|209715200|Too big/);
+  });
+  it("bounds the envelope", () => {
+    const names = (n: number) => Array.from({ length: n }, (_, i) => `f${i}`);
+    expect(requiresSchema.safeParse(names(64)).success).toBe(true);
+    expect(requiresSchema.safeParse(names(65)).success).toBe(false);
+    expect(requiresSchema.safeParse(["a".repeat(64)]).success).toBe(true);
+    expect(requiresSchema.safeParse(["a".repeat(65)]).success).toBe(false);
+    const writer = (n: number) => `1.6.0-${"a".repeat(n - 6)}`;
+    expect(writerVersionSchema.safeParse(writer(64)).success).toBe(true);
+    expect(writerVersionSchema.safeParse(writer(65)).success).toBe(false);
+  });
+  it.each(["toString", "valueOf", "hasOwnProperty"])(
+    "accepts the option id %s without a selection",
+    (id) => {
+      const doc = project();
+      doc.options = [option(id)];
+      expect(validateProject(doc).options[0].id).toBe(id);
+      doc.selections[id] = "ghost";
+      expect(() => validateProject(doc)).toThrow("Selección inválida");
+    },
+  );
+  it("demands a stored resource for every texture, known or not", () => {
+    const using = (maps: object) => {
+      const doc = project();
+      doc.nodes[0].materials = { "0": { maps } };
+      return () => validateProject(json(doc));
+    };
+    expect(using({ color: hash, height: hash })).not.toThrow();
+    for (const value of ["toString", [hash], { hash }, null])
+      expect(using({ height: value })).toThrow("Falta una textura");
   });
 });
 
-describe("versions 1 and 2 stay as they were", () => {
-  it("migrates 1 to 2 and never adds the version 3 envelope", () => {
-    const opened = validateProject({ ...json(project()), version: 1 });
-    expect(opened.version).toBe(2);
-    expect(opened).not.toHaveProperty("requires");
-    expect(opened).not.toHaveProperty("writerVersion");
-    expect(newProject().version).toBe(2);
+describe("versions 1 and 2", () => {
+  it.each([1, 2])("migrates %i to 3 with its envelope", (version) => {
+    const doc = project();
+    const opened = validateProject(released(doc, version));
+    expect(opened).toMatchObject({
+      version: 3,
+      writerVersion: APP_VERSION,
+      requires: [],
+    });
+    expect(opened).toEqual(validateProject(doc));
   });
-  it("still drops unknown fields, which is why version 3 exists", () => {
-    const doc = { ...json(project()), future: 1 };
-    expect(validateProject(doc)).not.toHaveProperty("future");
+  it("keeps the unknown fields that a newer build may have left", () => {
+    const doc = { ...released(project()), future: 1 };
+    expect(validateProject(doc)).toHaveProperty("future", 1);
+  });
+  it("cannot hold differences", () => {
+    const doc = project();
+    doc.snapshots = [captureScenario(doc, "S")];
+    const opens = (extra: object) => () =>
+      validateProject({
+        ...released(doc),
+        requires: ["scenario-deltas"],
+        snapshots: [{ ...json(doc.snapshots[0]), ...extra }],
+      });
+    expect(opens({})).not.toThrow();
+    expect(opens({ base: "s" })).toThrow();
+    expect(opens({ placed: [] })).toThrow();
   });
   it("leaves the matrices of saved projects untouched, so bakes stay valid", async () => {
     const doc = project();
@@ -326,7 +391,7 @@ describe("versions 1 and 2 stay as they were", () => {
       await bakeRevision(doc),
       await contentHash(doc.snapshots[0]),
     ];
-    const opened = validateProject(json(doc));
+    const opened = validateProject(released(doc));
     expect(opened.nodes[0].matrix[15]).toBe(1 - 2 ** -53);
     expect(await bakeRevision(opened)).toBe(bake);
     expect(await contentHash(opened.snapshots[0])).toBe(scene);
@@ -346,16 +411,16 @@ describe("downgrade refusal", () => {
     const opened = validateProject(stored(doc));
     expect(opened.version).toBe(3);
     expect(opened.writerVersion).toBe("1.6.0");
-    expect({ ...opened, version: 2 }).toEqual({
-      ...validateProject(doc),
+    expect(opened).toEqual({
+      ...validateProject(released(doc)),
       writerVersion: "1.6.0",
-      requires: [],
     });
     // Opening, editing and validating again never lowers the version.
     expect(validateProject(opened)).toEqual(opened);
   });
   it.each([
     ["a later version", { version: 4 }, "version", ["4"]],
+    ["a huge version", { version: 1e300 }, "version", ["1e+300"]],
     [
       "unknown features",
       { requires: ["scenario-deltas", "wall-graph", "tone-mapping-filmic"] },
@@ -391,7 +456,7 @@ describe("downgrade refusal", () => {
     expect(refusal(stored(project(), change))).toEqual({ code, details });
   });
   it("honours requires in any version", () => {
-    expect(refusal({ ...json(project()), requires: ["wall-graph"] })).toEqual({
+    expect(refusal({ ...released(project()), requires: ["wall-graph"] })).toEqual({
       code: "requires",
       details: ["wall-graph"],
     });
@@ -400,6 +465,12 @@ describe("downgrade refusal", () => {
     expect(() =>
       validateProject(stored(project(), { requires: ["wall-graph"] })),
     ).toThrow(/versión no compatible.*wall-graph/);
+  });
+  it("names at most eight causes, and keeps them all as details", () => {
+    const names = Array.from({ length: 9 }, (_, i) => `cause-${i}`);
+    const error = new DocumentFormatError("requires", names);
+    expect(error.message).toMatch(/cause-7$/);
+    expect(error.details).toEqual(names);
   });
 });
 
@@ -439,11 +510,23 @@ describe("unknown fields", () => {
     ["snapshots.*.weather", (d) => d.snapshots[0]],
     ["snapshots.*.nodes.*.weather", (d) => d.snapshots[0].nodes[0]],
   ];
-  it.each(levels)("refuses to drop %s", (path, level) => {
+  it.each(levels)("keeps %s, and reports it where it is dropped", (path, level) => {
     const doc = rich();
-    expect(refusal(doc)).toBe("opened");
-    Object.assign(level(doc), { weather: { wind: 3 } });
-    expect(refusal(doc)).toEqual({ code: "unknown-fields", details: [path] });
+    const weather = path.includes(".maps.") ? hash : { wind: 3 };
+    Object.assign(level(doc), { weather });
+    const opened = validateProject(doc);
+    expect(level(opened as Rich)).toHaveProperty("weather", weather);
+    expect(lostFields(doc, knownFields(opened))).toEqual([path]);
+  });
+  it.each([null, false, 0, ""])("counts %j as a lost value", (value) => {
+    expect(lostFields({ a: { b: value } }, { a: {} })).toEqual(["a.b"]);
+    expect(lostFields({ a: [value] }, { a: [value] })).toEqual([]);
+  });
+  it("does not mistake an inherited name for a kept field", () => {
+    expect(lostFields({ toString: 1 }, {})).toEqual(["toString"]);
+    const doc = rich();
+    Object.assign(doc.nodes[0], { toString: 1 });
+    expect(Object.hasOwn(validateProject(doc).nodes[0], "toString")).toBe(true);
   });
   it("reports broken content before unknown fields", () => {
     const doc = Object.assign(rich(), { weather: 1 });
@@ -453,7 +536,7 @@ describe("unknown fields", () => {
   it("reports each field once, whatever the number of objects", () => {
     const doc = rich();
     for (const n of doc.nodes) Object.assign(n, { weather: 1, season: 2 });
-    expect(lostFields(doc, projectSchema.parse(doc))).toEqual([
+    expect(lostFields(doc, knownFields(validateProject(doc)))).toEqual([
       "nodes.*.weather",
       "nodes.*.season",
     ]);
@@ -464,6 +547,7 @@ describe("unknown fields", () => {
   describe.each(["__proto__", "constructor", "prototype"])("key %s", (key) => {
     const places: [string, string][] = [
       ["{", key],
+      ['"weather":{', `nodes.*.weather.${key}`],
       ['"nodes":[{', `nodes.*.${key}`],
       ['"environment":{', `snapshots.*.lighting.environment.${key}`],
     ];
@@ -473,7 +557,9 @@ describe("unknown fields", () => {
         JSON.stringify(doc).replace(at, `${at}"${key}":{"polluted":true},`),
       );
     it.each(places)("is refused in version 3 after %s", (at, path) => {
-      expect(refusal(inject(rich(), at))).toEqual({
+      const doc = rich();
+      Object.assign(doc.nodes[0], { weather: { wind: 3 } });
+      expect(refusal(inject(doc, at))).toEqual({
         code: "invalid",
         details: [path],
       });
@@ -487,12 +573,19 @@ describe("unknown fields", () => {
       expect(() => lostFields(doc, doc)).toThrow(DocumentFormatError);
     });
     it("never reaches a version 2 document in memory", () => {
-      const doc = inject(json(project()), '"nodes":[{');
+      const source = project();
+      Object.assign(source.nodes[0], { weather: { wind: 3 } });
+      const doc = inject(
+        inject(released(source), '"nodes":[{'),
+        '"weather":{',
+      );
       const opened = validateProject(doc);
       expect(Object.keys(opened.nodes[0])).not.toContain(key);
       expect(opened.nodes[0]).not.toHaveProperty("polluted");
+      expect(opened.nodes[0]).toHaveProperty("weather", { wind: 3 });
+      expect(JSON.stringify(encodeProject(opened))).not.toContain("polluted");
       const chosen = JSON.stringify({
-        ...json(project()),
+        ...released(project()),
         selections: { o: "v" },
       });
       const selections = JSON.parse(chosen.replace('"o":"v"', `"${key}":"v"`));
@@ -580,16 +673,44 @@ describe("scenarios stored as differences", () => {
     ["removing a node twice", ([, d]) => d.removed.push(d.removed[0])],
     ["a position past the end", ([, d]) => (d.placed.at(-1)!.at = 40)],
     ["positions out of order", ([, d]) => d.placed.reverse()],
+    ["a repeated position", ([, d]) => (d.placed[1].at = d.placed[0].at)],
     ["omitting a section the base lacks", ([, d]) => d.omitted.push("bake")],
     [
       "a section both omitted and present",
       ([, d]) => d.omitted.push("selections"),
     ],
+    [
+      "omitting the nodes",
+      ([, d]) => d.omitted.push("nodes"),
+    ],
+    [
+      "omitting the selections, which every scenario has",
+      ([, d]) => {
+        delete d.selections;
+        d.omitted.push("selections");
+      },
+    ],
+    ["omitting a section twice", ([, , d]) => d.omitted.push(d.omitted[0])],
   ];
   it.each(broken)("refuses %s", (_name, damage) => {
     const doc = withDeltas(variants());
     damage(doc.snapshots as unknown as Delta[]);
     expect(refusal(doc)).toMatchObject({ code: "invalid" });
+  });
+  it("refuses complete nodes next to a base", () => {
+    const doc = withDeltas(variants());
+    Object.assign(doc.snapshots[1], { nodes: [] });
+    expect(() => validateProject(doc)).toThrow();
+  });
+  it("agrees with the encoder of the application", () => {
+    const doc = variants();
+    const written = json(encodeProject(doc));
+    expect(written.requires).toEqual(["scenario-deltas"]);
+    expect(validateProject(written).snapshots).toEqual(
+      validateProject(doc).snapshots,
+    );
+    const [first, second] = validateProject(doc).snapshots;
+    expect(written.snapshots[1]).toEqual(json(encode(first, second)));
   });
   it("refuses a base that is itself a difference", () => {
     const doc = variants();
@@ -658,8 +779,7 @@ describe("scenarios stored as differences", () => {
       ),
     }));
     expect(bytes(doc)).toBeGreaterThan(LIMITS.documentBytes);
-    expect(() => validateProject(doc)).toThrow(/demasiado grande/);
-    const compact = withDeltas(doc);
+    const compact = json(encodeProject(doc));
     expect(bytes(compact)).toBeLessThan(LIMITS.documentBytes / 2);
     const opened = validateProject(compact);
     expect(opened.snapshots).toHaveLength(LIMITS.scenarios);

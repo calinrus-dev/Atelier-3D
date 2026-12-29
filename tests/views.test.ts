@@ -1,12 +1,19 @@
 import { expect, it } from "vitest";
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { newProject, validateProject } from "../packages/document";
+import { APP_VERSION } from "../packages/document/version";
 import { floorCamera } from "../packages/viewer-runtime/PlanNavigator";
 import type { BuiltScene } from "../packages/viewer-runtime/Viewport";
-it("migrates v1 in memory without changing source and keeps full named camera", () => {
-  const original = { ...newProject(), version: 1 };
+it("migrates v1 to v3 in memory without changing source and keeps full named camera", () => {
+  const original = {
+    ...newProject(),
+    version: 1,
+    writerVersion: undefined,
+    requires: undefined,
+  };
   const migrated = validateProject(original);
-  expect(migrated.version).toBe(2);
+  expect(migrated).toMatchObject({ version: 3, requires: [] });
+  expect(migrated.writerVersion).toBe(APP_VERSION);
   expect(original.version).toBe(1);
   migrated.views = [
     {

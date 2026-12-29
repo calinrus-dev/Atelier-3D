@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { t as uiText } from "../i18n";
+import { cloneData } from "./clone";
 
 /** Limits of a stored project. docs/DOCUMENT_FORMAT_V3_ES.md publishes this
  * table as JSON, so the TypeScript and Rust tests read one source. */
@@ -39,8 +40,12 @@ const { abs, max } = Math;
 const affineError = (m: readonly number[]) =>
   max(abs(m[3]), abs(m[7]), abs(m[11]), abs(m[15] - 1));
 /** The store refuses rows beyond affineTolerance. A GLB written in float32 can
- * exceed it, so its row is rewritten. Saved matrices keep their exact bits:
+ * exceed it, so its row is rewritten. Other matrices are returned as they are:
  * bakes and proposals are identified by a hash of this content. */
+export const repairAffineRow = (m: number[]) =>
+  affineError(m) > LIMITS.affineTolerance
+    ? m.map((v, i) => (i % 4 === 3 ? Number(i === 15) : v))
+    : m;
 export const matrixSchema = z
   .array(z.number().finite())
   .length(16)
@@ -48,20 +53,16 @@ export const matrixSchema = z
     (m) => affineError(m) < LIMITS.affineRepair,
     "La transformación debe ser afín",
   )
-  .refine(
-    (m) =>
-      abs(
-        m[0] * (m[5] * m[10] - m[6] * m[9]) -
-          m[4] * (m[1] * m[10] - m[2] * m[9]) +
-          m[8] * (m[1] * m[6] - m[2] * m[5]),
-      ) >= LIMITS.minDeterminant,
-    "Transformación singular",
-  )
-  .overwrite((m) =>
-    affineError(m) > LIMITS.affineTolerance
-      ? m.map((v, i) => (i % 4 === 3 ? Number(i === 15) : v))
-      : m,
-  );
+  .refine((m) => {
+    const determinant =
+      m[0] * (m[5] * m[10] - m[6] * m[9]) -
+      m[4] * (m[1] * m[10] - m[2] * m[9]) +
+      m[8] * (m[1] * m[6] - m[2] * m[5]);
+    return (
+      Number.isFinite(determinant) && abs(determinant) >= LIMITS.minDeterminant
+    );
+  }, "Transformación singular")
+  .overwrite(repairAffineRow);
 
 /** App version that saved the document. Informative: `requires` decides. */
 export const writerVersionSchema = z
@@ -78,7 +79,8 @@ export const requiresSchema = z
 const envelopeSchema = z
   .object({
     format: z.literal("atelier-project"),
-    version: z.number().int().min(1),
+    // Not int(), which calls a version beyond 2^53 malformed instead of newer.
+    version: z.number().min(1).refine(Number.isInteger),
     writerVersion: writerVersionSchema.optional(),
     requires: requiresSchema.optional(),
   })
@@ -107,6 +109,47 @@ export function readableVersion(input: unknown): number {
   const unknown = requires.filter((name) => !FEATURES.includes(name));
   if (unknown.length) throw new DocumentFormatError("requires", unknown);
   return version;
+}
+/** The same schema with another rule for the fields that its objects do not
+ * describe: keep a copy, or drop them. Strict objects still refuse them. */
+export function withUnknownFields<T extends z.core.$ZodType>(
+  schema: T,
+  rule: "keep" | "drop",
+): T {
+  const inner = <S extends z.core.$ZodType>(s: S) => withUnknownFields(s, rule);
+  const { def } = (schema as unknown as z.core.$ZodTypes)._zod;
+  const change = (part: object) => z.core.clone(schema, { ...def, ...part });
+  switch (def.type) {
+    case "object": {
+      if (def.catchall?._zod.def.type === "never") return schema;
+      const fields = Object.entries(def.shape).map(([k, s]) => [k, inner(s)]);
+      return change({
+        shape: Object.fromEntries(fields),
+        catchall: rule === "keep" ? z.unknown().transform(cloneData) : undefined,
+      });
+    }
+    case "optional":
+    case "nullable":
+      return change({ innerType: inner(def.innerType) });
+    case "array":
+      return change({ element: inner(def.element) });
+    case "record":
+      return change({ valueType: inner(def.valueType) });
+    case "union":
+      return change({ options: def.options.map(inner) });
+    default:
+      return schema;
+  }
+}
+/** Versions 1 and 2 never refused a reserved key: opening drops it. */
+export function withoutReservedKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutReservedKeys) as T;
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, item]) =>
+      reserved.includes(key) ? [] : [[key, withoutReservedKeys(item)]],
+    ),
+  ) as T;
 }
 /** Fields of a stored value that parsing left out: what saving would delete.
  * Array positions read as `*`. Reserved keys are refused even if they survive. */

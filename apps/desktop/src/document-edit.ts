@@ -1,12 +1,20 @@
 import { refreshMeasurementPoints } from "../../../packages/document/dimensions";
-import { t as uiText } from "../../../packages/i18n";
-import { enablePatches, freeze, produceWithPatches, type Patch } from "immer";
 import {
+  enablePatches,
+  freeze,
+  produce,
+  produceWithPatches,
+  type Patch,
+} from "immer";
+import {
+  checkProject,
+  checkTextures,
   nodeSchema,
   projectSchema,
-  validateProject,
   type Project,
 } from "../../../packages/document";
+import { repairAffineRow } from "../../../packages/document/format";
+import { encodeProject } from "../../../packages/document/scenarios";
 
 enablePatches();
 import { syncArchitecture } from "../../../packages/document/architecture-model";
@@ -63,18 +71,27 @@ function validateEdit(next: Project, patches: Patch[]) {
     } else {
       // Topology, imports, variants, room shape, resources, scenarios and
       // deletion still need the full schema and all reference invariants.
-      validateProject(next);
+      checkProject(next);
       return;
     }
   }
-  for (const index of nodes) {
-    const node = nodeSchema.parse(next.nodes[index]);
-    for (const material of Object.values(node.materials))
-      for (const hash of Object.values(material.maps ?? {}))
-        if (!next.resources[hash])
-          throw Error(uiText("Falta una textura del material"));
-  }
+  for (const index of nodes)
+    checkTextures(nodeSchema.parse(next.nodes[index]), next.resources);
   for (const key of roots) projectSchema.shape[key].parse(next[key]);
+}
+
+/** Saving rewrites a float32 affine row. Do it now, or the hashes of the live
+ * document would change on save. Untouched nodes keep their identity. */
+function withStoredMatrices(doc: Project) {
+  const stale = (m: number[]) => repairAffineRow(m) !== m;
+  if (!doc.nodes.some((n) => stale(n.matrix))) return doc;
+  return produce(doc, (draft) => {
+    doc.nodes.forEach(({ matrix }, i) => {
+      if (stale(matrix)) draft.nodes[i].matrix = repairAffineRow(matrix);
+    });
+    syncArchitecture(draft);
+    refreshMeasurementPoints(draft);
+  });
 }
 
 export function editDocument(current: Project, edit: (doc: Project) => void) {
@@ -106,5 +123,9 @@ export function editDocument(current: Project, edit: (doc: Project) => void) {
   )
     return current;
   validateEdit(changed, patches);
-  return freeze({ ...changed, modified: new Date().toISOString() }, true);
+  // A capture must also fit in the file, or nothing could be saved after it.
+  if (changed.snapshots.length > current.snapshots.length)
+    encodeProject(changed);
+  const next = withStoredMatrices(changed);
+  return freeze({ ...next, modified: new Date().toISOString() }, true);
 }

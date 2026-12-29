@@ -11,6 +11,11 @@ export async function invoke<T>(
   args?: InvokeArgs,
   options?: InvokeOptions,
 ): Promise<T> {
+  // A package holds the same document as the project file.
+  if (command === "portable_save" || command === "resource_pack_save") {
+    const { document } = args as { document: Project };
+    args = { document: encodeProject(document) };
+  }
   try {
     return await tauriInvoke<T>(command, args, options);
   } catch (error) {
@@ -24,6 +29,7 @@ import {
   type LibraryAsset,
   type Project,
 } from "../../../packages/document";
+import { encodeProject } from "../../../packages/document/scenarios";
 import { sha256 } from "../../../packages/scene-core";
 export const native = isTauri();
 export function base64(bytes: ArrayBuffer | Uint8Array) {
@@ -88,8 +94,8 @@ export async function recent(): Promise<Recent[]> {
   if (native) return invoke("recent_projects");
   return JSON.parse(localStorage.getItem("atelier-recents") ?? "[]");
 }
-export async function saveProject(document: Project, thumbnail?: string) {
-  validateProject(document);
+export async function saveProject(project: Project, thumbnail?: string) {
+  const document = encodeProject(project);
   if (native)
     return invoke("save_project", {
       document,

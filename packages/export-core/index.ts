@@ -4,7 +4,7 @@ import { bakeInput, bakeRevision } from "../document/bake";
 import { APP_VERSION } from "../document/version";
 import { currentLocale, type Locale } from "../i18n";
 import type { Project, SceneNode } from "../document";
-import { publishedNodes, validateProject } from "../document";
+import { knownFields, publishedNodes, validateProject } from "../document";
 import { visualMaterialEdits } from "../document/material-commands";
 import { Mesh, type BufferGeometry } from "three";
 import { captureScenario } from "../document/scenarios";
@@ -36,7 +36,7 @@ export interface Publication {
   offer?: ClientOffer;
 }
 export async function publication(
-  doc: Project,
+  project: Project,
   cache: AssetCache,
   settings: { scenarios?: boolean; commercialStudio?: string } = {},
 ): Promise<{
@@ -44,6 +44,7 @@ export async function publication(
   bytes: ArrayBuffer;
   additionalAssets: Record<string, ArrayBuffer>;
 }> {
+  const doc = knownFields(project);
   const included = publishedNodes(doc);
   const publishedIds = new Set(included.map((n) => n.id));
   for (const option of doc.options.filter(
@@ -127,7 +128,9 @@ export async function publication(
     );
     const scene: Project = {
       format: "atelier-project",
-      version: 2,
+      version: 3,
+      writerVersion: APP_VERSION,
+      requires: [],
       levels: doc.levels?.filter((l) =>
         included.some((n) => n.levelId === l.id),
       ),
@@ -186,7 +189,7 @@ export async function publication(
     if (
       doc.bake &&
       bakeInput(filtered) === bakeInput(doc) &&
-      doc.bake.revision === (await bakeRevision(doc))
+      doc.bake.revision === (await bakeRevision(project))
     ) {
       const lightingBytes = await cache.resolve(doc.bake.asset);
       additionalAssets[doc.bake.asset] = lightingBytes;
@@ -199,13 +202,13 @@ export async function publication(
     const commercial = settings.commercialStudio !== undefined;
     const terms = [];
     if (settings.scenarios || commercial)
-      for (const scenario of doc.snapshots) {
-        const source = scenarioForPublication(doc, scenario);
-        const exported = await publication(source, cache);
+      for (const scenario of project.snapshots) {
+        const proposal = scenarioForPublication(project, scenario);
+        const exported = await publication(proposal, cache);
         if (commercial)
           terms.push(
             await quoteTerms(
-              quoteDocument(source),
+              quoteDocument(proposal),
               scenario.id,
               scenario.label,
             ),

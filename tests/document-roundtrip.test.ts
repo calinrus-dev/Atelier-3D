@@ -17,7 +17,7 @@ import { contentHash } from "../packages/document/client-choice";
 import { defaultBudget } from "../packages/document/commercial";
 import { applyMeasurementEdit } from "../packages/document/dimensions";
 import { LIMITS } from "../packages/document/format";
-import { captureScenario } from "../packages/document/scenarios";
+import { captureScenario, encodeProject } from "../packages/document/scenarios";
 import { APP_VERSION } from "../packages/document/version";
 import { publication } from "../packages/export-core";
 import { AssetCache, exportGLB, sha256 } from "../packages/scene-core";
@@ -529,7 +529,7 @@ describe("unknown fields survive edits that rebuild their object", () => {
   });
 
   /** Two rooms that share a wall with two linked openings. */
-  function sharedWall() {
+  function linkedRooms() {
     const doc = complete();
     const matrix = identity();
     matrix[14] = -4.15;
@@ -542,7 +542,10 @@ describe("unknown fields survive edits that rebuild their object", () => {
       offset: 3,
       width: 1,
     });
-    const { doc: marked } = fromTheFuture(json(doc));
+    return doc;
+  }
+  function sharedWall() {
+    const { doc: marked } = fromTheFuture(json(linkedRooms()));
     for (const { id, roomConfig } of marked.nodes) {
       for (const o of roomConfig?.openings ?? []) {
         mark(o, `${id} ${o.kind}`);
@@ -576,6 +579,27 @@ describe("unknown fields survive edits that rebuild their object", () => {
           width: 1.1,
           leaf: { angle: 30 },
         });
+    },
+  );
+  it.each(["room", "next"])(
+    "keeps the bake revision of a linked opening edited from %s",
+    async (room) => {
+      const reopen = (d: Project) => validateProject(json(encodeProject(d)));
+      const linked = reopen(linkedRooms());
+      const { id, width } = linked.nodes.find((n) => n.id === room)!.roomConfig!
+        .openings![0];
+      const resize = (d: Project, width: number) =>
+        editDocument(d, (draft) => {
+          applyWallOpening(draft, room, { action: "update", id, width });
+        });
+      // The first edit from a room also gives ids to its walls.
+      const opened = reopen(resize(linked, width));
+      const before = await bakeRevision(opened);
+      const wider = resize(opened, width + 0.1);
+      const revision = await bakeRevision(wider);
+      expect(revision).not.toBe(before);
+      expect.soft(await bakeRevision(reopen(wider))).toBe(revision);
+      expect.soft(await bakeRevision(resize(wider, width))).toBe(before);
     },
   );
   it("drops the leaf and the link that an opening no longer has", () => {

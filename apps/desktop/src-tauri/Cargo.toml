@@ -40,7 +40,7 @@ rfd = "=0.17.2"
 sha2 = "=0.10.9"
 base64 = "=0.22.1"
 uuid = { version = "=1.26.1", features = ["v4"] }
-tiny_http = "=0.12.0"
+tiny_http = "=0.12.2"
 fs2 = "=0.4.3"
 percent-encoding = "=2.3.2"
 zip = { version = "=4.6.1", default-features = false, features = ["deflate"] }
